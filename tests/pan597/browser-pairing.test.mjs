@@ -157,7 +157,7 @@ async function displayCase606(run){
   failed=false;
  }finally{await observation.finish(failed).catch(()=>{});await x.close();}
 }
-async function offerDisplay606(c){
+async function offerDisplay606(c,{refreshReceiver=false}={}){
  const {x,observation,wanted,paired}=c;
  await x.source.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Begrenzte native Dokumentpräsentation freigeben'&&!b.disabled));
  assert.equal(await x.target.getByRole('button',{name:'Begrenzte Dokumentanzeige als Empfänger bestätigen',exact:true}).isDisabled(),true);
@@ -168,8 +168,11 @@ async function offerDisplay606(c){
  assert.equal(offered.grant.objectId,wanted.objectId);assert.equal(offered.grant.dataRevision,wanted.dataRevision);assert.deepEqual(offered.grant.fields,fields606);
  assert.equal(offered.grant.dataClass,'ERV_INVOICE_REFERENCE_MINIMAL');assert.equal(offered.grant.pairScopeDigest,paired.scopeDigest);
  assert.equal(offered.grant.sourceSurfaceId,paired.sourceSurfaceId);assert.equal(offered.grant.targetSurfaceId,paired.targetSurfaceId);
- assert.equal(await x.target.locator('.native-display-frame').count(),0);
- await x.source.waitForFunction(()=>document.activeElement===document.querySelector('.surface-native-presentation [role="status"]'));
+ await Promise.all([
+  (async()=>assert.equal(await x.target.locator('.native-display-frame').count(),0))(),
+  x.source.waitForFunction(()=>document.activeElement===document.querySelector('.surface-native-presentation [role="status"]')),
+  ...(refreshReceiver?[refreshPair606(x.target)]:[]),
+ ]);
  await x.b.context.route(offered.displayOrigin+'/**',route=>route.continue());liveDisplay606(offered,'Explicit source offer');
  return {offered,offerWire};
 }
@@ -188,7 +191,8 @@ async function confirmDisplay606(c,grant,{afterCommit,refreshSourceAfterAck=fals
  // the independent child checks below collect the rendered fields.
  const ack=refreshSourceAfterAck?x.target.waitForResponse(w=>w.url()===offered.displayOrigin+'/display/ack'&&w.request().method()==='POST'&&w.request().postDataJSON()?.sessionId===offered.sessionId).then(async wire=>{
   assert.equal(wire.status(),200);
-  if(!await x.source.evaluate(sourceRendered606,offered.sessionId))await refreshPair606(x.source);
+  const receipt=wire.json();if(!await x.source.evaluate(sourceRendered606,offered.sessionId))await refreshPair606(x.source);
+  const ack=await receipt;assert.equal(ack.sessionId,offered.sessionId);assert.equal(ack.clientReportedDomCommit,true);assert.equal(ack.nativeReadVerified,true);
   return {wire};
  }).catch(error=>({error})):null;
  const button=x.target.getByRole('button',{name:'Begrenzte Dokumentanzeige als Empfänger bestätigen',exact:true});await button.focus();await button.press('Enter');
@@ -311,14 +315,12 @@ test('606 short native lease: confirmed fields clear at actual deadline while th
  let transport,observeNativeStream,nativeStream,socket,nativeEnd,g,revoked,heldArgs=null;
  await x.source.route(displayPath606,shortHandler);
  try{
-  const grant=await offerDisplay606(c);assert.ok(grant.offered.expiresAtMs-Date.now()<=5000);liveDisplay606(grant.offered,'Short native offer');
+  const grant=await offerDisplay606(c,{refreshReceiver:true});assert.ok(grant.offered.expiresAtMs-Date.now()<=5000);liveDisplay606(grant.offered,'Short native offer');
   assert.notEqual(grant.offered.sessionId,predecessors[0].sessionId);
   assert.notEqual(grant.offered.sessionId,predecessors[1].sessionId);
   transport=nativeWorkspaceDisplayTransportConnectionV1(x.f.tls.gateway,{tenantId:'tenant-a',origin:x.f.tls.origin,identityDigest:x.f.sessions.binding.identityDigest});
   const nativeStreams=[];observeNativeStream=(request,response)=>{if(request.url==='/display/events')nativeStreams.push(response);};transport.server.on('request',observeNativeStream);
-  // Request the actual receiver state instead of spending part of the fixed
-  // lease waiting for the next passive poll. Confirm still waits for consent.
-  await refreshPair606(x.target);
+  // The ordinary receiver refresh ran alongside the source offer checks.
   g=await confirmDisplay606(c,grant,{refreshSourceAfterAck:true});assert.equal(nativeStreams.length,1);nativeStream=nativeStreams[0];socket=nativeStream.socket;nativeEnd=nativeStream.end;
   // The earlier atomic preparation is not a later live witness for this fault.
   assert.deepEqual(await g.documentFrame.evaluate(displaySnapshot606),{state:'DISPLAY_RENDERED',principal:'RESTRICTED_DISPLAY_ONLY',origin:g.offered.displayOrigin,hash:'',controls:0,fields:c.expected});liveDisplay606(g.offered,'Live rendered child before the actual SSE stall');
@@ -371,10 +373,11 @@ test('606 delayed native display reads cannot undo confirm/revoke or newer read/
    let release,settled;const gate=new Promise(r=>release=r),done=new Promise(r=>settled=r);pending.push({actual,request:route.request(),terminal,release,done});readObserved?.();
    const fail=await gate;try{if(fail)await route.abort('connectionfailed');else await route.fulfill({status:actual.status,headers:actual.headers,body:actual.body});}finally{settled();}
   });
-  // Event-driven observation of the real forwarded read, under the same8s bound;
+  // The normal keyboard refresh avoids pointer scrolling while the original
+   // fetch's five-second deadline is already running. Observe the real read under the same8s bound;
   // no polling sleeps or retried product writes.
-  const nextRead=async()=>{const index=pending.length;let timer;const seen=new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(Error('Actual native display read must be observed')),8000);readObserved=resolve;});try{await x.target.getByRole('button',{name:'Kopplungsstatus prüfen',exact:true}).click();await seen;return pending[index];}finally{clearTimeout(timer);readObserved=null;}};
-  const release=async(row,fail=false)=>{row.release(fail);await row.done;const completed=await row.terminal.done;assert.equal(completed.event,fail?'requestfailed':'requestfinished','The exact held native read must reach its intended terminal event, never CANCELLED as success');if(fail)assert.match(completed.failure?.errorText??'',/ERR_CONNECTION_FAILED/,'Only the explicitly injected transport error is this case');else{assert.equal(completed.failure,null);const response=await row.request.response();assert.ok(response);assert.equal(response.status(),row.actual.status);assert.equal(await response.finished(),null);assert.deepEqual(await response.body(),Buffer.from(row.actual.body),'The exact original native response body must really reach this client');}await x.target.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));};
+  const nextRead=async()=>{const index=pending.length;let timer;const seen=new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(Error('Actual native display read must be observed')),8000);readObserved=resolve;});try{await Promise.all([seen,refreshPair606(x.target)]);return pending[index];}finally{clearTimeout(timer);readObserved=null;}};
+  const release=async(row,fail=false)=>{row.release(fail);await row.done;const completed=await row.terminal.done;assert.equal(completed.event,fail?'requestfailed':'requestfinished','Exact held '+JSON.parse(row.actual.body).session?.state+' read: '+(completed.failure?.errorText??completed.event)+'; CANCELLED is never success');if(fail)assert.match(completed.failure?.errorText??'',/ERR_CONNECTION_FAILED/,'Only the explicitly injected transport error is this case');else{assert.equal(completed.failure,null);const response=await row.request.response();assert.ok(response);assert.equal(response.status(),row.actual.status);assert.equal(await response.finished(),null);assert.deepEqual(await response.body(),Buffer.from(row.actual.body),'The exact original native response body must really reach this client');}await x.target.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));};
   hold=true;const oldOffer=await nextRead();assert.equal(JSON.parse(oldOffer.actual.body).session.state,'OFFERED');
   const g=await confirmDisplay606(c,first,{afterCommit:()=>release(oldOffer)});assert.equal(await display.getAttribute('data-state'),'DISPLAY_ACTIVE');assert.equal(await display.locator('iframe').count(),1);assert.equal(await receiverConfirm.isDisabled(),true);
   const oldActive=await nextRead();assert.equal(JSON.parse(oldActive.actual.body).session.state,'ACTIVE');
