@@ -53,6 +53,16 @@ test('A1 actual browser session expiry uses fixed bootstrap redirect and server 
 });
 
 
+test('P0 module navigation: regular workspace identifies the active administration route independently of its setup owner',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const go=async(name,backend)=>{const b=p.getByRole('button',{name,exact:true});await b.focus();await b.press('Enter');await p.locator(`[data-backend="${backend}"][data-outcome="READBACK_RECEIVED"]`).waitFor();};
+  await go('Administration — geschützt','administration');assert.ok(f.requests.some(r=>r.path.includes('/workspace/administration/')&&r.operation==='READ'));
+  assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Administration');assert.equal(await p.locator('[id="workspace.sidebar-context"]').textContent(),'Administration');
+  for(const width of [1440,390]){await p.setViewportSize({width,height:900});await p.getByRole('button',{name:'Administration — geschützt',exact:true}).scrollIntoViewIfNeeded();await capture562(p,'active-administration-'+width,{route:'/workspace/administration',operation:'READ'});}
+  await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
  const f=await processBrowserFixture562();
  try{await login(f.page,f,f.grants[0].grant);await f.page.getByRole('link',{name:'Demo auswählen — bestehender synthetischer Setup-Pfad',exact:true}).click();await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
