@@ -11660,7 +11660,7 @@
         {
           "path": "tests/pan597/browser-pairing.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "cdc49bf2fc549e7c2a0105907f0480c361b6a90b32d1be427ef06dcb742430d5"
+          "sha256": "8417b4ee17523d19cf2576ae5dd00c7cfd24355bc9a7bd1e468961dbf8788773"
         },
         {
           "path": "packages/contracts/src/workspace-browser-pairing-v1.ts",
@@ -11675,12 +11675,12 @@
         {
           "path": "src/pan597/native-browser-pairing-v1.mjs",
           "role": "SOURCE",
-          "sha256": "f24542c915d2ddf5dff149f6126d8b3afe1c8effe846f619c5f8eb465de252a5"
+          "sha256": "ad978ec72909d1dc5b71101ce9d7bf651650db277b30a3d49ed39c731c4e4e82"
         },
         {
           "path": "tests/pan597/native-browser-pairing.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "e5403ac228be707f7db0421ac2051a7990ea856bb1e195e5063074179310c5ba"
+          "sha256": "991475a95d86221be3db33e068afe5b1df51c02cee91db9764678dcbafce4247"
         },
         {
           "path": "packages/contracts/src/workspace-surface-v2.ts",
@@ -11740,7 +11740,7 @@
         {
           "path": "src/pan597/native-display-session-v1.mjs",
           "role": "SOURCE",
-          "sha256": "b152e78f492cdd09ffb7ffd224e496d22b03d32994e6fba31bd7c9b568ae3707"
+          "sha256": "caed6a7e7ef3d9f3e991868d6a9ae3b97e325a25960cb561747f0769da239547"
         },
         {
           "path": "src/pan597/native-display-ingress-v1.mjs",
