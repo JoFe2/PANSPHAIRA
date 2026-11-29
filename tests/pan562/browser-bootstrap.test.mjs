@@ -12,14 +12,32 @@ test('P0 regular bootstrap: read original model-free monitor task and revision a
   const entry=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await entry.fill('Dokument versenden');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Kein passender Monitorauftrag'}).waitFor();
   await entry.fill('Einrichtungsstatus anzeigen');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,0);
   const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
-  assert.equal(original.routeId,'pan.setup.monitor.v2');await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();await p.reload();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  assert.equal(original.routeId,'pan.setup.monitor.v2');await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();
+  const [second]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);const secondId=(await second.json()).originalCommand.commandId;assert.notEqual(secondId,original.commandId);
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+secondId+'"]').waitFor();await p.reload();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});await picker.selectOption(original.commandId);assert.equal(await picker.locator('option').count(),2);
   const [read]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
-  const status=area.locator('[role="status"]').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.ok((await status.innerText()).includes(original.objectId+' · Quellenrevision '+original.expectedRevision));assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,1);
+  const status=area.locator('[role="status"]').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.ok((await status.innerText()).includes(original.objectId+' · Quellenrevision '+original.expectedRevision));assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,2);
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await status.scrollIntoViewIfNeeded();const box=await status.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'p595-monitor-read-'+width+'.png')});}
   // Deliberate transport corruption only in this negative leg; the successful
   // task above was rendered and read from the actual protected native owner.
   await p.route('**/workspace/surfaces/read',route=>route.fulfill({json:{...row,task:{...row.task,commandId:'display:'+'0'.repeat(32)}}}));
-  await area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click();await status.filter({hasText:'Ergebnis UNKNOWN/verweigert'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
+  await area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click();await status.filter({hasText:'Ergebnis UNKNOWN/verweigert'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,2);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('P0 cold bootstrap: distinguish missing authorized invoice source from login failure; no personal preview after reload',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  await p.locator('[data-backend="configuration"]').waitFor();
+  const sessions=Object.values(JSON.parse(readFileSync(join(f.root,'protected-session','sessions.json'),'utf8')).payload.sessions);assert.deepEqual(sessions.map(({subjectId,role})=>({subjectId,role})),[{subjectId:'owner:local-demo',role:'reviewer'}]);
+  const read=()=>p.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/erv',{timeout:7000});
+  for(const action of [()=>p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click(),()=>p.reload()]){
+   const [response]=await Promise.all([read(),action()]);assert.equal(response.status(),503);assert.equal(await p.locator('body').getAttribute('data-erv-source-unconfigured'),'true');
+   await p.getByText('Keine Rechnungsquelle angebunden. Ohne aktuellen Beleg ist keine persönliche Kartenvorschau möglich.',{exact:true}).waitFor();assert.equal(await p.locator('.erv-record-card,.workspace-invocations').count(),0);
+  }
+  const message=p.getByText('Keine Rechnungsquelle angebunden. Ohne aktuellen Beleg ist keine persönliche Kartenvorschau möglich.',{exact:true});
+  for(const width of [1440,390]){await p.setViewportSize({width,height:900});await message.scrollIntoViewIfNeeded();const box=await message.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'p595-erv-source-'+width+'.png')});}
+  assert.equal(f.requests.some(r=>r.path.includes('/invocations/execute')),false);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{

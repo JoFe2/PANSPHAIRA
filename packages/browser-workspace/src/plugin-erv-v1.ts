@@ -33,7 +33,7 @@ export function createErvViewV1(api: WorkspaceViewApiV1): BrowserShellFactoryV1<
     target.append(text("h1", browserWorkspaceStringValuesV1[67] as string)); readState(target, "erv", browserWorkspaceStringValuesV1[26] as string, "Fachlicher Readback aus dem führenden nativen Speicher wird geladen …");
     const response = await api.read(); if (signal.aborted) return;
     target.replaceChildren(text("h1", browserWorkspaceStringValuesV1[67] as string));
-    if (response.outcome !== browserWorkspaceStringValuesV1[20]) { readState(target, "erv", response.outcome, deniedMessage(response.outcome)); return; }
+    if (response.outcome !== browserWorkspaceStringValuesV1[20]) { readState(target, "erv", response.outcome, response.outcome==='BACKEND_UNAVAILABLE'&&document.body.dataset.ervSourceUnconfigured==='true'?'Keine Rechnungsquelle angebunden. Ohne aktuellen Beleg ist keine persönliche Kartenvorschau möglich.':deniedMessage(response.outcome)); return; }
     const value = validateBrowserErvReadV1(response.value);
     if (value.tenantId !== api.context().tenantId || value.invoiceId !== api.context().objectId) throw new Error("ERV_CURRENT_CONTEXT_DENIED");
     api.rememberInvoice(value);
