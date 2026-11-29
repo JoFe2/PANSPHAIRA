@@ -10141,7 +10141,7 @@
         {
           "path": "packages/browser-workspace/src/plugin-erv-v1.ts",
           "role": "SOURCE",
-          "sha256": "ffc41bfbd5b0771b0c84c665e475640a4b8658085fbd3b3b42541576c2e9e989"
+          "sha256": "e47669ef8b75bda223ae562cb3dc0c7be490af798be9190e8b0ecb4156a11448"
         },
         {
           "path": "packages/browser-workspace/src/plugin-setup-v1.ts",
