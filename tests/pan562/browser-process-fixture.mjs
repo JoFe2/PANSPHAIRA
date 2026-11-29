@@ -11,8 +11,13 @@ export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=18
  async function start(resume=false){
   const args=['--opt-in-existing-owner','--root',root,'--origin',tls.origin,'--identity-file',identityPath,'--tls-key',tls.options.tls.keyPath,'--tls-cert',tls.options.tls.certPath,'--proof-ttl-ms',String(proofTtlMs),'--session-ttl-ms',String(sessionTtlMs),...(resume?['--resume-grant']:[])];
   child=fork(new URL('../../scripts/bootstrap-browser-first-owner-v1.mjs',import.meta.url),args,{execArgv:[],stdio:['ignore','pipe','pipe','ipc'],env:{...process.env,NODE_TEST_CONTEXT:''}});
-  child.stdout.on('data',data=>stdout.push(data.toString()));child.stderr.on('data',data=>stderr.push(data.toString()));child.on('exit',(code,signal)=>exits.push({code,signal}));
-  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('ACTUAL_BOOTSTRAP_PROCESS_READY_TIMEOUT')),10000);child.on('message',message=>{if(message.operation==='PRIVATE_OWNER_GRANT')grants.push(message);if(message.operation==='READY'){clearTimeout(timer);if(message.readback.runtimeObserved.nodeVersion!==process.versions.node)reject(Error('ACTUAL_BOOTSTRAP_RUNTIME_MISMATCH'));else resolve();}});child.once('error',reject);child.once('exit',code=>{if(code!==0){clearTimeout(timer);reject(Error('ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY'));}});});
+  let diagnosticTail='';
+  child.stdout.on('data',data=>stdout.push(data.toString()));child.stderr.on('data',data=>{stderr.push(data.toString());diagnosticTail=(diagnosticTail+data.toString().slice(-512)).slice(-1024);});child.on('exit',(code,signal)=>exits.push({code,signal}));
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('ACTUAL_BOOTSTRAP_PROCESS_READY_TIMEOUT')),10000);child.on('message',message=>{if(message.operation==='PRIVATE_OWNER_GRANT')grants.push(message);if(message.operation==='READY'){clearTimeout(timer);if(message.readback.runtimeObserved.nodeVersion!==process.versions.node)reject(Error('ACTUAL_BOOTSTRAP_RUNTIME_MISMATCH'));else resolve();}});child.once('error',reject);child.once('close',(code,signal)=>{
+   // close, unlike exit, follows stdio drain. No raw stderr, IPC, roots or URL in TAP.
+   clearTimeout(timer);const m=/^BOOTSTRAP_DIAG (ARGUMENTS|IDENTITY|SOURCE|COMPOSE|LISTEN|OWNER_READ|GRANT) (EADDRINUSE|EADDRNOTAVAIL|EACCES|ENOENT|EMFILE|ENFILE|ENOSPC|BOOTSTRAP_SUPPORTED_RUNTIME_DENIED|BOOTSTRAP_SOURCE_BINDING_DENIED|BROWSER_BOOTSTRAP_ROOT_DENIED|HOSTED_BOOTSTRAP_OWNER_DENIED|UNCLASSIFIED)$/m.exec(diagnosticTail);
+   reject(Error(`ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=${resume?'RESUME':'FIRST'} phase=${m?.[1]??'UNKNOWN'} reason=${m?.[2]??'UNCLASSIFIED'} exit=${Number.isInteger(code)?code:'NONE'} signal=${signal===null?'NONE':['SIGTERM','SIGKILL','SIGABRT','SIGSEGV'].includes(signal)?signal:'OTHER'}`));
+  });});
  }
  async function stop(){if(child?.exitCode===null){const exit=new Promise(resolve=>child.once('exit',resolve));child.send({operation:'STOP'});await Promise.race([exit,new Promise((_,reject)=>setTimeout(()=>reject(Error('ACTUAL_BOOTSTRAP_PROCESS_STOP_TIMEOUT')),5000))]);}}
  try{
