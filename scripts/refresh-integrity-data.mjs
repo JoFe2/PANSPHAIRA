@@ -330,6 +330,7 @@ const currentHeadDockerE2EInputs = [
   [".github/workflows/release-public-readback.yml", "SECURITY"],
   ["closure-audits/AUDIT-CORRECTION-377-ROOT-QS/implementation-evidence.json", "DERIVED_EVIDENCE"],
   ["demo/install.sh", "SECURITY"],
+  ["demo/compose.yaml", "SECURITY"],
   ["demo/manifests/supply-chain/artifact-lock-v1.json", "CONTRACT"],
   ["demo/README.md", "DERIVED_EVIDENCE"],
   ["demo/uninstall.sh", "SECURITY"],
@@ -340,6 +341,7 @@ const currentHeadDockerE2EInputs = [
   ["tests/demo-current-head-e2e.test.mjs", "VALIDATOR"],
   ["tests/demo-current-head-e2e-entry.test.mjs", "VALIDATOR"],
   ["tests/demo-current-head-e2e-uninstall.test.mjs", "VALIDATOR"],
+  ["tests/demo-espo-retained-restart.sh", "VALIDATOR"],
   ["tests/release-governance.test.mjs", "VALIDATOR"],
   ["verification/demo-current-head-e2e/contract-v1.json", "CONTRACT"],
 ];
@@ -4072,6 +4074,7 @@ for (const [inputPath] of pan576Inputs) entries.set(inputPath, null);
 for (const relative of [
   "tests/demo-current-head-e2e-entry.test.mjs",
   "tests/demo-current-head-e2e-uninstall.test.mjs",
+  "tests/demo-espo-retained-restart.sh",
   "scripts/run-forward-paired-analytics.mjs",
   "tests/fixtures/cks-analytics/consumer-forward-current-v1.json",
   "tests/fixtures/cks-analytics/native-forward-current-candidate-v1.json",
