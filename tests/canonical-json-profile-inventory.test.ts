@@ -1038,6 +1038,14 @@ Object.freeze({
   "reason": "Fold the UI-REC-702 native REJECT backend regression into the already-owned PAN541-governed tests/pan550/native-approval.test.mjs, keeping the existing PAN541 shared-shell owner at its published 128-input bound with no new file, member or pipeline; all prior browser tests, assertions and the 550 owned-browser guard are retained. The generator additionally restores four previously published generator-owned DAG inputs (pan542 KS-price-variance query test/source/doc and pan608 action-observation test) that an earlier regeneration had dropped from the generator assembly, preserving all published tuples and relative order. Preserve all 120 prior migrations, immutable base obligations, 13 pinned profiles, graph104/all109 owners, unchanged scanner/validator semantics, original byte caps, native guards and the 1792-entry runnable inventory. The unchanged mechanical scanner measures 1317 files, 352 import sites in 351 files and 2872 unique ledger paths, identical to published main. This inventory registration grants no browser, CI, release or whole702 acceptance; the guarded550 browser seams remain unsupported NONPASS here.",
 }
 ),
+    Object.freeze({
+  "migrationId": "PAN514-RETAINED-DEMO-RESTART/INTEGRITY-GENERATOR/V113",
+  "path": "scripts/refresh-integrity-data.mjs",
+  "profileVersion": 113,
+  "fromSha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc",
+  "toSha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
+  "reason": "Bind the retained demo restart regression and Compose source to the existing repository integrity owner. Add exactly tests/demo-espo-retained-restart.sh to the root checksum ledger (2873 distinct paths). Preserve the PR732 import census, public manifest, all predecessor migrations and immutable base obligations. No change to the canonicalization algorithm or equivalence claim."
+}),
   ]);
 
 const REQUIRED_DIMENSIONS = ["valid", "invalid", "unicode", "number"] as const;
@@ -1053,14 +1061,14 @@ const EXPECTED_COUNTS = {
   "filesScanned": 1317,
   "declarationSites": 37,
   "declarationFiles": 37,
-  "importSites": 352,
-  "importFiles": 351,
+  "importSites": 353,
+  "importFiles": 352,
   "reexportSites": 7,
   "similarShapeSites": 30,
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2872,"uniquePaths":2872,"duplicatePaths":0} as const;
+const EXPECTED_LEDGER = {"entries":2873,"uniquePaths":2873,"duplicatePaths":0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 
@@ -1772,6 +1780,13 @@ function validateCurrent(): string[] {
 // Positive cases: the fresh scan reproduces the census and the inventory
 // validates clean against it.
 // ---------------------------------------------------------------------------
+test("PR732 census: the workspace task readback is a direct canonical consumer", () => {
+  const scan = getScan();
+  assert.deepEqual(scan.importFileList.filter(file => ownerOf(file) === "browser-workspace"),
+    ["packages/browser-workspace/src/workspace-surfaces-v2.ts"]);
+  assert.deepEqual(scan.importFilesByOwner.get("browser-workspace"), { sites: 1, files: 1 });
+});
+
 test("fresh mechanical scan reproduces the census counts on admitted Main", () => {
   const scan = getScan();
   const ledger = getLedger();
@@ -1843,7 +1858,7 @@ test("all admitted pinned profiles keep their immutable digest or exact version 
 test("integrity generator migration chain preserves immutable admitted and reviewed obligations", () => {
   const base = loadBaseObligations();
   const migrations = PROFILE_VERSION_MIGRATIONS.filter(({ path: file }) => file === "scripts/refresh-integrity-data.mjs");
-  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112]);
+  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113]);
   const baseDigest = base.pinnedProfiles.find(({ path: file }) => file === migrations[0]?.path)?.sha256;
   assert.equal(baseDigest, base.byteObligations.find(({ path: file }) => file === migrations[0]?.path)?.sha256);
   let previousDigest = baseDigest;
@@ -2247,4 +2262,14 @@ test("negative: exact v111 action-anchor successor cannot migrate a neighboring 
     const migration = inv.profileVersionMigrations.find((entry: any) => entry.migrationId === "UI-ACT-699-ACTION-ANCHOR-PROJECTION/INTEGRITY-GENERATOR/V111");
     assert.ok(migration, "UI-ACT-699 generator successor must be registered"); migration.path = "scripts/build-public-release.sh";
   }, "profile-version-migration:");
+});
+
+test("V113 retained-demo successor rejects digest substitution and path substitution", () => {
+  for (const change of [{ toSha256: "f".repeat(64) }, { path: "scripts/build-public-release.sh" }]) {
+    assertFails((inv) => {
+      const migration = inv.profileVersionMigrations.at(-1);
+      assert.equal(migration.migrationId, "PAN514-RETAINED-DEMO-RESTART/INTEGRITY-GENERATOR/V113");
+      Object.assign(migration, change);
+    }, "profile-version-migration:");
+  }
 });
