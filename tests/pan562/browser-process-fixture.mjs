@@ -26,7 +26,12 @@ export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=18
   const{chromium}=await import(process.env.PAN527_BROWSER_MODULE);browser=await chromium.launch({headless:true,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});
   async function newContext(viewport={width:1440,height:960}){const c=await browser.newContext({ignoreHTTPSErrors:false,viewport});await c.route('**/*',route=>new URL(route.request().url()).origin===tls.origin?route.continue():route.abort());return c;}
   context=await newContext();const page=await context.newPage();page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(10000);page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/t/tenant-a/')){let data=null;try{data=request.postDataJSON();}catch{}requests.push({path:url.pathname,query:url.search,method:request.method(),purpose:data?.purpose??null,proofLength:typeof data?.proof==='string'?data.proof.length:null,operation:data?.operation??null});}});
-  return{tls,root,identity,identityPath,browser,context,page,grants,errors,requests,stdout,stderr,exits,newContext,async restart(){await stop();await start(true);},async stop(){await stop();},async close(){await context?.close();await browser?.close();await stop();await tls.close();}};
+  return{tls,root,identity,identityPath,browser,context,page,grants,errors,requests,stdout,stderr,exits,newContext,
+   async newSeparateProfile(viewport){return chromium.launchPersistentContext(mkdtempSync(join(root,'profile-')),{headless:true,viewport,ignoreHTTPSErrors:false,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});},
+   async resumeForSeparateProfile(){return new Promise((resolve,reject)=>{
+    const done=m=>{if(m.operation!=='PRIVATE_OWNER_GRANT'&&m.operation!=='DENIED')return;clearTimeout(timer);child.off('message',done);if(m.purpose==='RESUME')resolve(m.grant);else reject(Error('SEPARATE_RESUME_NOT_GRANTED'));};
+    const timer=setTimeout(()=>{child.off('message',done);reject(Error('SEPARATE_RESUME_TIMEOUT'));},5000);child.on('message',done);child.send({operation:'ISSUE_RESUME'});
+   });},async restart(){await stop();await start(true);},async stop(){await stop();},async close(){await context?.close();await browser?.close();await stop();await tls.close();}};
  }catch(error){await context?.close();await browser?.close();try{await stop();}catch{child?.kill();}await tls.close();throw error;}
 }
 export async function capture562(page,name,metadata={}){

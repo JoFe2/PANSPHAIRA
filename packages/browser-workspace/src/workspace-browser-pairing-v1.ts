@@ -25,7 +25,9 @@ export function createWorkspaceBrowserPairingV1(o:{container:HTMLElement;signal:
  const help=text('p','Code exakt übernehmen. Einmalig, kurzlebig und auf fünf Prüfversuche je angemeldeter Session und Minute begrenzt. Danach bestätigt die Quelle ausdrücklich den Empfänger.');help.id='browser-pair.code-help';
  const details=text('p','Noch keine aktuelle Kopplung.');details.className='surface-pair-details';
  const status=text('p','Native Verbindung wird geprüft.');status.setAttribute('role','status');
- controls.append(offer,outputLabel,output,inputLabel,input,claim,confirm,refreshButton,revoke);root.append(heading,intro,controls,help,details,status);o.container.append(root);
+ controls.append(offer,outputLabel,output,inputLabel,input,claim,confirm,refreshButton,revoke);const profileHelp=text('p','Für ein zweites Profil: Linkadresse kopieren und im anderen Browserprofil öffnen. Dort separat anmelden. Nur die Adresse übertragen, keine Sitzungsdaten. Der Kopplungscode ersetzt die Anmeldung nicht.');profileHelp.id='browser-pair.profile-help';
+ const profileLink=document.createElement('a');profileLink.textContent='Arbeitsplatz-Adresse für ein separat angemeldetes Profil';profileLink.href=location.origin+location.pathname;profileLink.target='_blank';profileLink.rel='noopener noreferrer';profileLink.setAttribute('aria-describedby',profileHelp.id);
+ root.append(heading,intro,profileHelp,profileLink,controls,help,details,status);o.container.append(root);
  // A distinct PAN606 principal/Origin, never a copied workspace session or kiosk.
  let presentation:Record<string,any>|null=null,displayRead=0,presentationBusy=false,presentationOrigin:string|null=null,frame:HTMLIFrameElement|null=null;
  const display=document.createElement('section');display.className='surface-native-presentation';display.dataset.state='DISPLAY_NONE';

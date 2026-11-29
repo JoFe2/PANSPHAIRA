@@ -10696,7 +10696,7 @@
         {
           "path": "docs/architecture/protected-browser-bootstrap-resume-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "fa12dbb4181918063f4c185d48accadccab84747591be5ae612f8c4c26bc7e12"
+          "sha256": "7ff41b4a22733190be5bad1a843b8a0ae4eee5d62af4a64167cd9c89c3a8590f"
         },
         {
           "path": "packages/browser-workspace/src/workspace-bootstrap-v1.css",
@@ -10736,12 +10736,12 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "a37f45c7a1816e51bf010e898032cc25718a32c1e08e651d5a815aec811e8009"
+          "sha256": "79bf426bfd008a0c0f653ee946213914fe4f0bde7554b66237c66c0f2b8b43ea"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "eab5c63795f1b9b89f96d6ac2220bde88254fba6808dbe2f2376d6ad4a2b4b8a"
+          "sha256": "4cb205adc5146a6b315c473d615f8bd9827478360b87cdbc022a9e78eca1ccba"
         },
         {
           "path": "tests/pan562/registration.test.mjs",
@@ -11680,7 +11680,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-browser-pairing-v1.ts",
           "role": "SOURCE",
-          "sha256": "f450b06670368c9013f68067d480aec5e47543ca2ed39776b3e2da6f586ddffd"
+          "sha256": "84dc4badca4a00a73ac1b2d313fe143fdb9febdb91348c5674f0f14d21063ab6"
         },
         {
           "path": "src/pan597/native-browser-pairing-v1.mjs",
