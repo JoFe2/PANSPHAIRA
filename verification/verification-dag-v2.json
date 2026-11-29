@@ -5230,7 +5230,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ccba588ada3b17284757b703c5cc9ae658b354d99a5553325e650c4de3cf312f"
+          "sha256": "81cc82d4e38bd8609ab784e4be3b7d19d1f30e86c820d8510048e1531355ec15"
         },
         {
           "path": "tests/release-governance.test.mjs",
