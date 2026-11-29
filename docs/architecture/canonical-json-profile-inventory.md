@@ -596,3 +596,12 @@ paths. As in the running-context census correction above, only the current
 census and its validator binding advance. No canonical implementation,
 pinned byte obligation or generator changed: V112 remains the generator tip;
 there is no new byte-profile migration or equivalence claim.
+
+## Generator V113: retained demo restart
+
+The generator now binds the Compose source and restart regression to the existing
+repository-integrity owner. The only new checksum path is
+`tests/demo-espo-retained-restart.sh`: 2873 entries, all distinct. The PR732
+counts remain 353 imports in 352 files. V113 advances only the generator
+profile and its byte obligation; historical migrations and public membership
+are unchanged.

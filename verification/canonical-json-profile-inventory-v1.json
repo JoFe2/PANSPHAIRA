@@ -995,6 +995,14 @@
       "fromSha256": "e7e23d0577cced9b760e9a12cb3e6f575e6e6ffbb94d5083105998ee5301e12e",
       "toSha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc",
       "reason": "Fold the UI-REC-702 native REJECT backend regression into the already-owned PAN541-governed tests/pan550/native-approval.test.mjs, keeping the existing PAN541 shared-shell owner at its published 128-input bound with no new file, member or pipeline; all prior browser tests, assertions and the 550 owned-browser guard are retained. The generator additionally restores four previously published generator-owned DAG inputs (pan542 KS-price-variance query test/source/doc and pan608 action-observation test) that an earlier regeneration had dropped from the generator assembly, preserving all published tuples and relative order. Preserve all 120 prior migrations, immutable base obligations, 13 pinned profiles, graph104/all109 owners, unchanged scanner/validator semantics, original byte caps, native guards and the 1792-entry runnable inventory. The unchanged mechanical scanner measures 1317 files, 352 import sites in 351 files and 2872 unique ledger paths, identical to published main. This inventory registration grants no browser, CI, release or whole702 acceptance; the guarded550 browser seams remain unsupported NONPASS here."
+    },
+    {
+      "migrationId": "PAN514-RETAINED-DEMO-RESTART/INTEGRITY-GENERATOR/V113",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 113,
+      "fromSha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc",
+      "toSha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
+      "reason": "Bind the retained demo restart regression and Compose source to the existing repository integrity owner. Add exactly tests/demo-espo-retained-restart.sh to the root checksum ledger (2873 distinct paths). Preserve the PR732 import census, public manifest, all predecessor migrations and immutable base obligations. No change to the canonicalization algorithm or equivalence claim."
     }
   ],
   "scanScope": {
@@ -1044,8 +1052,8 @@
     "importFiles": 352,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2872,
-    "ledgerUniquePaths": 2872
+    "ledgerEntries": 2873,
+    "ledgerUniquePaths": 2873
   },
   "profiles": [
     {
@@ -1118,7 +1126,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc"
+      "sha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1929,7 +1937,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc",
+      "sha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
       "basis": "profile-version-migration"
     },
     {

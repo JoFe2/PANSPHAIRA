@@ -4893,9 +4893,14 @@
           "sha256": "02814d946a2574c577cb144ac4cd5d016cfff5460ccb45c8b5aa88879fb9c036"
         },
         {
+          "path": "demo/compose.yaml",
+          "role": "SECURITY",
+          "sha256": "0a3eedfd745939ae5086ea75c6caa21b2197278038a5788fdbc55ed84336e1ee"
+        },
+        {
           "path": "demo/install.sh",
           "role": "SECURITY",
-          "sha256": "c5d9e05b1932092c458ebb4b8c9c7198dd2adc7ac54b286bab430a6d742ea8e6"
+          "sha256": "3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922"
         },
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
@@ -4905,12 +4910,12 @@
         {
           "path": "demo/README.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "ede7b611b38f012afcb26a7fdeb0ada7d4aab26e5868297f9be14487a4adffcc"
+          "sha256": "77b82ded745f27caf20806bbe59cdb0ceafa77720d1183008e09c34b0609c6b9"
         },
         {
           "path": "demo/uninstall.sh",
           "role": "SECURITY",
-          "sha256": "4a17a4a0539d8dbc4f550ccf80e1029eaedab0642401cff09e8550bd41d7f0a6"
+          "sha256": "a359a7e30f34f08cfe9d6c851c89c040d11f5990acd21944eb0b6fb1670159b4"
         },
         {
           "path": "docs/.vitepress/config.mts",
@@ -4925,7 +4930,7 @@
         {
           "path": "docs/architecture/canonical-json-profile-inventory.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "44e1c4bd68705fff6a24775caacf432b5129e686d585aaeb015ed77e01e2728c"
+          "sha256": "3dbb0ef9ab1a5a9663dba7a00958282c381e2f89ab0ea195774b206075c2afaa"
         },
         {
           "path": "docs/architecture/native-reference-rights-contract-v1.md",
@@ -5055,12 +5060,12 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "4eee9068abfb4d080972335765f7ad1e407ff0a67105e23d7cb08eccf38e0474"
+          "sha256": "cf33fc216ce82c2210613241b32cb9574338ee87eefb885c36a853dc02085a77"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "aad34f5f7380537f65c78f4f8f507235ba6a2adc7b1bde64f6c972de4f8e9e65"
+          "sha256": "5ea08c47143c56b15b34ddc742c5845558c2e1a5261d57f33c96c3e6b6590896"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5120,12 +5125,12 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d"
+          "sha256": "3dd0a8a411cce82561f1c6bd2eca8e9a50f6c65ec4e39e19b76b4480e9967325"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9a1b6fc0d794d4ed564c484d4ca6f27ee17513ddf2256b7e3bbb9986853c1659"
+          "sha256": "e28541780f33ab87b8507e8c9d9dc8597c949d3b227ae003ba7e6394499aa5f0"
         },
         {
           "path": "tests/demo-current-head-e2e-uninstall.test.mjs",
@@ -5136,6 +5141,11 @@
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
           "sha256": "7d1b9e6cf8faba4198c9950d8d1be16feb2e0562d23002b2035f11e681566e25"
+        },
+        {
+          "path": "tests/demo-espo-retained-restart.sh",
+          "role": "VALIDATOR",
+          "sha256": "7e7866139c7f2af573f5a1a7626dd916bfc72a26493985f46fdb5f8ce4a53743"
         },
         {
           "path": "tests/docs-site.test.mjs",
@@ -5245,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "cc0c476c0d3eda630a1e4b9ee8115b7ec8e260422f0f69e31b8850264c9d19f5"
+          "sha256": "581b69fdbe7c985014cb0a46388c1b1b965aa28f1faae3c24d529763889b292d"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -9243,7 +9253,7 @@
         {
           "path": "tests/pan527/local-compatibility.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2b8fa58e5f3e12652679309a9f485773ba60d1dd18a527e9d5695f111b365f3f"
+          "sha256": "39beb2aa711b93d5c528496386748e5e4eb1f0ae7d6c1cec1a027fe861b9dce4"
         },
         {
           "path": "tests/pan527/native-https-ingress.test.mjs",

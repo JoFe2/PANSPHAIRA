@@ -37,6 +37,10 @@ case "$1 $2" in
   'compose version') printf '%s\\n' '2.0.0-mock' ;;
   'image inspect') printf 'sha256:%064d\\n' 0 ;;
 esac
+if [ "$1 $2" = 'volume ls' ] && [ -f "$PWD/.chimpmaera-demo/espo-webroot-v1" ]; then printf '%s_espo_data\\n' "$CM_DEMO_PROJECT"; fi
+if [ "$1 $2" = 'volume inspect' ]; then printf '%s/%s\\n' "$CM_DEMO_PROJECT" "\${5#\${CM_DEMO_PROJECT}_}"; fi
+if [ "$1" = compose ] && [[ " $* " == *' config --format json '* ]]; then printf '{"services":{"espocrm":{"image":"espocrm/espocrm@sha256:%064d"}}}\\n' "\${PAN514_MOCK_IMAGE:-0}"; fi
+if [ "$1" = run ]; then [ "\${PAN514_MOCK_EMPTY:-0}" = 0 ] || exit 1; printf '%064d  -\\n' "\${PAN514_MOCK_TREE:-0}"; fi
 if [ "$1" = compose ] && [[ " $* " == *' up '* ]] && [ "\${PAN573_MOCK_UP_FAIL:-0}" = 1 ]; then
   printf >&2 '%s\\n' 'MOCK port is already allocated; no native service was started'
   exit 1
@@ -61,6 +65,50 @@ function executeInteraction(fixture, extraEnv = {}) {
   });
 }
 
+const projectVolumes = ['chimpmaera_state','espo_db_data','espo_data','espo_webroot','doli_db_data','doli_documents'];
+for (const volume of projectVolumes) {
+  test(`Single retained volume ${volume} denies fresh install before any effect`, () => {
+    const f = installerInteractionFixture();
+    try {
+      // Read-only Docker double: the sole permitted call returns this one volume.
+      writeFileSync(join(f.root,'bin/docker'), `#!/bin/bash\nprintf '%s\\n' "$*" >> "$PAN573_MOCK_DOCKER_CALLS"\n[[ "$*" == 'volume ls --format {{.Name}}' ]] || exit 93\nprintf '%s_${volume}\\n' "$CM_DEMO_PROJECT"\n`);
+      const r=executeInteraction(f);
+      assert.equal(r.status,1); assert.match(r.stderr,/existing state has no complete first-install binding/);
+      assert.deepEqual(readFileSync(f.calls,'utf8').trimEnd().split('\n'), ['volume ls --format {{.Name}}']);
+      assert.throws(() => readFileSync(join(f.root,'.chimpmaera-demo')), {code:'ENOENT'});
+    } finally { rmSync(f.root,{recursive:true,force:true}); }
+  });
+}
+
+test("Retained installation without a bound Espo webroot holds before any installer journal or build", () => {
+  const f = installerInteractionFixture();
+  try {
+    const dir = join(f.root, '.chimpmaera-demo'); mkdirSync(dir);
+    const cfg = `COMPOSE_PROJECT_NAME=${f.env.CM_DEMO_PROJECT}\nCM_DEMO_RUN_OWNER=${f.env.CM_DEMO_RUN_OWNER}\n`;
+    writeFileSync(join(dir, 'config.env'), cfg);
+    const r = executeInteraction(f);
+    assert.equal(r.status, 1); assert.match(r.stderr, /EspoCRM.*webroot/i);
+    assert.equal(readFileSync(join(dir, 'config.env'), 'utf8'), cfg);
+    assert.throws(() => readFileSync(join(dir, 'journal/latest-summary.json')), {code:'ENOENT'});
+    assert.doesNotMatch(readFileSync(f.calls,'utf8'), /(^|\n)(build|compose .* up |volume create)/);
+  } finally { rmSync(f.root,{recursive:true,force:true}); }
+});
+
+for (const key of ['PAN514_MOCK_EMPTY', 'PAN514_MOCK_TREE', 'PAN514_MOCK_IMAGE']) {
+  test(`Retained Espo installer holds before mutation on ${key}`, () => {
+    const f = installerInteractionFixture();
+    try {
+      const initial = executeInteraction(f); assert.equal(initial.status, 0, initial.stderr);
+      const files = ['config.env', 'espo-webroot-v1', 'journal/latest-summary.json'];
+      const snapshots = () => files.map(name=>readFileSync(join(f.root,'.chimpmaera-demo',name),'utf8'));
+      const prior = snapshots(); writeFileSync(f.calls,'');
+      const held = executeInteraction(f,{[key]:'1'});
+      assert.equal(held.status,1); assert.match(held.stderr,/retained webroot not qualified/);
+      assert.deepEqual(snapshots(),prior); assert.doesNotMatch(readFileSync(f.calls,'utf8'), /(^|\n)(build|compose [^\n]* up |volume create)/);
+    } finally { rmSync(f.root,{recursive:true,force:true}); }
+  });
+}
+
 test("ENTRY-AC01 actual Compose renderer binds vendor public origins and health Host to selected nonstandard ports", () => {
   const fixture = installerInteractionFixture();
   try {
@@ -76,7 +124,10 @@ test("ENTRY-AC01 actual Compose renderer binds vendor public origins and health 
     });
     assert.equal(rendered.error, undefined);
     assert.equal(rendered.status, 0, rendered.stderr);
-    const services = JSON.parse(rendered.stdout).services;
+    const model = JSON.parse(rendered.stdout);
+    assert.deepEqual(Object.keys(model.volumes).sort(), [...projectVolumes].sort(),
+      'Each declared project volume must have a singleton preflight regression.');
+    const services = model.services;
     assert.equal(services.espocrm.environment.ESPOCRM_SITE_URL, "http://127.0.0.1:43731",
       "The actual vendor origin must not redirect a selected nonstandard binding to a default port.");
     assert.equal(services.dolibarr.environment.DOLI_URL_ROOT, "http://127.0.0.1:43732");

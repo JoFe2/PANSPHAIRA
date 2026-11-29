@@ -65,7 +65,9 @@ services:
       - {source: espo_db, target: db}
       - {source: espo_admin, target: admin}
     networks: [espo_ingress, espo_app_net, espo_db_net]
-    volumes: [espo_data:/var/www/html/data]
+    volumes:
+      - espo_webroot:/var/www/html
+      - espo_data:/var/www/html/data
     healthcheck:
       test: ["CMD-SHELL", "php bin/command app-info >/dev/null 2>&1"]
       interval: 5s
@@ -130,6 +132,7 @@ volumes:
   chimpmaera_state: {}
   espo_db_data: {}
   espo_data: {}
+  espo_webroot: {}
   doli_db_data: {}
   doli_documents: {}
 networks:
