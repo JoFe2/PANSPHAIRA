@@ -2,6 +2,26 @@ import test from 'node:test';import assert from'node:assert/strict';import{readF
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const area=p.locator('.workspace-surfaces');await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const popup=f.context.waitForEvent('page');await area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const target=await popup;
+  await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  const response=op=>p.waitForResponse(res=>res.url().endsWith('/workspace/surfaces/'+op),{timeout:5000});
+  const entry=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await entry.fill('Dokument versenden');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Kein passender Monitorauftrag'}).waitFor();
+  await entry.fill('Einrichtungsstatus anzeigen');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,0);
+  const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
+  assert.equal(original.routeId,'pan.setup.monitor.v2');await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();await p.reload();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const [read]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
+  const status=area.locator('[role="status"]').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.ok((await status.innerText()).includes(original.objectId+' · Quellenrevision '+original.expectedRevision));assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,1);
+  for(const width of [1440,390]){await p.setViewportSize({width,height:900});await status.scrollIntoViewIfNeeded();const box=await status.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'p595-monitor-read-'+width+'.png')});}
+  // Deliberate transport corruption only in this negative leg; the successful
+  // task above was rendered and read from the actual protected native owner.
+  await p.route('**/workspace/surfaces/read',route=>route.fulfill({json:{...row,task:{...row.task,commandId:'display:'+'0'.repeat(32)}}}));
+  await area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click();await status.filter({hasText:'Ergebnis UNKNOWN/verweigert'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{
  const f=await processBrowserFixture562();let second;
  try{assert.equal(f.grants.length,1);await f.page.goto(f.tls.origin+entry);await f.page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();await capture562(f.page,'desktop-fresh-protected-entry');

@@ -10686,7 +10686,7 @@
         {
           "path": "docs/architecture/protected-browser-bootstrap-resume-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "45d76808cb9a408d46539932d114f742dd17d42dd649fdff28c7054bb119b5ce"
+          "sha256": "7c5ffb812ea566ca7e0eb741b134a96ef7666cc72670486cdac871349dbe3f66"
         },
         {
           "path": "packages/browser-workspace/src/workspace-bootstrap-v1.css",
@@ -10726,7 +10726,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "01accec5706a2371c93897435e762a48e8fee653666217ad65c189471d06cf78"
+          "sha256": "68c768736d084d9579433edb858d775817aafb801fcf43e614cff561e0729219"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11690,7 +11690,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "458fac91448113e86437480fe16d41c0964342ef6dd03d1e72a6eef1fc8dc6f8"
+          "sha256": "9375bc41634e54bc08d514205dcb87fba4bde19ab2a7afd5867b4eda13b67cdf"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
@@ -11720,12 +11720,12 @@
         {
           "path": "tests/pan597/browser-surfaces.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "61d00135555856d96dbe323a2ac0efd50e0932668071ead026db4eab42d8416c"
+          "sha256": "264df9832a4d479667def1e51cd4d3133979cbf16b82cb03f86827c55ed630ad"
         },
         {
           "path": "tests/pan597/process-restart.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "f816e7890839adf0e5d00d92abbdfe5bfe51b153caf8de34352f956b06a33e63"
+          "sha256": "589cadf88682fa8a2b65da18632e7892097a4f557d8b8630664aad6c39e58a8c"
         },
         {
           "path": "tests/pan597/registration.test.mjs",

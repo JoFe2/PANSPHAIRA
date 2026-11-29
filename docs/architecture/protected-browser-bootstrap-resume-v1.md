@@ -16,6 +16,12 @@ stdout emits only a browserAddress, actual supported runtime observation and sta
 
 The existing operator issueOwnerSession fallback remains available and permanently initializes the same authenticated envelope. Legacy actual authenticated logout migrates that initialized marker before removing the final session. Actual persisted existing setup progress also blocks fresh first possession. Logout, expiry pruning and restart cannot reopen first-user-wins. No browser role/subject field exists.
 
+## Modellfreier Anzeigeauftrag im regulären Arbeitsplatz
+
+Nach Besitznachweis **Fortsetzen** wählen. Unter **Verbundene Browserflächen** die zweite Browserfläche öffnen und im ersten Fenster **Flächen und Quellen aktualisieren**. Zielfläche auswählen, `Einrichtungsstatus anzeigen` eingeben und **Monitorauftrag vorbereiten**. Das wählt nur die vorhandene Monitorreferenz; erst **Auf Zielfläche anzeigen** sendet den Auftrag. Der Zielbrowser liest und rendert den nativen Setupstand. Nach Reload **im ursprünglichen Tab** mit **Ursprünglichen Befehl wiederlesen** den Taskstatus samt Task- und Quellenrevision beim Owner abfragen. Dabei wird kein Annahmeversuch wiederholt. Ohne passenden Tabmarker oder native Bestätigung ist kein Erfolg nachgewiesen.
+
+Dieser Einstieg verwendet den vorhandenen PAN546-Monitorreader, PAN548-Task und PAN597-Transport. Er startet weder einen Modelllauf noch eine Fachbuchung. Der kalte Bootstrap montiert **keinen** ERV-/Human-Quellbestand für den persönlichen Karteneditor und den PAN548-Viewagenten. Ein erfolgreicher Monitorauftrag ist kein Nachweis dieser separaten ERV-Strecke.
+
 ## Browser path and state
 
 Open the emitted `/t/<bound-tenant>/bootstrap` address. Enter the short-lived once-only owner-delivered proof in the masked field, not the URL. No localStorage/sessionStorage, Referrer, logs or public read carries it. Same-origin POST, closed versioned schema, instance/identity binding, current server-owned subject, single authenticated-envelope atomic initialization+session and existing writer lock are mandatory. Cookie is Secure/HttpOnly/SameSite=Strict. Concurrent processes admit exactly one first owner. No public grant issuer, query proof, arbitrary redirect, caller role or foreign instance is accepted.
