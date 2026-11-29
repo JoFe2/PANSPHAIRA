@@ -139,9 +139,27 @@ test('A1 actual browser session expiry uses fixed bootstrap redirect and server 
 
 test('P0 module navigation: regular workspace identifies the active administration route independently of its setup owner',async()=>{
  const f=await processBrowserFixture562();try{
-  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const p=f.page;await login(p,f,f.grants[0].grant);
+  // Diagnostic only: retain booleans/status, never request or response bodies, URLs or principals.
+  await p.addInitScript(()=>{const d=window.adminNavigationProbe={focused:false,enter:false,clicked:false,adminRoute:false};
+   const admin=e=>e.target?.closest?.('button[data-workspace-module="/workspace/administration"]');
+   document.addEventListener('focusin',e=>{if(admin(e))d.focused=true;},true);
+   document.addEventListener('keydown',e=>{if(e.key==='Enter'&&admin(e))d.enter=true;},true);
+   document.addEventListener('click',e=>{if(admin(e))d.clicked=true;},true);
+   window.addEventListener('hashchange',()=>{if(location.hash==='#/workspace/administration')d.adminRoute=true;});
+  });
+  const wire={requested:0,status:null,finished:false,failed:false},isRead=r=>r.method()==='POST'&&new URL(r.url()).pathname==='/t/tenant-a/workspace/administration/read';
+  p.on('request',r=>{if(isRead(r))wire.requested++;});p.on('response',r=>{if(isRead(r.request()))wire.status=r.status();});
+  p.on('requestfinished',r=>{if(isRead(r))wire.finished=true;});p.on('requestfailed',r=>{if(isRead(r))wire.failed=true;});
+  await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
   const go=async(name,backend)=>{const b=p.getByRole('button',{name,exact:true});await b.focus();await b.press('Enter');await p.locator(`[data-backend="${backend}"][data-outcome="READBACK_RECEIVED"]`).waitFor();};
-  await go('Administration — geschützt','administration');assert.ok(f.requests.some(r=>r.path.includes('/workspace/administration/')&&r.operation==='READ'));
+  let visible=false;try{await go('Administration — geschützt','administration');visible=true;}finally{
+   const dom=await p.evaluate(()=>{const value=document.querySelector('[data-backend="administration"]')?.dataset.outcome;
+    return {...window.adminNavigationProbe,onAdmin:location.hash==='#/workspace/administration',outcome:['LOADING','WAITING_CURRENT_CONTEXT','DENIED','READBACK_RECEIVED'].includes(value)?value:'OTHER_OR_ABSENT'};
+   }).catch(()=>({pageUnavailable:true}));const diagnostic=JSON.stringify({...dom,...wire,visible});console.log('PAN562_ADMIN_NAV_DIAGNOSTIC '+diagnostic);
+   if(visible)assert.ok(dom.focused&&dom.enter&&dom.clicked&&dom.onAdmin&&wire.requested>0&&wire.status===200,diagnostic);
+  }
+  assert.ok(f.requests.some(r=>r.path.includes('/workspace/administration/')&&r.operation==='READ'));
   assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Administration');assert.equal(await p.locator('[id="workspace.sidebar-context"]').textContent(),'Administration');
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await p.getByRole('button',{name:'Administration — geschützt',exact:true}).scrollIntoViewIfNeeded();await capture562(p,'active-administration-'+width,{route:'/workspace/administration',operation:'READ'});}
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
