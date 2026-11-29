@@ -4893,9 +4893,14 @@
           "sha256": "02814d946a2574c577cb144ac4cd5d016cfff5460ccb45c8b5aa88879fb9c036"
         },
         {
+          "path": "demo/compose.yaml",
+          "role": "SECURITY",
+          "sha256": "0a3eedfd745939ae5086ea75c6caa21b2197278038a5788fdbc55ed84336e1ee"
+        },
+        {
           "path": "demo/install.sh",
           "role": "SECURITY",
-          "sha256": "c5d9e05b1932092c458ebb4b8c9c7198dd2adc7ac54b286bab430a6d742ea8e6"
+          "sha256": "369574a2cc81ab689626e890e045db5de48bd1c1918f06efaee5723f9c9fd18f"
         },
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
@@ -4905,12 +4910,12 @@
         {
           "path": "demo/README.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "ede7b611b38f012afcb26a7fdeb0ada7d4aab26e5868297f9be14487a4adffcc"
+          "sha256": "77b82ded745f27caf20806bbe59cdb0ceafa77720d1183008e09c34b0609c6b9"
         },
         {
           "path": "demo/uninstall.sh",
           "role": "SECURITY",
-          "sha256": "4a17a4a0539d8dbc4f550ccf80e1029eaedab0642401cff09e8550bd41d7f0a6"
+          "sha256": "a359a7e30f34f08cfe9d6c851c89c040d11f5990acd21944eb0b6fb1670159b4"
         },
         {
           "path": "docs/.vitepress/config.mts",
@@ -5055,12 +5060,12 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "4eee9068abfb4d080972335765f7ad1e407ff0a67105e23d7cb08eccf38e0474"
+          "sha256": "cf33fc216ce82c2210613241b32cb9574338ee87eefb885c36a853dc02085a77"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "aad34f5f7380537f65c78f4f8f507235ba6a2adc7b1bde64f6c972de4f8e9e65"
+          "sha256": "5ea08c47143c56b15b34ddc742c5845558c2e1a5261d57f33c96c3e6b6590896"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5125,7 +5130,7 @@
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9a1b6fc0d794d4ed564c484d4ca6f27ee17513ddf2256b7e3bbb9986853c1659"
+          "sha256": "62ee67f8b64209984c20f4ada7ffdbf852d832bec6ac243098f544402ba8a611"
         },
         {
           "path": "tests/demo-current-head-e2e-uninstall.test.mjs",
@@ -5136,6 +5141,11 @@
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
           "sha256": "7d1b9e6cf8faba4198c9950d8d1be16feb2e0562d23002b2035f11e681566e25"
+        },
+        {
+          "path": "tests/demo-espo-retained-restart.sh",
+          "role": "VALIDATOR",
+          "sha256": "7e7866139c7f2af573f5a1a7626dd916bfc72a26493985f46fdb5f8ce4a53743"
         },
         {
           "path": "tests/docs-site.test.mjs",
@@ -9243,7 +9253,7 @@
         {
           "path": "tests/pan527/local-compatibility.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2b8fa58e5f3e12652679309a9f485773ba60d1dd18a527e9d5695f111b365f3f"
+          "sha256": "a46efc5e758f07c08b293c02aa986d54dc685c795b99fd4793022860b147dac2"
         },
         {
           "path": "tests/pan527/native-https-ingress.test.mjs",

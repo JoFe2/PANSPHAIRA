@@ -19,3 +19,7 @@ timeout 180 "${compose[@]}" up --no-build --pull never -d --wait
 after=$("${compose[@]}" ps -q espocrm); test -n "$after"; test "$after" != "$before"
 "${compose[@]}" exec -T espocrm php bin/command app-info >/dev/null
 verify > "$tmp/after"; cmp "$tmp/before" "$tmp/after"
+# Exercise the installer’s retained-volume preflight after a second normal stop.
+./demo/uninstall.sh
+timeout 180 ./demo/install.sh </dev/null > "$tmp/regular-install.log"
+verify > "$tmp/regular"; cmp "$tmp/before" "$tmp/regular"

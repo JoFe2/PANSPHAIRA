@@ -37,6 +37,10 @@ case "$1 $2" in
   'compose version') printf '%s\\n' '2.0.0-mock' ;;
   'image inspect') printf 'sha256:%064d\\n' 0 ;;
 esac
+if [ "$1 $2" = 'volume ls' ] && [ -f "$PWD/.chimpmaera-demo/espo-webroot-v1" ]; then printf '%s_espo_data\\n' "$CM_DEMO_PROJECT"; fi
+if [ "$1 $2" = 'volume inspect' ]; then printf '%s/%s\\n' "$CM_DEMO_PROJECT" "\${5#\${CM_DEMO_PROJECT}_}"; fi
+if [ "$1" = compose ] && [[ " $* " == *' config --format json '* ]]; then printf '{"services":{"espocrm":{"image":"espocrm/espocrm@sha256:%064d"}}}\\n' "\${PAN514_MOCK_IMAGE:-0}"; fi
+if [ "$1" = run ]; then [ "\${PAN514_MOCK_EMPTY:-0}" = 0 ] || exit 1; printf '%064d  -\\n' "\${PAN514_MOCK_TREE:-0}"; fi
 if [ "$1" = compose ] && [[ " $* " == *' up '* ]] && [ "\${PAN573_MOCK_UP_FAIL:-0}" = 1 ]; then
   printf >&2 '%s\\n' 'MOCK port is already allocated; no native service was started'
   exit 1
@@ -58,6 +62,35 @@ exit 0
 function executeInteraction(fixture, extraEnv = {}) {
   return spawnSync("bash", [join(fixture.root, "demo/install.sh")], {
     cwd: fixture.root, env: { ...fixture.env, ...extraEnv }, encoding: "utf8", timeout: 20_000,
+  });
+}
+
+test("Retained installation without a bound Espo webroot holds before any installer journal or build", () => {
+  const f = installerInteractionFixture();
+  try {
+    const dir = join(f.root, '.chimpmaera-demo'); mkdirSync(dir);
+    const cfg = `COMPOSE_PROJECT_NAME=${f.env.CM_DEMO_PROJECT}\nCM_DEMO_RUN_OWNER=${f.env.CM_DEMO_RUN_OWNER}\n`;
+    writeFileSync(join(dir, 'config.env'), cfg);
+    const r = executeInteraction(f);
+    assert.equal(r.status, 1); assert.match(r.stderr, /EspoCRM.*webroot/i);
+    assert.equal(readFileSync(join(dir, 'config.env'), 'utf8'), cfg);
+    assert.throws(() => readFileSync(join(dir, 'journal/latest-summary.json')), {code:'ENOENT'});
+    assert.doesNotMatch(readFileSync(f.calls,'utf8'), /(^|\n)(build|compose .* up |volume create)/);
+  } finally { rmSync(f.root,{recursive:true,force:true}); }
+});
+
+for (const key of ['PAN514_MOCK_EMPTY', 'PAN514_MOCK_TREE', 'PAN514_MOCK_IMAGE']) {
+  test(`Retained Espo installer holds before mutation on ${key}`, () => {
+    const f = installerInteractionFixture();
+    try {
+      const initial = executeInteraction(f); assert.equal(initial.status, 0, initial.stderr);
+      const files = ['config.env', 'espo-webroot-v1', 'journal/latest-summary.json'];
+      const snapshots = () => files.map(name=>readFileSync(join(f.root,'.chimpmaera-demo',name),'utf8'));
+      const prior = snapshots(); writeFileSync(f.calls,'');
+      const held = executeInteraction(f,{[key]:'1'});
+      assert.equal(held.status,1); assert.match(held.stderr,/retained webroot not qualified/);
+      assert.deepEqual(snapshots(),prior); assert.doesNotMatch(readFileSync(f.calls,'utf8'), /(^|\n)(build|compose [^\n]* up |volume create)/);
+    } finally { rmSync(f.root,{recursive:true,force:true}); }
   });
 }
 

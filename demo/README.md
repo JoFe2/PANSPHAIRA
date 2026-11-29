@@ -199,8 +199,13 @@ it does not reconstruct an application directory already lost. Before applying
 this layout to an older installation, preserve and verify its initialized EspoCRM
 webroot (including its original ownership and modes) before removing or recreating
 its container. Do not point an existing installation at an empty webroot volume
-or reset its database to repair a failed restart. Migration of existing installs
-is separate from the fresh-install restart regression.
+or reset its database to repair a failed restart. The regular installer binds the exact vendor image and the initialized webroot's
+content, ownership and modes after its first successful readback. Before any
+warm install it checks that binding against the owned volumes using a read-only,
+network-disabled helper. A legacy install without a binding, a missing or empty
+webroot, changed application files, or an image change stops before journal,
+build or Compose startup. Do not create or edit the binding to bypass this
+check. The installer performs no automatic migration or version upgrade.
 
 Stop the configured installation while retaining its volumes and local state:
 
