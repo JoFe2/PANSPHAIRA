@@ -192,6 +192,16 @@ The uninstall parser accepts no option, `--purge`, `--help` or `-h` only.
 Help exits zero without Docker or file effects. Unknown or extra arguments exit
 two before any Docker call or file mutation, even when configuration exists.
 
+EspoCRM stores its installed application outside `data/`. The `espo_webroot`
+volume preserves that application, while the existing `espo_data` volume retains
+the data directory. This layout prevents loss on subsequent container recreation;
+it does not reconstruct an application directory already lost. Before applying
+this layout to an older installation, preserve and verify its initialized EspoCRM
+webroot (including its original ownership and modes) before removing or recreating
+its container. Do not point an existing installation at an empty webroot volume
+or reset its database to repair a failed restart. Migration of existing installs
+is separate from the fresh-install restart regression.
+
 Stop the configured installation while retaining its volumes and local state:
 
 ```sh
