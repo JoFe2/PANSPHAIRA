@@ -30,7 +30,7 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
  function checkActor(headers){if(closed)throw Error('BROWSER_PAIR_OWNER_CLOSED');const a=actor(headers);if(headers.origin!==binding.origin)throw Error('BROWSER_PAIR_ORIGIN_DENIED');livePeer(headers,a.row);if(a.row.pinned||a.row.dirty)throw Error('BROWSER_PAIR_LOCAL_GUARD');return a;}
  function checkWitness(headers,expected){const a=checkActor(headers);if(canonicalJson(fence(a))!==expected)throw Error('BROWSER_PAIR_CONNECTION_STALE');return a;}
  function terminal(row,state){db.prepare('UPDATE workspace_browser_pairs_v1 SET status=?,code_digest=NULL WHERE pair_id=?').run(state,row.pair_id);witnesses.delete(row.pair_id);return get(row.pair_id);}
- function current(row){
+ function current(row,onVerified){
   if(!active.includes(row.status))return row;
   const now=Date.now();
   if(now<row.created_at||now>=row.expires_at||row.status==='OFFERED'&&now>=row.claim_until)return terminal(row,'EXPIRED');
@@ -40,6 +40,7 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
    const source=checkWitness(w.sourceHeaders,row.source_fence),scope=JSON.parse(row.scope_json),selector={routeId:scope.routeId,objectId:scope.objectId,expectedRevision:scope.dataRevision};
    const p=reader.read(w.sourceHeaders,selector,source.binding);if(p.projectionDigest!==scope.projectionDigest)throw Error('BROWSER_PAIR_SOURCE_CHANGED');
    if(row.target_id){if(!w.targetHeaders)throw Error('BROWSER_PAIR_CONNECTION_STALE');const target=checkWitness(w.targetHeaders,row.target_fence);if(source.binding.sessionId===target.binding.sessionId)throw Error('BROWSER_PAIR_OWN_LOGIN_REQUIRED');if(reader.read(w.targetHeaders,selector,target.binding).projectionDigest!==scope.projectionDigest)throw Error('BROWSER_PAIR_RECIPIENT_READ_DENIED');}
+   if(onVerified){const checkedAt=Date.now();if(checkedAt<row.created_at||checkedAt>=row.expires_at)return terminal(row,'EXPIRED');onVerified(p,scope);}
    return row;
   }catch{return terminal(row,'UNAVAILABLE');}
  }
@@ -98,11 +99,12 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
  // method is a browser-pair operation, field grant or cross-session Surface call.
  function presentationParticipant(headers,pairId){const a=checkActor(headers),row=permitted(a,get(pairId));return {actorSurfaceId:a.row.surface_id,pair:readback(row)};}
  function presentationSnapshot(pairId){
-  const row=current(get(pairId));if(row.status!=='PAIRED')throw Error('DISPLAY_PAIR_NOT_CURRENT');const w=witnesses.get(row.pair_id);if(!w?.targetHeaders)throw Error('DISPLAY_PAIR_NOT_CURRENT');
-  const source=checkWitness(w.sourceHeaders,row.source_fence),target=checkWitness(w.targetHeaders,row.target_fence),scope=JSON.parse(row.scope_json),selector={routeId:scope.routeId,objectId:scope.objectId,expectedRevision:scope.dataRevision};
-  const projection=reader.read(w.sourceHeaders,selector,source.binding),recipient=reader.read(w.targetHeaders,selector,target.binding);
-  if(projection.projectionDigest!==scope.projectionDigest||recipient.projectionDigest!==scope.projectionDigest||current(get(pairId)).status!=='PAIRED')throw Error('DISPLAY_PAIR_NOT_CURRENT');
-  return {sourceSurfaceId:row.source_id,targetSurfaceId:row.target_id,scope,scopeDigest:row.scope_digest,expiresAtMs:row.expires_at,projection};
+  // Reuse only what the closing bilateral check just read, never a prior call's
+  // projection. Opening and closing checks still validate both live principals.
+  if(current(get(pairId)).status!=='PAIRED')throw Error('DISPLAY_PAIR_NOT_CURRENT');
+  let snapshot;const row=current(get(pairId),(projection,scope)=>{snapshot={projection,scope};});
+  if(row.status!=='PAIRED'||!snapshot)throw Error('DISPLAY_PAIR_NOT_CURRENT');
+  return {sourceSurfaceId:row.source_id,targetSurfaceId:row.target_id,scope:snapshot.scope,scopeDigest:row.scope_digest,expiresAtMs:row.expires_at,projection:snapshot.projection};
  }
  return Object.freeze({call,presentationParticipant,presentationSnapshot,close(){closed=true;witnesses.clear();}});
 }
