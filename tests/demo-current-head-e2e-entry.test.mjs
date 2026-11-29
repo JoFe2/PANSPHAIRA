@@ -65,6 +65,21 @@ function executeInteraction(fixture, extraEnv = {}) {
   });
 }
 
+const projectVolumes = ['chimpmaera_state','espo_db_data','espo_data','espo_webroot','doli_db_data','doli_documents'];
+for (const volume of projectVolumes) {
+  test(`Single retained volume ${volume} denies fresh install before any effect`, () => {
+    const f = installerInteractionFixture();
+    try {
+      // Read-only Docker double: the sole permitted call returns this one volume.
+      writeFileSync(join(f.root,'bin/docker'), `#!/bin/bash\nprintf '%s\\n' "$*" >> "$PAN573_MOCK_DOCKER_CALLS"\n[[ "$*" == 'volume ls --format {{.Name}}' ]] || exit 93\nprintf '%s_${volume}\\n' "$CM_DEMO_PROJECT"\n`);
+      const r=executeInteraction(f);
+      assert.equal(r.status,1); assert.match(r.stderr,/existing state has no complete first-install binding/);
+      assert.deepEqual(readFileSync(f.calls,'utf8').trimEnd().split('\n'), ['volume ls --format {{.Name}}']);
+      assert.throws(() => readFileSync(join(f.root,'.chimpmaera-demo')), {code:'ENOENT'});
+    } finally { rmSync(f.root,{recursive:true,force:true}); }
+  });
+}
+
 test("Retained installation without a bound Espo webroot holds before any installer journal or build", () => {
   const f = installerInteractionFixture();
   try {
@@ -109,7 +124,10 @@ test("ENTRY-AC01 actual Compose renderer binds vendor public origins and health 
     });
     assert.equal(rendered.error, undefined);
     assert.equal(rendered.status, 0, rendered.stderr);
-    const services = JSON.parse(rendered.stdout).services;
+    const model = JSON.parse(rendered.stdout);
+    assert.deepEqual(Object.keys(model.volumes).sort(), [...projectVolumes].sort(),
+      'Each declared project volume must have a singleton preflight regression.');
+    const services = model.services;
     assert.equal(services.espocrm.environment.ESPOCRM_SITE_URL, "http://127.0.0.1:43731",
       "The actual vendor origin must not redirect a selected nonstandard binding to a default port.");
     assert.equal(services.dolibarr.environment.DOLI_URL_ROOT, "http://127.0.0.1:43732");

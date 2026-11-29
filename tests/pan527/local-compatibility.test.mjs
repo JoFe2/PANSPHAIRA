@@ -41,6 +41,10 @@ const espoRetentionPins = Object.freeze({
   'demo/uninstall.sh': 'a359a7e30f34f08cfe9d6c851c89c040d11f5990acd21944eb0b6fb1670159b4',
 });
 function retentionPredecessor(path, bytes) {
+  if (path === 'demo/install.sh') {
+    assert.equal(digest(bytes), '3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922', 'Only the exact retained-webroot successor is admitted');
+    bytes = Buffer.from(bytes.toString('utf8').replace('# Fresh-install admission covers the whole project, not just the Espo binding below.\nfor key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do', 'for key in espo_webroot espo_data espo_db_data; do'));
+  }
   assert.equal(digest(bytes), espoRetentionPins[path], 'Only the exact retained-webroot successor is admitted');
   const text = bytes.toString('utf8');
   if (path === 'demo/install.sh') return text

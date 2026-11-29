@@ -48,7 +48,8 @@ project=${requested_project:-${configured_project:-chimpmaera-v01-demo}}
 [[ "$project" =~ ^[a-z0-9][a-z0-9_-]{0,47}$ && ( ! -e "$config" || "$configured_project" == "$project" ) ]] || retention_hold 'invalid or different project'
 volume_list=$(docker volume ls --format '{{.Name}}') || retention_hold 'volume inventory unavailable'
 espo_retained=false
-for key in espo_webroot espo_data espo_db_data; do
+# Fresh-install admission covers the whole project, not just the Espo binding below.
+for key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do
   if grep -Fxq "${project}_$key" <<< "$volume_list"; then espo_retained=true; fi
 done
 # Seal the exact vendor image and initialized application bytes/modes, not mutable

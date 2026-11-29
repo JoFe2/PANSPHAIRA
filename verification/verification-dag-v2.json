@@ -4900,7 +4900,7 @@
         {
           "path": "demo/install.sh",
           "role": "SECURITY",
-          "sha256": "369574a2cc81ab689626e890e045db5de48bd1c1918f06efaee5723f9c9fd18f"
+          "sha256": "3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922"
         },
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
@@ -5130,7 +5130,7 @@
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "62ee67f8b64209984c20f4ada7ffdbf852d832bec6ac243098f544402ba8a611"
+          "sha256": "e28541780f33ab87b8507e8c9d9dc8597c949d3b227ae003ba7e6394499aa5f0"
         },
         {
           "path": "tests/demo-current-head-e2e-uninstall.test.mjs",
@@ -9253,7 +9253,7 @@
         {
           "path": "tests/pan527/local-compatibility.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "a46efc5e758f07c08b293c02aa986d54dc685c795b99fd4793022860b147dac2"
+          "sha256": "39beb2aa711b93d5c528496386748e5e4eb1f0ae7d6c1cec1a027fe861b9dce4"
         },
         {
           "path": "tests/pan527/native-https-ingress.test.mjs",
