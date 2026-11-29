@@ -37,6 +37,48 @@ validate_loopback_binding() {
 
 command -v jq >/dev/null || fail "jq is required"
 command -v curl >/dev/null || fail "curl is required"
+
+# An existing configuration/volume is never a fresh install. Check before even
+# opening the journal: Compose would otherwise create an empty named webroot.
+seal="$state/espo-webroot-v1"
+retention_hold() { fail "EspoCRM retained webroot not qualified: $1. No migration was performed. Preserve the initialized webroot and data; do not recreate or purge this installation."; }
+configured_project=''
+if [[ -e "$config" ]]; then configured_project=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$config"); fi
+project=${requested_project:-${configured_project:-chimpmaera-v01-demo}}
+[[ "$project" =~ ^[a-z0-9][a-z0-9_-]{0,47}$ && ( ! -e "$config" || "$configured_project" == "$project" ) ]] || retention_hold 'invalid or different project'
+volume_list=$(docker volume ls --format '{{.Name}}') || retention_hold 'volume inventory unavailable'
+espo_retained=false
+# Fresh-install admission covers the whole project, not just the Espo binding below.
+for key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do
+  if grep -Fxq "${project}_$key" <<< "$volume_list"; then espo_retained=true; fi
+done
+# Seal the exact vendor image and initialized application bytes/modes, not mutable
+# application data. Probe only existing owned volumes; the helper cannot pull,
+# write the mounts, use the network, or invoke the vendor's installer.
+espo_observation() {
+  local volume role labels image tree
+  for role in espo_data espo_db_data espo_webroot; do
+    volume="${project}_$role"
+    labels=$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}/{{index .Labels "com.docker.compose.volume"}}' "$volume") || return 1
+    [[ "$labels" == "$project/$role" ]] || return 1
+  done
+  image=$(docker compose --project-name "$project" --env-file "$config" -f "$root/demo/compose.yaml" config --format json | jq -er '.services.espocrm.image') || return 1
+  [[ "$image" =~ ^espocrm/espocrm@sha256:[a-f0-9]{64}$ ]] || return 1
+  if [[ "$espo_retained" == true && "$(<"$seal")" != "$project $image "* ]]; then
+    printf >&2 'EspoCRM retained image/project does not match; reviewed migration required.\n'; return 1
+  fi
+  tree=$(docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 33:33 \
+    --mount "type=volume,src=${project}_espo_webroot,dst=/app,readonly,volume-nocopy" \
+    --mount "type=volume,src=${project}_espo_data,dst=/retained,readonly,volume-nocopy" \
+    --entrypoint /bin/bash "$image" -euc 'set -o pipefail; cd /app; test -x bin/command && test -s bootstrap.php && test -s vendor/autoload.php && test -s /retained/config.php || exit 1; tar --sort=name --format=gnu --mtime=@0 --numeric-owner --exclude=./data -cf - . | sha256sum') || return 1
+  [[ "$tree" =~ ^([0-9a-f]{64})[[:space:]]+-?$ ]] || return 1
+  printf '%s %s %s\n' "$project" "$image" "${BASH_REMATCH[1]}"
+}
+if [[ -e "$config" || -e "$seal" || "$espo_retained" == true ]]; then
+  [[ -f "$config" && -f "$seal" && "$espo_retained" == true ]] || retention_hold 'existing state has no complete first-install binding'
+  observed=$(espo_observation) || retention_hold 'missing, empty or unreadable owned application/data volume or unavailable pinned image'
+  [[ "$(<"$seal")" == "$observed" ]] || retention_hold 'application bytes, project or image changed'
+fi
 install -d -m 700 "$state"
 # shellcheck source=demo/lib/journal.sh
 source "$root/demo/lib/journal.sh"
@@ -291,6 +333,15 @@ journal_phase_complete "$seed_flow_digest"
 journal_phase_start semantic_readback "$(journal_sha_text "$selection:$(journal_file_sha "$root/demo/readback.sh")")"
 "$root/demo/readback.sh" > "$state/readback.json"
 readback_digest="$(journal_file_sha "$state/readback.json")"
+qualified=$(espo_observation) || retention_hold 'unable to bind the initialized application and pinned image'
+if [[ "$espo_retained" == true ]]; then
+  [[ "$qualified" == "$observed" ]] || retention_hold 'webroot changed during warm replay'
+else
+  # Publish once, after successful native convergence/readback. Never reseal a legacy tree.
+  seal_tmp=$(mktemp "$state/.espo-webroot.XXXXXX")
+  printf '%s\n' "$qualified" > "$seal_tmp"
+  ln "$seal_tmp" "$seal"; rm "$seal_tmp"
+fi
 journal_phase_complete "$readback_digest"
 journal_event acceptance_evaluated completed "READY_VERIFIED_SINGLE_RUN"
 journal_finish READY_VERIFIED "$readback_digest"

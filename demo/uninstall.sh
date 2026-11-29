@@ -64,7 +64,7 @@ if [ "${1:-}" = --purge ]; then
     printf 'Refusing to purge without observed volume inventory.\n' >&2
     exit 2
   }
-  for volume_key in chimpmaera_state espo_db_data espo_data doli_db_data doli_documents; do
+  for volume_key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do
     volume_name="${project}_${volume_key}"
     if grep -Fxq -- "$volume_name" <<< "$all_volumes"; then
       volume_project="$(docker volume inspect "$volume_name" --format '{{index .Labels "com.docker.compose.project"}}')"

@@ -35,6 +35,24 @@ const installerEntrySuccessors = Object.freeze({
   'demo/install.sh': 'c5d9e05b1932092c458ebb4b8c9c7198dd2adc7ac54b286bab430a6d742ea8e6',
   'demo/compose.yaml': 'b41d3a0e318b5e7b190c7e188ebbad58e5fa6e710fe5cfc2be0f5edf8aca1882',
 });
+const espoRetentionPins = Object.freeze({
+  'demo/install.sh': '369574a2cc81ab689626e890e045db5de48bd1c1918f06efaee5723f9c9fd18f',
+  'demo/compose.yaml': '0a3eedfd745939ae5086ea75c6caa21b2197278038a5788fdbc55ed84336e1ee',
+  'demo/uninstall.sh': 'a359a7e30f34f08cfe9d6c851c89c040d11f5990acd21944eb0b6fb1670159b4',
+});
+function retentionPredecessor(path, bytes) {
+  if (path === 'demo/install.sh') {
+    assert.equal(digest(bytes), '3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922', 'Only the exact retained-webroot successor is admitted');
+    bytes = Buffer.from(bytes.toString('utf8').replace('# Fresh-install admission covers the whole project, not just the Espo binding below.\nfor key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do', 'for key in espo_webroot espo_data espo_db_data; do'));
+  }
+  assert.equal(digest(bytes), espoRetentionPins[path], 'Only the exact retained-webroot successor is admitted');
+  const text = bytes.toString('utf8');
+  if (path === 'demo/install.sh') return text
+    .replace(/\n# An existing configuration\/volume[\s\S]*?\nfi\n(?=install -d)/, '')
+    .replace(/qualified=\$\(espo_observation\)[\s\S]*?\nfi\n(?=journal_phase_complete)/, '');
+  if (path === 'demo/compose.yaml') return text.replace('    volumes:\n      - espo_webroot:/var/www/html\n      - espo_data:/var/www/html/data','    volumes: [espo_data:/var/www/html/data]').replace('  espo_webroot: {}\n','');
+  return text.replace('espo_data espo_webroot doli_db_data','espo_data doli_db_data');
+}
 function assertReviewedInstallerEntrySuccessor(path, bytes) {
   assert.ok(Object.hasOwn(installerEntrySuccessors, path), 'Only an exact checked installer entry path is admitted');
   assert.equal(digest(bytes), installerEntrySuccessors[path], 'Only the exact checked installer entry successor is admitted');
@@ -68,8 +86,12 @@ test('AC4 legacy loopback selfhosting remains real HTTP without opting into host
   for (const [p, expected] of Object.entries(legacyPins)) {
     const bytes = readFileSync(p);
     if (p === manifestSuccessor.path) assertReviewedManifestSuccessor(bytes);
-    else if (p === uninstallSafetySuccessor.path) assertReviewedUninstallSafetySuccessor(bytes);
-    else if (Object.hasOwn(installerEntrySuccessors, p)) assertReviewedInstallerEntrySuccessor(p, bytes);
+    else if (Object.hasOwn(espoRetentionPins, p)) {
+      assert.throws(() => retentionPredecessor(p, Buffer.concat([bytes, Buffer.from('\n')])), /exact retained-webroot successor/);
+      const predecessor = retentionPredecessor(p, bytes);
+      if (p === uninstallSafetySuccessor.path) assertReviewedUninstallSafetySuccessor(predecessor);
+      else assertReviewedInstallerEntrySuccessor(p, predecessor);
+    }
     else assert.equal(digest(bytes), expected, p);
   }
   for (const p of Object.keys(installerEntrySuccessors)) {

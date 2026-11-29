@@ -249,6 +249,7 @@ repository_only_files = {
     # Installer entry and uninstall regressions are source, not runnable payload entries.
     "tests/demo-current-head-e2e-entry.test.mjs",
     "tests/demo-current-head-e2e-uninstall.test.mjs",
+    "tests/demo-espo-retained-restart.sh",
     "HANDOFF.md",
     "TASKS.md",
     ".github/FUNDING.yml",

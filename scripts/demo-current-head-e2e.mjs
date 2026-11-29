@@ -904,7 +904,7 @@ export async function runCurrentHeadE2E(options) {
     const acceptancePath = resolve(acceptanceRoot, "runs/SAFE_DEMO_COLD-01/acceptance.json");
     const acceptanceEvidence = JSON.parse(readFileSync(acceptancePath, "utf8"));
     if (acceptanceEvidence.status !== "PASS") throw new Error("ACCEPTANCE_RECEIPT_FAILED");
-    const installSummaryPath = resolve(stateRoot, "journal/latest-summary.json");
+    const coldInstallSha256 = digestFile(root, relative(root, resolve(stateRoot, "journal/latest-summary.json")));
 
     const provider = await runProcess(resolve(root, "demo/readback.sh"), [], {
       cwd: root,
@@ -924,6 +924,13 @@ export async function runCurrentHeadE2E(options) {
     const expectedHealth = EXPECTED_SERVICES.map((service) => ({ health: "healthy", service, state: "running" }));
     if (stableBytes(serviceHealth) !== stableBytes(expectedHealth)) throw new Error("SERVICE_HEALTH_FAILED");
 
+    // Checkout-only native regression. It retains the same five services and
+    // business data; capture the cold journal digest before its warm successor.
+    const retainedRestart = await runProcess('bash', [resolve(root, 'tests/demo-espo-retained-restart.sh')], {
+      cwd: root, env, timeoutMs: Math.min(240_000, remaining()),
+    });
+    runOrThrow(retainedRestart, 'retained-espo-restart');
+    logs.e2e.push('RETAINED_ESPO_RESTART_AND_AUTHENTICATED_FIXTURES_VERIFIED\n');
     beforeCleanup = await ownedInventory(options.namespace);
     if (beforeCleanup.containers !== EXPECTED_SERVICES.length || beforeCleanup.images !== 1) {
       throw new Error("OWNED_RUNTIME_INVENTORY_INCOMPLETE");
@@ -931,7 +938,7 @@ export async function runCurrentHeadE2E(options) {
     const minimized = minimizedReadback(readback);
     evidence = {
       acceptanceSha256: digestFile(root, relative(root, acceptancePath)),
-      installSha256: digestFile(root, relative(root, installSummaryPath)),
+      installSha256: coldInstallSha256,
       minimizedReadbackDigest: sha256(stableBytes(minimized)),
       providerReadbackSha256: sha256(provider.stdout),
       readback,
