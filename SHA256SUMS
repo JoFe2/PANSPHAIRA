@@ -348,7 +348,7 @@ e0a9107c308047d680bacb2b5026b3b4a7554d4c0395e915992cd19f7986a2e6  ./docs/archite
 af5513e76cfb62613ad8a2878e1efb2c0d996b1a97201059ddbcea2faf31c141  ./docs/architecture/broker-tool-feedback-v1.md
 6da726901345d601eb88838498a9ba3e7a77f2d20f1906c2e30652a207db8c9c  ./docs/architecture/browser-profile-v1.md
 d9fd55f9cda9c00735a5facf7f78fb89c00461a3050c12fa9bdff5d1ed380a2f  ./docs/architecture/browser-shell-plugin-v1.md
-da38bef4ae4544a29334fb27d49998d03393fc0390cb511577df4cbe03793a2b  ./docs/architecture/canonical-json-profile-inventory.md
+44e1c4bd68705fff6a24775caacf432b5129e686d585aaeb015ed77e01e2728c  ./docs/architecture/canonical-json-profile-inventory.md
 65629f8e98d827eb40782090b741661a271f30e83c3d400ad339b6141a85177c  ./docs/architecture/cks-10-analytics-bridge-decision-v1.md
 88471960fcb36fa6432a049fec23f10ee4252379351f1c5f7102ac207a6aad3f  ./docs/architecture/cks-11-function-extraction-v1.md
 6f96c5b26a2b982aee479ba093f3c8c0afaecf3619df55fdf0a4c18ae633cc4b  ./docs/architecture/cks-11-governance-decision-v1.md
@@ -438,7 +438,7 @@ a33ee0fb62647e545f42f154ae116c7ebca9423dde62bddaf807cdfef468c1ee  ./docs/archite
 2094d7907b4390b5e44c3314e79e77af3c07fd43767efdd94100edfcec03e4b1  ./docs/architecture/pan576-isolated-composition-execution-v1.md
 2800d29cd5be142c073b909ff02a1cbde031ae6aec64ef354e3a4cbc946e4469  ./docs/architecture/pan591-ui-build-admission-v1.md
 c4653762f29b5fbf5d13f9c1eea059f788de969ac188e85db1429b945686669e  ./docs/architecture/pan594-native-dev-readback-comparison-v1.md
-45d76808cb9a408d46539932d114f742dd17d42dd649fdff28c7054bb119b5ce  ./docs/architecture/protected-browser-bootstrap-resume-v1.md
+fa12dbb4181918063f4c185d48accadccab84747591be5ae612f8c4c26bc7e12  ./docs/architecture/protected-browser-bootstrap-resume-v1.md
 72b15a4ce52ddbe1fbaa9c7fa74293c7ac1c6cfe328983b0583646c1a349af2d  ./docs/architecture/registered-goal-question-contributions-v1.md
 cbf1ed6a03e936dd74b4cd66d9328a2318999212eb63c589934202a652b815c0  ./docs/architecture/rks-01-real-source-utility-result-v1.md
 8c5df07f13c5fb706d45ebac88e616244d2122548099b7c7fd107df8117924a8  ./docs/architecture/rks-01-source-governance-v1.md
@@ -808,7 +808,7 @@ e491c2ddfc09734f2ec68eca0e0367d95871ef9515a4ec5e766448e31dbbbbde  ./packages/bro
 96c853936a30e9ab05241a247ea18422c5a03b582f346efdb981cb1d85904ca7  ./packages/browser-workspace/src/plugin-analysis-v1.ts
 6cbb057b1893b90ef84a7cd1cb7d5e4ff79f393f72d7b61f4be6aca04fa26497  ./packages/browser-workspace/src/plugin-configuration-draft-v1.ts
 e4b0cd19aae52c1fe34365b9acaba780aa4d4bb73f05edadf070188d8a4cd1c0  ./packages/browser-workspace/src/plugin-diagnostics-v1.ts
-bd4368525c98ee376eb7c1727276055032c62441df4f3b6fafee12190e0b3cb9  ./packages/browser-workspace/src/plugin-erv-v1.ts
+e47669ef8b75bda223ae562cb3dc0c7be490af798be9190e8b0ecb4156a11448  ./packages/browser-workspace/src/plugin-erv-v1.ts
 f8dcc776f05a95a8a3ec33baa198caf397b564d76b4d949df7bce661940b8613  ./packages/browser-workspace/src/plugin-knowledge-v1.ts
 c04f3eb6b558f25608ad6af7d62369d677095243bcac5ba3ee71e9cbe01093f6  ./packages/browser-workspace/src/plugin-setup-v1.ts
 bd93f94619a2963e1b98af3a7ddf1af74b2fdc37a7acb693f0ed95553ccb2cb3  ./packages/browser-workspace/src/profile-editor-v1.ts
@@ -836,7 +836,7 @@ c0888372244f11a4afcf0f6f90fecefe9c6f3c177a69df07dbb95e943ceb1613  ./packages/bro
 11e31cda99266db3c6592339d7999d1e4e31a0c9022586922752e9930ddb64cf  ./packages/browser-workspace/src/workspace-readonly-events-v1.css
 507ffe97dba92bf70d6e466f9b9ba76f160a8c6e0be8e731e6110664faf844b4  ./packages/browser-workspace/src/workspace-readonly-events-v1.ts
 b22044240d417c335c4509101fea5798d7fc3d2eb8dc228cd53186a4fb4b5890  ./packages/browser-workspace/src/workspace-surfaces-v2.css
-458fac91448113e86437480fe16d41c0964342ef6dd03d1e72a6eef1fc8dc6f8  ./packages/browser-workspace/src/workspace-surfaces-v2.ts
+fbd259dc12975903ddbf92bed3df5be35b0fdc5cc1a1d7a9944d3a94cfa139f2  ./packages/browser-workspace/src/workspace-surfaces-v2.ts
 71dd7b88de0497bbb501d32f337c5701216f9dba2b5982fec5dc9d1052bde61d  ./packages/browser-workspace/src/workspace.css
 a80e15d9a8bfd07d3e80725840d39b202e192810c44013ab8c68e42399c200ca  ./packages/browser-workspace/src/workspace.html
 72b5f28175673cbc8328d9005a849b8409dadb58a8dce61153c049bd7a46a1c1  ./packages/cks/src/applicability-aware-retrieval-indexed.ts
@@ -1474,8 +1474,8 @@ bef38c0767e79c5cc3736985c1b74896c6bdd8382f8dc6c529ef69dadd1d64d9  ./src/pan528/g
 6dd1a45f56eb0b626a40ace9e4c4aa000ddd78131f8bd093db78668b96a8f6bd  ./src/pan528/style.css
 7bfd8d73d57b084ab3584705830adbd1db0da385a266f4e37e828ee5f28980a2  ./src/pan529/native-budget-controller.mjs
 3d1554a56fe123fd0abf69102e5c5cb3053945e5f4878f7d78be194e19872c03  ./src/pan529/runtime-template-contract.mjs
-f15e635f27cb4d00b26fca3ee21981bf04a20281726dc50b195100de39bd5e74  ./src/pan541/native-erv-read-adapter.mjs
-9b684e3f73deaef5d442a2767da89fe479e2dceb820c0c1cbf5d2a2715713006  ./src/pan541/workspace-browser.mjs
+df61f6c4a2f7025dd93a8ddf572bebb2702975f34307ced9fd93e08746998160  ./src/pan541/native-erv-read-adapter.mjs
+0ad99e2c8391b0cf4d93ba02579a0432ed1ef4d17fcee14a00270759bb1c9c23  ./src/pan541/workspace-browser.mjs
 ba2f2b6143043b2bad50aa963ea724a6ec800ef10304e2bfd6f29b84860c467e  ./src/pan542/ks-price-variance-query.mjs
 6104f4cea4200a335f13c622099caccd0e6a1e8ae31fa8f7ecaf1c553cc1664f  ./src/pan542/native-human-backend.mjs
 fc4eb5c75f5ba1612570b54f009d42131df3773301fd452de2e19dd395ea3cd7  ./src/pan542/source-compatibility-catalog-v1.json
@@ -1520,9 +1520,9 @@ a2ab03784dd7d5fc365603046fce8d5fcbe955bb8e576ec925aa267ebaa11efc  ./src/pan567/c
 4659857ad54e13609a277ecbb0a89f4b185c995d5d469edbc5ced48175a4e9e2  ./src/pan591/locked-dev-readback-admission-v1.mjs
 cbec783dc3fcb3b2181d5ab50eb8fd8ba50eb69c06a7310f262c28a46eeed27b  ./src/pan591/ui-build-admission.mjs
 560a32d09a50c9209fa7b71ab6b00a25a6a3e65e23866e0f014dea7e8472d932  ./src/pan594/dev-readback-diagnostic-v1.mjs
-f24542c915d2ddf5dff149f6126d8b3afe1c8effe846f619c5f8eb465de252a5  ./src/pan597/native-browser-pairing-v1.mjs
+ad978ec72909d1dc5b71101ce9d7bf651650db277b30a3d49ed39c731c4e4e82  ./src/pan597/native-browser-pairing-v1.mjs
 a69c6d7b59208da542403bb769c354f3ddcb729b9e92dbe0665afb0a005184ba  ./src/pan597/native-display-ingress-v1.mjs
-b152e78f492cdd09ffb7ffd224e496d22b03d32994e6fba31bd7c9b568ae3707  ./src/pan597/native-display-session-v1.mjs
+caed6a7e7ef3d9f3e991868d6a9ae3b97e325a25960cb561747f0769da239547  ./src/pan597/native-display-session-v1.mjs
 9a45623c8a9ee249e3765286eb8b96e377c8a439e6b941f5161e8831117a1768  ./src/pan597/native-surfaces-v2.mjs
 f4a39582822b2531d37d00a1450a51d310d59747dbb881481d60a3abce14d6d5  ./src/procurement-434/bestellung-cli.mjs
 7ee400e6703a1db93936c0a5e04e3a687cff7ccc821a1bb2cff513f8dc6c280f  ./src/procurement-434/bestellung-liability.mjs
@@ -1583,7 +1583,7 @@ d7460b81e2855d881f6f1a2836ce0a16eb3235497289d097cb122c2e15cf988c  ./tests/builde
 2861051684d67a61ad62e484a2178cacf300af620bf369541909e8e6e5398028  ./tests/builder-integration-plan.test.ts
 4c2de11b24976709c3571306546d5c458a25bc86f62177a2c361cd5645c9e759  ./tests/builder-quality-evidence.test.ts
 8875de9745ef77b5ea182208d68aa0c47905e288b3fd5b865d4018c4b5c04b06  ./tests/builder-reuse-conformance.test.mjs
-0264dd651fefb27effb63691cc3d2bff77f58fea809776fe6d0f1df9ba1f8150  ./tests/canonical-json-profile-inventory.test.ts
+d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d  ./tests/canonical-json-profile-inventory.test.ts
 929ab3a426ed99e3aaadf00b0a8ffe6866503bdaadebbd348995a871b63f2ed2  ./tests/canonical-json-runtime-parity.test.mjs
 3276f78d38bd88ad67b0f3c0468865b72784fd255aed778c6d5cf1ee8fdd4f5a  ./tests/capability-catalogue.test.ts
 2697dc2108511a992917837d0eebf0c52beb34298c74eb9b9b1e24abd6141281  ./tests/ccp-admission-gate.test.ts
@@ -2496,7 +2496,7 @@ b5828b186d70cfc12977259652867c7486a4552ada9a7e0266e391d6e27d745f  ./tests/pan560
 14affa10523e9c7ceaf5e1ba535414e86011da392f0f433435f8aefc92428bd2  ./tests/pan562/bootstrap-contract.test.mjs
 a328a21a5585839419970b4d67d6e574b443ad8ccade8d4823c59f80c0ef7001  ./tests/pan562/bootstrap-fixture.mjs
 698b8db4d57aa2652d65584482cab61e4afa9b859066dcc2c33bab66cbcfd1c5  ./tests/pan562/bootstrap-ingress-native.test.mjs
-3acdc9814df52f1663666840ecd6db1425014cc4173ea3e3ee48fe0abee78b13  ./tests/pan562/browser-bootstrap.test.mjs
+9e0d3249129ef548045bbe8113c0915379b0cbddd55d5aebea646ec9489214d4  ./tests/pan562/browser-bootstrap.test.mjs
 1b6ffd2fa5b64101eceb730bec0ddb712eb3a99e6dca0393bca6a97a7dc7d6df  ./tests/pan562/browser-process-fixture.mjs
 50f4418c0decb5b59024108ac4afea13efc19b63138d30175107bfa6c3ce3530  ./tests/pan562/first-possession-claim-child.mjs
 a231c230e6dbaeef453842ff1f6fd620726495fc4fe6c82c586ef90ab6d480d8  ./tests/pan562/first-possession-native.test.mjs
@@ -2573,11 +2573,11 @@ c809685b9bc387f78179055523aba397d7892337a700f0fd4a343529d4c4e74f  ./tests/pan594
 2f56e5ffc8c12f20fffbe2c3387c9ac84a8bae33eb77d476b40d6bb0a977a4b8  ./tests/pan594/native-comparison.test.mjs
 a6b7681c37ee51faff65770f12c7f80f4d35e7706ef4d50a3ae9dae4b04838df  ./tests/pan594/policy-successor.test.mjs
 ccae6e116066d63a641171bebd1fff5c8044cfc80acaa502e1bedd242cddb5f1  ./tests/pan594/registration.test.mjs
-cdc49bf2fc549e7c2a0105907f0480c361b6a90b32d1be427ef06dcb742430d5  ./tests/pan597/browser-pairing.test.mjs
-61d00135555856d96dbe323a2ac0efd50e0932668071ead026db4eab42d8416c  ./tests/pan597/browser-surfaces.test.mjs
-e5403ac228be707f7db0421ac2051a7990ea856bb1e195e5063074179310c5ba  ./tests/pan597/native-browser-pairing.test.mjs
+8417b4ee17523d19cf2576ae5dd00c7cfd24355bc9a7bd1e468961dbf8788773  ./tests/pan597/browser-pairing.test.mjs
+264df9832a4d479667def1e51cd4d3133979cbf16b82cb03f86827c55ed630ad  ./tests/pan597/browser-surfaces.test.mjs
+991475a95d86221be3db33e068afe5b1df51c02cee91db9764678dcbafce4247  ./tests/pan597/native-browser-pairing.test.mjs
 03cbaa23f2dd0f50226d4080535e157f593462cea5fc5698655a09fc5807d277  ./tests/pan597/native-surfaces.test.mjs
-f816e7890839adf0e5d00d92abbdfe5bfe51b153caf8de34352f956b06a33e63  ./tests/pan597/process-restart.test.mjs
+589cadf88682fa8a2b65da18632e7892097a4f557d8b8630664aad6c39e58a8c  ./tests/pan597/process-restart.test.mjs
 9fbee6477c946b9b25ef52d169e5fc399fd4c0c8acd775d2f77f28e0e4fda84c  ./tests/pan597/registration.test.mjs
 d7cde5bdb89c51d1d1c663c8accd08845fbe4bc203ed17d693c5674987783452  ./tests/pan602/browser-mail-local.test.mjs
 eed57104cc96dc593d58a7ce0f1437fec81a02f7d9c95771944a2ed5dc953f29  ./tests/pan602/native-mail-bounds.test.mjs
@@ -2625,7 +2625,7 @@ c6728fcf3b6c04b86952d0fb3f0beb7b14f4430d3100dcdf64ff30ff3fef31d0  ./tests/procur
 beb037277565ae40641138ea4009e146c0f10aa574cb1e1016e76f26a7d3c593  ./tests/procurement-434/rechnungsabgleich-path.test.mjs
 16c194ab294be01e0812af96a90a6d5dbc96dfb2c94416c74b77328e96ec26c6  ./tests/producer-analytics-manifest.test.ts
 dfe7338a6655c3a70f304f59c3a3e1e748ad62a8b78726eeb125db4e3f16332d  ./tests/protected-audit-timeline.test.ts
-ccba588ada3b17284757b703c5cc9ae658b354d99a5553325e650c4de3cf312f  ./tests/public-product-spelling.test.mjs
+81cc82d4e38bd8609ab784e4be3b7d19d1f30e86c820d8510048e1531355ec15  ./tests/public-product-spelling.test.mjs
 33bbaa426b5d1a3c40c5aa38a54b34014277c9accc15c43c01bff2f9bb693597  ./tests/rechnungsabgleich-match-v1.test.ts
 117070e07d3f966d3248e81956ad270ce089dacf6453014a8a2879a596e6c23a  ./tests/rechnungsabgleich-v1.test.ts
 2c09dbd462f49c60887be25d06838306dc7a7024051f9379310fbd6e5dcfc299  ./tests/release-governance.test.mjs
@@ -2724,7 +2724,7 @@ f86763bdd1a23123a244541d87254c46a512fb5941ac15859ec0923add825838  ./tsconfig.jso
 b81903d977822ca156e09d48ddf824dcb17de2552d76cf566aaa9ac5f2bfc58f  ./verification/awi-03-knowledge-envelope-evidence-v1.json
 40b6a9bbe263b9cd67ef034dec0eb87c350aa1587904e385a2acb1072b3e0bc3  ./verification/bi-002-crm-read-connector-evidence-v1.json
 93f42b3e9e78b32cc1e1193e3f7a7ef59ca7ccd2e4116bd184d22d504987d46a  ./verification/bi-003-erp-read-connector-evidence-v1.json
-31ac46f9998f251850843567f32b897de88d94e2c8aba02739cdf038f2ae9835  ./verification/canonical-json-profile-inventory-v1.json
+cc0c476c0d3eda630a1e4b9ee8115b7ec8e260422f0f69e31b8850264c9d19f5  ./verification/canonical-json-profile-inventory-v1.json
 1e25b300491c6eeabe7f4a88c3358b59651dbd0e474ff1e8ce4a11fa18c52da3  ./verification/cks-03-public-manifests-v1.json
 81ab161fc2f4cd38ca0cc0f40d8c289f5d37b036fd4aef7a31e16ef47bf72e05  ./verification/cks-04-baseline-manifest-template-v1.json
 5e83eb24a343b7d29c0c0e99f54c26855b645b99f63df03acfd598d75222928c  ./verification/cks-04-no-finetune-baseline-evidence-v1.json
@@ -2868,5 +2868,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-df9c8589707696476c17f148dda497ded418983e5a1a73b516a12da6ce56bb61  ./verification/verification-dag-v2.json
+c6f95f41fae2e44f2c8badd885510431763263920eb14b4f3b0e21cb91ea3e36  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

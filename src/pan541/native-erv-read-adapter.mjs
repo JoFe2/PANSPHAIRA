@@ -4,6 +4,8 @@ import { evaluatePan516ProcurementLiabilitySnapshot } from "../procurement-434/b
 import { validateBrowserErvReadV1 } from "../../dist/packages/contracts/src/browser-erv-read-v1.js";
 
 const owned = new WeakMap();
+const unconfigured = new WeakSet();
+export const isUnconfiguredNativeErvReaderV1 = reader => unconfigured.has(reader);
 const invoiceIds = new Set(["AP-PAN516-MATCHED-01", "AP-PAN516-PARTIAL-01"]);
 function exact(value, keys, reason) {
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) throw new Error(reason);
@@ -85,6 +87,6 @@ export function createNativeErvReadAdapterV1(options) {
 export function createUnconfiguredNativeErvReadAdapterV1(tenantId) {
   if(typeof tenantId!=='string'||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(tenantId))throw new Error('ERV_NATIVE_OWNER_BINDING_DENIED');
   const unavailable=()=>{throw new Error('ERV_NATIVE_SOURCE_NOT_CONFIGURED');};
-  const reader=Object.freeze({read:unavailable,search:unavailable,referenceEvidence:unavailable});owned.set(reader,tenantId);return reader;
+  const reader=Object.freeze({read:unavailable,search:unavailable,referenceEvidence:unavailable});unconfigured.add(reader);owned.set(reader,tenantId);return reader;
 }
 export const isNativeErvReadAdapterV1 = (reader, tenantId) => typeof tenantId === "string" && owned.has(reader) && owned.get(reader) === tenantId;
