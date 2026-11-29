@@ -5055,7 +5055,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "4eee9068abfb4d080972335765f7ad1e407ff0a67105e23d7cb08eccf38e0474"
+          "sha256": "9d0214b132d387a7ca381a290ebe73a8fa8f1513f83b8b11270e7cc0ec12f29a"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5235,7 +5235,7 @@
         {
           "path": "tests/release-governance.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2c09dbd462f49c60887be25d06838306dc7a7024051f9379310fbd6e5dcfc299"
+          "sha256": "551e368e40b88ee2ada3800bbe6a11a7ea455edf4d9325991eed3af2924ef7b6"
         },
         {
           "path": "tests/trust-compatibility-foundation-closure.test.ts",
