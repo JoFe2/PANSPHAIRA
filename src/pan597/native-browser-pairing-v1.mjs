@@ -98,12 +98,15 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
  // Code-only attachment for the separate PAN606 display principal. Neither
  // method is a browser-pair operation, field grant or cross-session Surface call.
  function presentationParticipant(headers,pairId){const a=checkActor(headers),row=permitted(a,get(pairId));return {actorSurfaceId:a.row.surface_id,pair:readback(row)};}
- function presentationSnapshot(pairId){
+ function presentationSnapshot(pairId,observeBinding){
   // Reuse only what the closing bilateral check just read, never a prior call's
   // projection. Opening and closing checks still validate both live principals.
   if(current(get(pairId)).status!=='PAIRED')throw Error('DISPLAY_PAIR_NOT_CURRENT');
   let snapshot;const row=current(get(pairId),(projection,scope)=>{snapshot={projection,scope};});
-  if(row.status!=='PAIRED'||!snapshot)throw Error('DISPLAY_PAIR_NOT_CURRENT');
+  const closing=get(pairId),now=Date.now();
+  if(row.status!=='PAIRED'||!snapshot||!closing||Object.keys(row).some(k=>row[k]!==closing[k])||now<closing.created_at||now>=closing.expires_at)throw Error('DISPLAY_PAIR_NOT_CURRENT');
+  // Owner-local witness only; never add ledger fields to a wire projection.
+  if(observeBinding)observeBinding(closing);
   return {sourceSurfaceId:row.source_id,targetSurfaceId:row.target_id,scope:snapshot.scope,scopeDigest:row.scope_digest,expiresAtMs:row.expires_at,projection:snapshot.projection};
  }
  return Object.freeze({call,presentationParticipant,presentationSnapshot,close(){closed=true;witnesses.clear();}});
