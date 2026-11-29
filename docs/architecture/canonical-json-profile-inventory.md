@@ -584,3 +584,15 @@ migration remain unchanged. The unchanged mechanical scanner measures 1317
 files, 352 import sites in 351 files and 2872 unique ledger paths, identical
 to published main. Registration is not browser, CI, release, merge or
 whole702 acceptance.
+
+## Current import census: PR732 workspace task readback (inventory v1)
+
+`packages/browser-workspace/src/workspace-surfaces-v2.ts` imports the existing
+canonical JSON implementation to compare the original command and native task
+and render evidence. The mechanical scan counts this consumer once: 353 import
+sites across 352 files, with one site in one file for `browser-workspace`.
+The scan still covers 1317 files and the ledger still contains 2872 unique
+paths. As in the running-context census correction above, only the current
+census and its validator binding advance. No canonical implementation,
+pinned byte obligation or generator changed: V112 remains the generator tip;
+there is no new byte-profile migration or equivalence claim.
