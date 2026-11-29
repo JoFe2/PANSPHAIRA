@@ -2,6 +2,9 @@ import test from 'node:test';import assert from'node:assert/strict';import{readF
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
+ await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
+});
 test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
@@ -163,6 +166,23 @@ test('P0 module navigation: regular workspace identifies the active administrati
   assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Administration');assert.equal(await p.locator('[id="workspace.sidebar-context"]').textContent(),'Administration');
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await p.getByRole('button',{name:'Administration — geschützt',exact:true}).scrollIntoViewIfNeeded();await capture562(p,'active-administration-'+width,{route:'/workspace/administration',operation:'READ'});}
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('P0 regular knowledge consumer reads an empty source without authority; a native denial stays in its module',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const open=async name=>{const b=p.getByRole('button',{name,exact:true});await b.focus();await b.press('Enter');};
+  const name='Wissen und Capability — nur lesen',path='/t/tenant-a/workspace/knowledge/read';
+  for(const width of [1440,390]){
+   await p.setViewportSize({width,height:900});const response=p.waitForResponse(r=>new URL(r.url()).pathname===path);await open(name);const r=await response,req=r.request(),v=await r.json();
+   assert.equal(req.method(),'POST');assert.equal(req.postDataJSON().operation,'READ');assert.equal(r.status(),200);assert.deepEqual(v.entries,[]);assert.equal(v.preflight,null);assert.equal(v.authority,'NONE');assert.equal(v.activation,'NOT_AUTHORIZED');assert.equal(v.lifecycleState,'DESCRIBED_INACTIVE');assert.equal(v.effectsProduced,false);
+   const view=p.locator('[data-backend="knowledge"][data-outcome="EMPTY"]');await view.waitFor();assert.ok((await view.innerText()).includes(v.generationDigest));assert.equal(await view.getByRole('button').count(),0);await view.locator('[role=status]').scrollIntoViewIfNeeded();await capture562(p,'knowledge-empty-'+width,{operation:'READ',outcome:'EMPTY'});
+   await open('Administration — geschützt');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
+  }
+  // Forward the real authenticated read with an obsolete generation; never fulfil a synthetic response.
+  await p.route('**'+path,route=>route.continue({postData:JSON.stringify({...route.request().postDataJSON(),generationDigest:'0'.repeat(64)})}));
+  const denied=p.waitForResponse(r=>new URL(r.url()).pathname===path);await open(name);const failed=await denied;assert.equal(failed.status(),409);await p.locator('[data-backend="knowledge"][data-outcome="DENIED"]').waitFor();
+  await open('Einrichtung und Betriebszustand');await p.locator('[data-backend="setup"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
