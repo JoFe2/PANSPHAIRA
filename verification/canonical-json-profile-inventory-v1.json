@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "b2887c429da052b3fd8bb308a5f3ba38ffa8e6e98a49b02945b95de5a1f46b28"
+        "sha256": "d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d"
       }
     ]
   },
@@ -1040,8 +1040,8 @@
     "filesScanned": 1317,
     "declarationSites": 37,
     "declarationFiles": 37,
-    "importSites": 352,
-    "importFiles": 351,
+    "importSites": 353,
+    "importFiles": 352,
     "reexportSites": 7,
     "similarShapeSites": 30,
     "ledgerEntries": 2872,
@@ -1387,6 +1387,11 @@
       "owner": "analytics",
       "importSites": 2,
       "importFiles": 2
+    },
+    {
+      "owner": "browser-workspace",
+      "importSites": 1,
+      "importFiles": 1
     },
     {
       "owner": "cks",

@@ -1053,8 +1053,8 @@ const EXPECTED_COUNTS = {
   "filesScanned": 1317,
   "declarationSites": 37,
   "declarationFiles": 37,
-  "importSites": 352,
-  "importFiles": 351,
+  "importSites": 353,
+  "importFiles": 352,
   "reexportSites": 7,
   "similarShapeSites": 30,
   "byteObligations": 21,
@@ -1772,6 +1772,13 @@ function validateCurrent(): string[] {
 // Positive cases: the fresh scan reproduces the census and the inventory
 // validates clean against it.
 // ---------------------------------------------------------------------------
+test("PR732 census: the workspace task readback is a direct canonical consumer", () => {
+  const scan = getScan();
+  assert.deepEqual(scan.importFileList.filter(file => ownerOf(file) === "browser-workspace"),
+    ["packages/browser-workspace/src/workspace-surfaces-v2.ts"]);
+  assert.deepEqual(scan.importFilesByOwner.get("browser-workspace"), { sites: 1, files: 1 });
+});
+
 test("fresh mechanical scan reproduces the census counts on admitted Main", () => {
   const scan = getScan();
   const ledger = getLedger();
