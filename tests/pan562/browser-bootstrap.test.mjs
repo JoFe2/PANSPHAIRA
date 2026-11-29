@@ -50,6 +50,27 @@ test('P0 prepared monitor order refuses a reconnected target until a new visible
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('605 separate profile follows the public sign-in address, uses its own resume proof and can log out independently',async()=>{
+ const f=await processBrowserFixture562(),profiles=[];try{
+  for(const width of [1440,390])profiles.push(await f.newSeparateProfile({width,height:900}));
+  const [a,b]=profiles.map(c=>c.pages()[0]);for(const page of [a,b])page.setDefaultTimeout(7000);
+  const open=async page=>{await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();await page.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();};
+  await login(a,f,f.grants[0].grant);await open(a);
+  const address=a.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await address.waitFor();const href=await address.getAttribute('href');assert.equal(href,f.tls.origin+'/t/tenant-a/workspace');
+  // The user opens the address in the other profile, not another tab of the source profile.
+  await b.goto(href);assert.equal(b.url(),f.tls.origin+entry);await b.locator('[data-bootstrap-status][data-state="INITIALIZED"]').waitFor();
+  const proof=await f.resumeForSeparateProfile();await b.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(proof.proof);
+  const [res]=await Promise.all([b.waitForResponse(r=>r.url().endsWith('/bootstrap/resume')),b.getByRole('button',{name:'Geschützt wieder anmelden'}).click()]);assert.equal(res.status(),200);await b.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await open(b);
+  const session=page=>page.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(r.status!==200)throw Error('No current session');return (await r.json()).sessionId;});const sourceSession=await session(a);assert.notEqual(sourceSession,await session(b));
+  for(const [page,width] of [[a,1440],[b,390]]){
+   const link=page.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await link.focus();assert.equal(await link.evaluate(el=>el===document.activeElement),true);await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);
+   await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-profile-entry-'+width+'.png')});
+  }
+  // Actual normal ERV route, no native reader injection. No pair or field grant is expected here.
+  const [erv]=await Promise.all([b.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),b.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);assert.equal(erv.status(),503);await b.getByText('Keine Rechnungsquelle angebunden.',{exact:false}).waitFor();
+  await b.getByRole('button',{name:'Abmelden',exact:true}).click();await b.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();assert.equal(await session(a),sourceSession);
+ }finally{for(const c of profiles)await c.close();await f.close();}
+});
 test('P0 cold bootstrap: distinguish missing authorized invoice source from login failure; no personal preview after reload',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
