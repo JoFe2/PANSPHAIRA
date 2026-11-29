@@ -1,5 +1,11 @@
 # PAN549 bounded native result contract v1
 
+### Regular workspace without an admitted analysis source
+
+On the standard protected entry, “Flächen und Quellen aktualisieren” reads the authenticated native surface catalog. If it contains no ANALYSIS reference, the workspace reports the stock value as unknown, never zero. A catalog read is not an analytical projection or a KS connection test. It needs no second window. Administration and the standalone setup monitor do not depend on KS pairing.
+
+Do not infer a PAN549 source from the guided demo directory: `src/pan528/starter-worker.mjs` initializes the PAN515 default `PAN515-LEGACY-DRAFT-06`, whereas PAN520 requires `COMMON-TRADE-01` and its exact grain. No fixture root, private source, automatic seed or path option is attached by the regular bootstrap. The separately attached PAN549 reader keeps its existing authorization and revision checks.
+
 The immutable early implementation candidate for PAN549 and the existing KS303
 consumer remains historical at fd1fcf3b0392a7069169b7459c8ff8923466f38b.
 Its descriptor bytes and recorded early runtime pins are not rewritten or

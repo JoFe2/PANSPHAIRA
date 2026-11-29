@@ -5,6 +5,39 @@ async function login(page,f,grant){await page.goto(f.tls.origin+entry);await pag
 test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
  await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
 });
+test('P0 standalone analysis availability comes from the native catalog, not a zero metric or a KS pairing',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).press('Enter');
+  const area=p.locator('.workspace-surfaces');await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  for(const width of [1440,390]){
+   await p.setViewportSize({width,height:900});const [wire]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/catalog')),area.getByRole('button',{name:'Flächen und Quellen aktualisieren',exact:true}).press('Enter')]);
+   assert.equal(wire.status(),200);assert.equal(wire.request().method(),'POST');const {routes}=await wire.json();assert.ok(routes.some(r=>r.kind==='MONITOR'));assert.ok(!routes.some(r=>r.kind==='ANALYSIS'));
+   const note=area.getByText('Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.',{exact:true});await note.waitFor();await note.scrollIntoViewIfNeeded();await capture562(p,'analysis-source-unknown-'+width,{source:'native-surface-catalog',analysisRoute:false});
+  }
+  assert.equal(await p.locator('[id="surface.target"] option').count(),0);const b=p.getByRole('button',{name:'Administration — geschützt',exact:true});await b.press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.ok(f.requests.some(r=>r.path.endsWith('/administration/read')&&r.operation==='READ'));assert.ok(!f.requests.some(r=>r.path.endsWith('/workspace/analysis')||r.path.endsWith('/surfaces/accept')));assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('P0 catalog refresh commits only current complete reads; late success and failure cannot replace controls or focus',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();let release;try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).press('Enter');
+  const a=p.locator('.workspace-surfaces'),help=a.locator('[id="surface.analysis-availability"]'),refresh=a.getByRole('button',{name:'Flächen und Quellen aktualisieren',exact:true});await refresh.press('Enter');await help.filter({hasText:'Keine bestätigte Analysequelle'}).waitFor();
+  const opened=f.context.waitForEvent('page');await a.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const second=await opened;await second.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const path='**/workspace/surfaces/catalog',pending=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
+  for(const scenario of ['old-error','old-success','context']){
+   const first=pending(),allow=pending(),done=pending();release=allow.resolve;let count=0;
+   await p.route(path,async route=>{const n=++count;if(n===1){const {forward549}=await import('../pan549/browser-fixture.mjs');const actual=await forward549(f,route);assert.equal(actual.status,200);first.resolve();await allow.promise;
+    try{if(scenario==='old-error')await route.abort('failed');else await route.fulfill({status:actual.status,headers:actual.headers,body:actual.body});}finally{done.resolve();}}
+    else if(scenario==='old-success')await route.abort('failed');else await route.continue();});
+   const previousOptions=await a.locator('[id="surface.target"]').innerHTML();await refresh.press('Enter');await first.promise;assert.equal(await a.locator('[id="surface.target"]').innerHTML(),previousOptions,'No list or label changes before the catalog validates');
+   if(scenario==='context'){await p.getByRole('button',{name:'Administration — geschützt',exact:true}).press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();}
+   else {await refresh.press('Enter');if(scenario==='old-error')await a.locator('[id="surface.target"] option').first().waitFor({state:'attached'});else {await a.locator('[role=status]').first().filter({hasText:/Quellenkatalog nicht bestätigt/}).waitFor();assert.equal(await help.innerText(),'');assert.ok(await a.getByRole('button',{name:'Auf Zielfläche anzeigen'}).isDisabled());}}
+   const input=a.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await input.focus();
+   const snapshot=()=>a.evaluate(node=>{const pick=id=>node.querySelector('[id="surface.'+id+'"]');return{targets:pick('target').innerHTML,target:pick('target').value,routes:pick('route').innerHTML,route:pick('route').value,help:pick('analysis-availability').textContent,status:node.querySelector('[role=status]').textContent,state:node.dataset.state,label:pick('name').value,focus:document.activeElement.id};});
+   const before=await snapshot(),targetNode=await a.locator('[id="surface.route"] option').first().elementHandle();const terminal=p.waitForEvent(scenario==='old-error'?'requestfailed':'requestfinished',r=>r.url().endsWith('/surfaces/catalog'));allow.resolve();await Promise.all([terminal,done.promise]);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.deepEqual(await snapshot(),before,scenario);assert.ok(await targetNode.evaluate(n=>n.isConnected),scenario+' replaced options');await p.unroute(path);release=null;
+  }
+  assert.deepEqual(f.errors,[]);assert.ok(!f.requests.some(r=>r.path.endsWith('/surfaces/accept')));
+ }finally{release?.();await f.close();}
+});
 test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
