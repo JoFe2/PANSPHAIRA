@@ -7,6 +7,26 @@ test('DUI10 same548 manual panel consumes existing563 draft and native configura
 
 test('PUI09 actual delayed native HTTP200 shows Loading with no authority; sibling ERV and logout retire late setup read without revival',async()=>{const f=await browserFixture550();let cdp,release,finished=false;try{await f.page.goto(f.tls.origin+'/t/'+f.tenantId+'/workspace',{waitUntil:'domcontentloaded'});await f.page.locator('[data-backend="setup"][data-outcome="READBACK_RECEIVED"]').waitFor();let observed,continued;const paused=new Promise(r=>observed=r),gate=new Promise(r=>release=r),responseContinued=new Promise(r=>continued=r);cdp=await f.context.newCDPSession(f.page);await cdp.send('Fetch.enable',{patterns:[{urlPattern:f.tls.origin+'*/workspace/administration/read',requestStage:'Response'}]});cdp.on('Fetch.requestPaused',async event=>{try{assert.equal(event.responseStatusCode,200);observed(event.request.url);await gate;await cdp.send('Fetch.continueResponse',{requestId:event.requestId});continued();}catch(e){if(!finished)f.errors.push(e.message);continued();}});await f.page.getByRole('button',{name:'Administration — geschützt',exact:true}).click();await paused;await f.page.locator('[data-backend="administration"][data-outcome="LOADING"]').waitFor();await f.page.setViewportSize({width:390,height:844});await f.page.getByRole('heading',{name:'Administration',exact:true}).scrollIntoViewIfNeeded();await capture550(f,'390-genuine-held-native200-loading');assert.equal(await f.page.getByRole('button',{name:'Genau diese synthetische Einrichtung einmalig ausführen',exact:true}).isDisabled(),true);await f.page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();await f.page.locator('[data-backend="erv"][data-outcome="READBACK_RECEIVED"]').waitFor({state:'attached'});const ervTitle=await f.page.locator('main').innerText();release();await responseContinued;await cdp.send('Fetch.disable');await f.page.waitForLoadState('networkidle');assert.equal(await f.page.locator('[data-backend="administration"]').count(),0);assert.equal(await f.page.locator('main').innerText(),ervTitle);assert.equal(f.status().progress.completedStages,1);assert.equal(f.requests.filter(x=>x.body.operation!=='READ').length,0);await f.page.getByRole('button',{name:'Abmelden',exact:true}).click();await f.page.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();assert.deepEqual(f.errors,[]);}finally{finished=true;release?.();await cdp?.detach().catch(()=>{});await f.close();}});
 
+test('PAN540 Agenten: nächste Pflichtfrage nach bestätigter Antwort aus dem gespeicherten Entwurf lesen',async()=>{
+ const f=await browserFixture550();try{
+  const p=f.page, draft=p.locator('[data-agent-draft]');
+  const read=async()=>{await p.locator('[id="shell.navigation"] [data-reference-module="agent"]').click();const response=p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/configuration')&&r.request().method()==='GET');await p.getByRole('button',{name:'Vorhandenen Konfigurationsentwurf unabhängig nativ lesen',exact:true}).click();assert.equal((await response).status(),200);await p.locator('[data-state="EXISTING_DRAFT_READBACK"]').waitFor();};
+  await openAdministration550(f);await read();
+  const purpose='Ziel und Zweck der begrenzten Mitarbeiterassistenz';
+  assert.equal(await draft.getByRole('listitem').allTextContents().then(a=>a.includes(purpose)),true);
+  await p.getByRole('button',{name:'Agentenkonfiguration — Entwurf',exact:true}).click();
+  await p.locator('#configuration-value').selectOption({label:'Begrenzte Unterstützung bei der Arbeit'});
+  await p.getByRole('button',{name:'Bestätigen und Entwurf speichern',exact:true}).click();
+  await p.locator('[data-backend="configuration"][data-outcome="PERSISTED"]').waitFor();
+  await p.getByRole('button',{name:'Administration — geschützt',exact:true}).click();
+  await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();await read();
+  assert.match(await draft.innerText(),/Persistierter Entwurf · Revision 1/);
+  const questions=await draft.getByRole('listitem').allTextContents();assert.ok(questions.includes('Erlaubte Felder des eigenen Mitarbeiterdatensatzes bestätigen'));assert.ok(!questions.includes(purpose));
+  for(const width of [1440,390]){await p.setViewportSize({width,height:width===390?844:960});const tab=p.getByRole('button',{name:'Assistent',exact:true});if(await tab.isVisible())await tab.click();await draft.scrollIntoViewIfNeeded();await capture550(f,'pan540-draft-next-question-'+width);}
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
 async function showCurrentContextDetailsUI(page){const d=page.locator('[id="workspace.context-details"]');if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
 
 async function showCurrentAgentDetails550(page){const root=page.locator('[id="shell.agent-panel"]');await root.waitFor({state:'attached'});const assistant=page.getByRole('button',{name:'Assistent',exact:true});if(await assistant.isVisible())await assistant.click();const d=root.locator('.agent-technical-details');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}

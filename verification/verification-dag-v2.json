@@ -10676,7 +10676,7 @@
         {
           "path": "tests/pan550/browser-administration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "93e97ca5db732c61b53e0088cd75da4d750cf93c9add6d9c8f2e957c81fbb826"
+          "sha256": "1ab7d07eadc6f1d5cfe2416bece48278137002be4b5036dd980854e3913f6192"
         },
         {
           "path": "tests/pan550/browser-approval.test.mjs",
@@ -11544,7 +11544,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "fc7ecdca68b20449a2e3a4c323b6ae5e2ed28b9fac0922c81461acff626e60a6"
+          "sha256": "63324c9dfad9d315b3b94991561da164439911fab60f571538ea342299bc36b4"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",
