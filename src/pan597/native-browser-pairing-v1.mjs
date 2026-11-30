@@ -50,8 +50,8 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
   // Commit BEFORE checking the code: throwing in the same SQLite transaction
   // must not roll back failed attempts and accidentally remove the limit.
   transaction(()=>{const now=Date.now(),key=a.binding.sessionId,prior=db.prepare('SELECT * FROM workspace_browser_pair_attempts_v1 WHERE session_id=?').get(key);
-   if(prior&&(now<prior.window_start||now-prior.window_start<60000&&prior.attempts>=5))throw Error('BROWSER_PAIR_ATTEMPT_LIMIT');
-   if(!prior&&db.prepare('SELECT count(*) n FROM workspace_browser_pair_attempts_v1').get().n>=256)throw Error('BROWSER_PAIR_ATTEMPT_LIMIT');
+   if(prior&&(now<prior.window_start||now-prior.window_start<60000&&prior.attempts>=5))throw Error('SURFACE_BROWSER_PAIR_ATTEMPT_LIMIT_CAPACITY_DENIED');
+   if(!prior&&db.prepare('SELECT count(*) n FROM workspace_browser_pair_attempts_v1').get().n>=256)throw Error('SURFACE_BROWSER_PAIR_ATTEMPT_LIMIT_CAPACITY_DENIED');
    const same=prior&&now-prior.window_start<60000;db.prepare('INSERT INTO workspace_browser_pair_attempts_v1 VALUES(?,?,?) ON CONFLICT(session_id)DO UPDATE SET window_start=excluded.window_start,attempts=excluded.attempts').run(key,same?prior.window_start:now,same?prior.attempts+1:1);
   });
  }
@@ -73,12 +73,12 @@ export function createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch,act
   }
   if(operation==='claim'){
    countAttempt(a);
-   if(typeof c.code!=='string'||!/^[a-f0-9]{20}$/.test(c.code)||c.confirmation!=='CONFIRM_RECEIVER_PAIRING')throw Error('BROWSER_PAIR_CODE_DENIED');
-   let row=db.prepare("SELECT * FROM workspace_browser_pairs_v1 WHERE code_digest=? AND status='OFFERED'").get(hash(c.code));if(!row)throw Error('BROWSER_PAIR_CODE_DENIED');row=current(row);if(row.status!=='OFFERED')throw Error('BROWSER_PAIR_CODE_DENIED');
+   if(typeof c.code!=='string'||!/^[a-f0-9]{20}$/.test(c.code)||c.confirmation!=='CONFIRM_RECEIVER_PAIRING')throw Error('SURFACE_BROWSER_PAIR_CODE_DENIED');
+   let row=db.prepare("SELECT * FROM workspace_browser_pairs_v1 WHERE code_digest=? AND status='OFFERED'").get(hash(c.code));if(!row)throw Error('SURFACE_BROWSER_PAIR_CODE_DENIED');row=current(row);if(row.status!=='OFFERED')throw Error('SURFACE_BROWSER_PAIR_CODE_DENIED');
    const w=witnesses.get(row.pair_id),source=checkWitness(w.sourceHeaders,row.source_fence),scope=JSON.parse(row.scope_json);
    if(source.binding.sessionId===a.binding.sessionId||source.row.surface_id===a.row.surface_id)throw Error('BROWSER_PAIR_OWN_LOGIN_REQUIRED');
    if(reader.read(headers,{routeId:scope.routeId,objectId:scope.objectId,expectedRevision:scope.dataRevision},a.binding).projectionDigest!==scope.projectionDigest)throw Error('BROWSER_PAIR_RECIPIENT_READ_DENIED');
-   transaction(()=>{checkActor(headers);if(get(row.pair_id).status!=='OFFERED')throw Error('BROWSER_PAIR_CODE_DENIED');db.prepare("UPDATE workspace_browser_pairs_v1 SET status='CLAIMED',code_digest=NULL,target_id=?,target_fence=? WHERE pair_id=?").run(a.row.surface_id,canonicalJson(fence(a)),row.pair_id);});
+   transaction(()=>{checkActor(headers);if(get(row.pair_id).status!=='OFFERED')throw Error('SURFACE_BROWSER_PAIR_CODE_DENIED');db.prepare("UPDATE workspace_browser_pairs_v1 SET status='CLAIMED',code_digest=NULL,target_id=?,target_fence=? WHERE pair_id=?").run(a.row.surface_id,canonicalJson(fence(a)),row.pair_id);});
    w.targetHeaders=Object.freeze({...headers});return readback(get(row.pair_id));
   }
   if(operation==='list'){

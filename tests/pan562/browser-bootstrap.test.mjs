@@ -119,6 +119,20 @@ test('605 separate profile follows the public sign-in address, uses its own resu
    const link=page.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await link.focus();assert.equal(await link.evaluate(el=>el===document.activeElement),true);await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);
    await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-profile-entry-'+width+'.png')});
   }
+  // The receiver can check a code without a document; neither profile gets a pairing.
+  const checkDenied=async(page,status,reason,message)=>{
+   const pair=page.locator('.surface-browser-pairing'),input=pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true});
+   await input.fill('0'.repeat(20));const [wire]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/surfaces/browser-pair-v1')&&r.request().postDataJSON()?.operation==='claim'),input.press('Enter')]);
+   assert.equal(wire.status(),status);assert.equal((await wire.json()).error,reason);await pair.getByText(message,{exact:false}).waitFor();assert.equal(await input.inputValue(),'');assert.equal(await pair.getByRole('button',{name:'Browserkopplung widerrufen',exact:true}).isDisabled(),true);
+  };
+  for(let n=0;n<5;n++)await checkDenied(b,400,'SURFACE_BROWSER_PAIR_CODE_DENIED','Code nicht angenommen.');
+  await checkDenied(b,429,'SURFACE_BROWSER_PAIR_ATTEMPT_LIMIT_CAPACITY_DENIED','Prüfversuche begrenzt.');
+  await checkDenied(a,400,'SURFACE_BROWSER_PAIR_CODE_DENIED','Code nicht angenommen.');
+  for(const [page,width] of [[a,1440],[b,390]]){
+   const feedback=page.locator('.surface-browser-pairing > [role="status"]');await feedback.scrollIntoViewIfNeeded();
+   await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-code-check-'+width+'.png')});
+  }
+  for(const p of [a,b]){const pair=p.locator('.surface-browser-pairing');const [wire]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/browser-pair-v1')&&r.request().postDataJSON()?.operation==='list'),pair.getByRole('button',{name:'Kopplungsstatus prüfen'}).click()]);assert.equal(wire.status(),200);assert.deepEqual((await wire.json()).pairs,[]);}
   // Actual normal ERV route, no native reader injection. No pair or field grant is expected here.
   const [erv]=await Promise.all([b.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),b.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);assert.equal(erv.status(),503);await b.getByText('Keine Rechnungsquelle angebunden.',{exact:false}).waitFor();
   await b.getByRole('button',{name:'Abmelden',exact:true}).click();await b.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();assert.equal(await session(a),sourceSession);
