@@ -2,6 +2,23 @@ import test from 'node:test';import assert from'node:assert/strict';import{readF
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('595 manual target navigation takes precedence over a delayed real render acknowledgement',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();let cdp,paused;
+ try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const a=p.locator('.workspace-surfaces'),opened=f.context.waitForEvent('page');await a.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const target=await opened,t=target.locator('.workspace-surfaces');
+  await t.locator('[id="surface.route"] option').first().waitFor({state:'attached'});await a.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await a.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  cdp=await f.context.newCDPSession(target);await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*/workspace/surfaces/ack',requestStage:'Response'}]});
+  const held=new Promise(resolve=>cdp.once('Fetch.requestPaused',event=>{paused=event.requestId;resolve(event);}));
+  await a.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true}).fill('Einrichtungsstatus anzeigen');await a.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();
+  const [accept]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/accept')),a.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accept.status(),200);const {originalCommand}=await accept.json();
+  const ack=await held;assert.equal(ack.responseStatusCode,200);assert.equal(JSON.parse(ack.request.postData).commandId,originalCommand.commandId);await target.locator('[data-surface-render-v2="true"]').waitFor();
+  const back=t.getByRole('button',{name:'Zur Fachnavigation zurück',exact:true});await back.press('Enter');await target.locator('[data-surface-render-v2="true"]').waitFor({state:'detached'});
+  await target.locator('[data-backend="setup"][data-outcome="READBACK_RECEIVED"]').waitFor();await target.waitForFunction(()=>document.activeElement===document.querySelector('main'));const focus=()=>target.evaluate(()=>document.activeElement?.id),before=await focus();const settled=target.waitForResponse(r=>r.url().endsWith('/surfaces/events'));await cdp.send('Fetch.continueRequest',{requestId:paused});paused=null;await settled;
+  assert.notEqual(await t.getAttribute('data-state'),'SURFACE_RENDERED','historical ACK must not replace current target status');assert.equal(await target.locator('[data-surface-render-v2="true"]').count(),0);assert.equal(await focus(),before);
+  await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
+ }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
+});
 test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
  await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
 });
