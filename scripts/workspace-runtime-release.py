@@ -139,6 +139,16 @@ def public_source_modes(root, commit):
     return allowed
 
 
+def require_protected_entry(selected, public):
+    # Necessary, not sufficient: do not replace the projection's full membership check.
+    # This profile starts the PAN562 CLI and both of its direct product imports.
+    for path in ('scripts/bootstrap-browser-first-owner-v1.mjs',
+                 'src/pan562/native-browser-bootstrap.mjs',
+                 'src/pan527/origin-session-adapter.mjs'):
+        require(path in selected, 'PROTECTED_START_NOT_SELECTED:' + path)
+        require(path in public, 'PROTECTED_START_NOT_PUBLIC:' + path)
+
+
 def project_public_runtime(root, commit, paths, destination):
     paths = tuple(paths)
     allowed = public_source_modes(root, commit)
@@ -257,6 +267,7 @@ def build(repo, archive, commit, npm_cache, local=False):
             require(designation and archive.name == f"{designation['tag']}-linux-x64.tar.gz", 'BUILD_RELEASE_DESIGNATION_DENIED')
         selected = json.loads((checkout / 'release/workspace-runtime-sources.json').read_text())
         require(isinstance(selected, list) and all(isinstance(n, str) for n in selected), 'SOURCE_SELECTION_DENIED')
+        require_protected_entry(selected, public_source_modes(checkout, commit))
         projected, tree = pack_public_projection(checkout, commit, selected, root / 'projection', payload / 'source.pack')
         shutil.copyfile(checkout / 'scripts/workspace-runtime-release.py', payload / 'install.py')
         npm_install(checkout, npm_cache)

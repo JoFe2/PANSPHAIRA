@@ -1,6 +1,6 @@
 # Geschützten Arbeitsplatz lokal installieren (Linux x86_64)
 
-**Bau gesperrt:** Die derzeitige Laufzeitauswahl benötigt Repository-only-Dateien. Der Export muss vor der Archivierung abbrechen. Die folgenden Befehle dokumentieren den vorgesehenen Ablauf, keine verfügbare Installation.
+**Bau gesperrt:** Die derzeitige Laufzeitauswahl benötigt Repository-only-Dateien. Der Export muss vor der Archivierung abbrechen. Schon der Launcher `scripts/bootstrap-browser-first-owner-v1.mjs` und sein erster Produktimport `src/pan562/native-browser-bootstrap.mjs` sind nicht im öffentlichen Manifest. Der Import liefert die Funktion, die HTTPS-Eingang, Workspace und einmaligen Owner-Nachweis zusammenführt. Die öffentliche Docker-Demo startet stattdessen `demo/runtime/server.mjs` (HTTP/PoC-Dashboard), nicht diese Owner-Strecke. Ein reduziertes Archiv ohne den Launcher erfüllt dieses Profil nicht. Die folgenden Befehle dokumentieren den vorgesehenen Ablauf, keine verfügbare Installation.
 
 Dies ist ein lokaler Kandidat für den vorhandenen Browser-Arbeitsplatz, kein veröffentlichter Installer, Docker-Image oder neuer Hosting-Modus. Er ersetzt weder `demo/install.sh` noch den Offline-Updater. Node 24.14.1, Git und Python 3 werden separat benötigt; nur der Build benötigt außerdem das passende npm und den Lockfile-Cache.
 

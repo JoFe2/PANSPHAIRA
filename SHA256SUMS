@@ -320,7 +320,7 @@ c26fc3b2689d7cf600a5481ad626d7e8c38b04ddbf98eefbff8193191ad29d89  ./docs/LEARNIN
 906f4c19a4744d20eaea70c28e3911c0bb1613ea447ffb8e0624bba99593c9a6  ./docs/LOCAL-FILE-KNOWLEDGE-CORPUS.md
 3bddcfbb41f8129af0c08379b88d468fa632dd71f9824dc0769002802b95cb8d  ./docs/LOCAL-KNOWLEDGE-KIWIX-ZIM-ASSESSMENT.md
 d6a904ab5a9fd664bc275df68169ea960a0887bb556172aebd3bd265487724f0  ./docs/LOCAL-KNOWLEDGE-WIKIMEDIA-PILOT.md
-e42ed4ae619ace468858fea8d544c47fa7e6e1e6ea2da3528ece423b5db37a7a  ./docs/LOCAL-WORKSPACE-PACKAGE.md
+7e0fa91f30187be35f09a443555cbea8f0cbe4e3263e7a7560c5261b7921c2ea  ./docs/LOCAL-WORKSPACE-PACKAGE.md
 fed1abc3108abb53cfe17c3fd6837150f6e2c35b7cc9c6dff62a546c3c6b3732  ./docs/MODULE-CONTRIBUTION.md
 cc7a1043bcb5b724ee9ec677771fa063121f52dc9333fedc962f089d455b7271  ./docs/OPENCLAW-BOUNDED-STATE-OPERATOR-GUIDE.md
 0ba088ce92c88c523f0d67c5f978986ca049d23ff35ca3040dd2b72066796f2f  ./docs/OPERATING-FIELD-GUIDE.md
@@ -1355,7 +1355,7 @@ d9425a27b387b69f62c0a53d9b1ffee6b5b48a99c53c2ea3ef1493a547ea238e  ./scripts/veri
 5bcecccb29b81127b489c38d0543d24bfdd93d42dc2c615f6ce0d416ec94b229  ./scripts/verify-secure-default-proof.mjs
 1d03380cb0f6d5c1c51eacce009f8ca312af1c0a4599d4189a11ad0e30d75641  ./scripts/verify-supply-chain.mjs
 0c5f9689b0c41557a78ee911e107c9cd4683c8e0188436b1052fe4e0c7e4a72e  ./scripts/verify-wikimedia-pilot.mjs
-9929245860bb72234117e3c4c6f21bf167e132d6712639535e50657bc1f5a803  ./scripts/workspace-runtime-release.py
+c6eb6cb85c2ab48875d08ac7c3fc0d6327cf8500024972194071d8780fd9cc72  ./scripts/workspace-runtime-release.py
 0bec85125b688f735c6cc3572b58760c65084685a499d16978d341b24439c9c9  ./security/openclaw-m1.1-evidence-v1.json
 757925d7eacbf8fe0b08e9b4450a4eb78069f56cea85add3acc1c5279fa3ead6  ./security/openclaw-m1.2-evidence-v2.json
 f5545b9c65c4c136baf60fe8f190e253f9a397ef805647fdf61a8ec45e0a29e2  ./security/openclaw-m1.3-evidence-v1.json
@@ -2671,7 +2671,7 @@ a9a6cac87fc78bd63dcbd4936edabe0d0b3f7695523294911829461676969212  ./tests/verifi
 aa2e5a4808796fa516c89b198222236df26cb68d210ff2336101da1aa3e253f4  ./tests/voice-local-ptt.test.ts
 d37eb1cbbad2fbf72f213c4ca5dc8d4ef7b26d5e8d8561381dbda87761b63f72  ./tests/wikimedia-optin-download.test.ts
 68468318414126f9bd1711a1f60aa237ecbc388a88151449bc9dea2f8014ed59  ./tests/wikimedia-pilot-evidence.test.ts
-f54cab29e3c7d16dc88c4cbe4b6dcdb7c0e5ad0a2e5a7fd3cf1badb82e2a99f1  ./tests/workspace-runtime-release.test.py
+6e6fc037b2c4704ec2f01ff70587ffaffdfa4a70477e9ef6d862bb87a40e21a7  ./tests/workspace-runtime-release.test.py
 be18daa6310edb12d5c67179bf51ed8a028dfb8f07a701cc4b079997b31c2690  ./tools/azure-power-platform/render-public-readback.mjs
 3ef2a624a64ed0392f308233cb88af21f974cf63a425f044eb6f396c2189bd5c  ./tools/azure-power-platform/run-synthetic-governance-harness.mjs
 78ef7b3691a6ec36882782b09eb20f89fb9da0904ccb07f2b446eba3d031e5c8  ./tools/azure-power-platform/validate-alm-package-plan.mjs

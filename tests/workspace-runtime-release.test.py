@@ -42,6 +42,21 @@ START_ASSETS = (
 
 
 class RequiredStartAssetsTest(unittest.TestCase):
+    def test_protected_start_cannot_be_trimmed_into_a_different_profile(self):
+        entry = 'scripts/bootstrap-browser-first-owner-v1.mjs'
+        bootstrap = 'src/pan562/native-browser-bootstrap.mjs'
+        ingress = 'src/pan527/origin-session-adapter.mjs'
+        required = {entry, bootstrap, ingress}
+        for path in (entry, bootstrap, ingress):
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError) as held:
+                    runtime.require_protected_entry(required, required - {path})
+                self.assertEqual(str(held.exception), 'PROTECTED_START_NOT_PUBLIC:' + path)
+                with self.assertRaises(ValueError) as missing:
+                    runtime.require_protected_entry(required - {path}, required)
+                self.assertEqual(str(missing.exception), 'PROTECTED_START_NOT_SELECTED:' + path)
+        runtime.require_protected_entry(required, required)
+
     def test_manifest_requires_each_protected_start_asset(self):
         class ManifestReader:
             def extractfile(self, member):
