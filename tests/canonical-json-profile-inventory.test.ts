@@ -1058,7 +1058,7 @@ const CLASSIFICATIONS = new Set(["implementation", "alias", "wrapper"]);
  * sites) are historical hints only — the fresh mechanical scan supersedes them.
  */
 const EXPECTED_COUNTS = {
-  "filesScanned": 1317,
+  "filesScanned": 1318,
   "declarationSites": 37,
   "declarationFiles": 37,
   "importSites": 353,
@@ -1068,7 +1068,7 @@ const EXPECTED_COUNTS = {
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2873,"uniquePaths":2873,"duplicatePaths":0} as const;
+const EXPECTED_LEDGER = {"entries":2881,"uniquePaths":2881,"duplicatePaths":0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 

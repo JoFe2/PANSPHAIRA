@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d"
+        "sha256": "b7217cdb4bcc248e0071b700bc5c4e90d0821370f097518d2a44de054400f59c"
       }
     ]
   },
@@ -1045,15 +1045,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1317,
+    "filesScanned": 1318,
     "declarationSites": 37,
     "declarationFiles": 37,
     "importSites": 353,
     "importFiles": 352,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2873,
-    "ledgerUniquePaths": 2873
+    "ledgerEntries": 2881,
+    "ledgerUniquePaths": 2881
   },
   "profiles": [
     {
