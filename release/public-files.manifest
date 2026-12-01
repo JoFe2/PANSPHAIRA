@@ -1798,3 +1798,9 @@ scripts/run-pan456-policy-evaluation.mjs	scripts/run-pan456-policy-evaluation.mj
 tests/fixtures/pan456/isolated-installation-probe.mjs	tests/fixtures/pan456/isolated-installation-probe.mjs	0644
 tests/pan456/policy-backend-evaluation.test.mjs	tests/pan456/policy-backend-evaluation.test.mjs	0644
 docs/architecture/pan456-policy-backend-evaluation-v1.md	docs/architecture/pan456-policy-backend-evaluation-v1.md	0644
+
+# Protected workspace runtime and packaging sources
+docs/LOCAL-WORKSPACE-PACKAGE.md	docs/LOCAL-WORKSPACE-PACKAGE.md	0644
+release/workspace-runtime-sources.json	release/workspace-runtime-sources.json	0644
+scripts/workspace-runtime-release.py	scripts/workspace-runtime-release.py	0644
+tests/workspace-runtime-release.test.py	tests/workspace-runtime-release.test.py	0644

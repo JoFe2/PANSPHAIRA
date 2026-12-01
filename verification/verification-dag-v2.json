@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "cf33fc216ce82c2210613241b32cb9574338ee87eefb885c36a853dc02085a77"
+          "sha256": "4d7f090f135d72c2d1aa6dabb282537a7d04f19470db579aa56eda8a69dda594"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5245,7 +5245,7 @@
         {
           "path": "tests/release-governance.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2c09dbd462f49c60887be25d06838306dc7a7024051f9379310fbd6e5dcfc299"
+          "sha256": "3046e738a45655e6e18ddacb24281c641a107db4c7bc4b20e7679fe19dc568c6"
         },
         {
           "path": "tests/trust-compatibility-foundation-closure.test.ts",
@@ -6542,7 +6542,7 @@
         {
           "path": "release/public-files.manifest",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "c664a7f6024dea5350faad5a75558bce3b259536967126177838fb46de4dcf91"
+          "sha256": "7321581df839d3f9750de4fcfe43eb99d59872bf68c8e26da44d5bcddc91f1f1"
         }
       ],
       "ownedTests": [
