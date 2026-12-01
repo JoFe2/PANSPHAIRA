@@ -11814,7 +11814,7 @@
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "b0f6e0a31bf7760e6701d61f6523453546d1cde500d843701707190c26f131f2"
+          "sha256": "60d4f781ef6f40b7ceaa9648742fc04866cd7dcfe7a1f6ef8a4bfc1202924bb9"
         },
         {
           "path": "tests/pan608/registration.test.mjs",
