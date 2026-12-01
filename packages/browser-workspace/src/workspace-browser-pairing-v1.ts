@@ -79,7 +79,13 @@ export function createWorkspaceBrowserPairingV1(o:{container:HTMLElement;signal:
  async function run(operation:string,fields:Record<string,unknown>){
   if(!live()||!o.ready()||busy||presentationBusy)return;busy=true;const captured=++generation;sync();
   try{const row=await verifyWorkspaceBrowserPairV1(await raw(operation,fields),location.origin);if(live()&&captured===generation)show(row);}
-  catch{if(live()&&captured===generation)clear('Kopplung verweigert oder Ausgang unbestätigt. Code, eigene Anmeldung und aktuellen Scope prüfen; kein blindes Retry.');}
+  catch(error){if(live()&&captured===generation){
+   const e=error as {nativeSurfaceDenied?:unknown;nativeCode?:unknown;nativeStatus?:unknown}|null;
+   const claimDenied=operation==='claim'&&e?.nativeSurfaceDenied===true;
+   if(claimDenied&&e.nativeCode==='SURFACE_BROWSER_PAIR_ATTEMPT_LIMIT_CAPACITY_DENIED'&&e.nativeStatus===429)clear('Prüfversuche begrenzt. Bitte warten und den Code später ausdrücklich prüfen. Keine automatische Wiederholung.');
+   else if(claimDenied&&e.nativeCode==='SURFACE_BROWSER_PAIR_CODE_DENIED'&&e.nativeStatus===400)clear('Code nicht angenommen. Bitte den aktuellen Code im anderen Profil prüfen.');
+   else clear('Kopplung verweigert oder Ausgang unbestätigt. Code, eigene Anmeldung und aktuellen Scope prüfen; kein blindes Retry.');
+  }}
   finally{busy=false;sync();}
  }
  offer.addEventListener('click',()=>{let r:WorkspaceSurfaceRouteV2;try{r=o.selected();if(r.kind!=='DOCUMENT')throw Error('DOCUMENT_REQUIRED');}catch{clear('Oben eine native Dokumentreferenz auswählen; dieser Teilvertrag koppelt keine Analyse- oder Monitoranzeige.');return;}void run('offer',{routeId:r.routeId,objectId:r.objectId,expectedRevision:r.dataRevision});},{signal:o.signal});

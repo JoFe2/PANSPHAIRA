@@ -89,7 +89,7 @@ jobs:
         run: |
           tooling="$RUNNER_TEMP/pan527-nss"
           install -d -m 700 "$tooling"
-          curl --fail --location --silent --show-error \
+          curl --retry 2 --retry-max-time 20 --fail --location --silent --show-error \
             --output "$tooling/nss.deb" "$PAN527_NSS_URL"
           printf '%s  %s\n' "$PAN527_NSS_SHA256" "$tooling/nss.deb" \
             | sha256sum --check -

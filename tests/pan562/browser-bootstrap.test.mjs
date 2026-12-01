@@ -2,6 +2,23 @@ import test from 'node:test';import assert from'node:assert/strict';import{readF
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('595 manual target navigation takes precedence over a delayed real render acknowledgement',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();let cdp,paused;
+ try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const a=p.locator('.workspace-surfaces'),opened=f.context.waitForEvent('page');await a.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const target=await opened,t=target.locator('.workspace-surfaces');
+  await t.locator('[id="surface.route"] option').first().waitFor({state:'attached'});await a.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await a.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  cdp=await f.context.newCDPSession(target);await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*/workspace/surfaces/ack',requestStage:'Response'}]});
+  const held=new Promise(resolve=>cdp.once('Fetch.requestPaused',event=>{paused=event.requestId;resolve(event);}));
+  await a.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true}).fill('Einrichtungsstatus anzeigen');await a.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();
+  const [accept]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/accept')),a.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accept.status(),200);const {originalCommand}=await accept.json();
+  const ack=await held;assert.equal(ack.responseStatusCode,200);assert.equal(JSON.parse(ack.request.postData).commandId,originalCommand.commandId);await target.locator('[data-surface-render-v2="true"]').waitFor();
+  const back=t.getByRole('button',{name:'Zur Fachnavigation zurück',exact:true});await back.press('Enter');await target.locator('[data-surface-render-v2="true"]').waitFor({state:'detached'});
+  await target.locator('[data-backend="setup"][data-outcome="READBACK_RECEIVED"]').waitFor();await target.waitForFunction(()=>document.activeElement===document.querySelector('main'));const focus=()=>target.evaluate(()=>document.activeElement?.id),before=await focus();const settled=target.waitForResponse(r=>r.url().endsWith('/surfaces/events'));await cdp.send('Fetch.continueRequest',{requestId:paused});paused=null;await settled;
+  assert.notEqual(await t.getAttribute('data-state'),'SURFACE_RENDERED','historical ACK must not replace current target status');assert.equal(await target.locator('[data-surface-render-v2="true"]').count(),0);assert.equal(await focus(),before);
+  await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
+ }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
+});
 test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
  await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
 });
@@ -38,7 +55,7 @@ test('P0 catalog refresh commits only current complete reads; late success and f
   assert.deepEqual(f.errors,[]);assert.ok(!f.requests.some(r=>r.path.endsWith('/surfaces/accept')));
  }finally{release?.();await f.close();}
 });
-test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',async()=>{
+test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',{timeout:45000},async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
   const area=p.locator('.workspace-surfaces');await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
@@ -53,10 +70,24 @@ test('P0 regular bootstrap: read original model-free monitor task and revision a
   await entry.press('Enter');
   const [second]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);const secondId=(await second.json()).originalCommand.commandId;assert.notEqual(secondId,original.commandId);
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+secondId+'"]').waitFor();await p.reload();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
-  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});await picker.selectOption(original.commandId);assert.equal(await picker.locator('option').count(),2);
-  const [read]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
+  await area.locator('[role="status"]').first().filter({hasText:secondId}).waitFor();
+  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});const [read]=await Promise.all([response('read'),picker.selectOption(original.commandId)]);assert.equal(await picker.locator('option').count(),2);
+  await area.getByRole('status').first().filter({hasText:'Abgeschlossen: Das Zielfenster hat die Anzeige bestätigt.'}).waitFor();assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
   const status=area.locator('[role="status"]').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.ok((await status.innerText()).includes(original.objectId+' · Quellenrevision '+original.expectedRevision));assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,2);
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await status.scrollIntoViewIfNeeded();const box=await status.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'p595-monitor-read-'+width+'.png')});}
+  // Replay the earlier genuine response only in this reordered-response leg. Its
+  // success (or transport failure) cannot replace the newly selected task.
+  for(const fail of [false,true]){
+   const path='**/workspace/surfaces/read',held=Promise.withResolvers(),release=Promise.withResolvers();
+   await p.route(path,async route=>{if(route.request().postDataJSON().commandId!==original.commandId)return route.continue();held.resolve();await release.promise;return fail?route.abort():route.fulfill({json:row});});
+   try{
+    await area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click();await held.promise;
+    await picker.selectOption(secondId);await status.filter({hasText:secondId}).waitFor();const before=await status.innerText();
+    const settled=p.waitForEvent(fail?'requestfailed':'requestfinished',r=>r.url().endsWith('/surfaces/read')&&r.postDataJSON().commandId===original.commandId);
+    release.resolve();await settled;await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await status.innerText(),before);assert.equal(await area.getAttribute('data-command-id'),secondId);
+   }finally{release.resolve();await p.unroute(path);}
+   await picker.selectOption(original.commandId);await status.filter({hasText:original.commandId}).waitFor();
+  }
   // Deliberate transport corruption only in this negative leg; the successful
   // task above was rendered and read from the actual protected native owner.
   assert.deepEqual(row.task.result,row.render);
@@ -102,6 +133,20 @@ test('605 separate profile follows the public sign-in address, uses its own resu
    const link=page.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await link.focus();assert.equal(await link.evaluate(el=>el===document.activeElement),true);await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);
    await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-profile-entry-'+width+'.png')});
   }
+  // The receiver can check a code without a document; neither profile gets a pairing.
+  const checkDenied=async(page,status,reason,message)=>{
+   const pair=page.locator('.surface-browser-pairing'),input=pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true});
+   await input.fill('0'.repeat(20));const [wire]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/surfaces/browser-pair-v1')&&r.request().postDataJSON()?.operation==='claim'),input.press('Enter')]);
+   assert.equal(wire.status(),status);assert.equal((await wire.json()).error,reason);await pair.getByText(message,{exact:false}).waitFor();assert.equal(await input.inputValue(),'');assert.equal(await pair.getByRole('button',{name:'Browserkopplung widerrufen',exact:true}).isDisabled(),true);
+  };
+  for(let n=0;n<5;n++)await checkDenied(b,400,'SURFACE_BROWSER_PAIR_CODE_DENIED','Code nicht angenommen.');
+  await checkDenied(b,429,'SURFACE_BROWSER_PAIR_ATTEMPT_LIMIT_CAPACITY_DENIED','Prüfversuche begrenzt.');
+  await checkDenied(a,400,'SURFACE_BROWSER_PAIR_CODE_DENIED','Code nicht angenommen.');
+  for(const [page,width] of [[a,1440],[b,390]]){
+   const feedback=page.locator('.surface-browser-pairing > [role="status"]');await feedback.scrollIntoViewIfNeeded();
+   await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-code-check-'+width+'.png')});
+  }
+  for(const p of [a,b]){const pair=p.locator('.surface-browser-pairing');const [wire]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/browser-pair-v1')&&r.request().postDataJSON()?.operation==='list'),pair.getByRole('button',{name:'Kopplungsstatus prüfen'}).click()]);assert.equal(wire.status(),200);assert.deepEqual((await wire.json()).pairs,[]);}
   // Actual normal ERV route, no native reader injection. No pair or field grant is expected here.
   const [erv]=await Promise.all([b.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),b.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);assert.equal(erv.status(),503);await b.getByText('Keine Rechnungsquelle angebunden.',{exact:false}).waitFor();
   await b.getByRole('button',{name:'Abmelden',exact:true}).click();await b.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();assert.equal(await session(a),sourceSession);
