@@ -5932,7 +5932,7 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "3d40d0d4532f1c3ed2fc692b75c73ce083c7cf85839f7be3a4c7254c62fd26fa"
+          "sha256": "ce07e2dad6852b7ac76b6ab8ad650af7727635f69f9a4e9e93b681c9cf5c3cd8"
         }
       ],
       "ownedTests": [
@@ -10361,7 +10361,7 @@
         {
           "path": "src/pan546/native-view-owner.mjs",
           "role": "SECURITY",
-          "sha256": "4c0ecc14b551b6deef6dc162a000d80dc1c020044b5289f03e8cc4c7941441a0"
+          "sha256": "28698b7ab6eee0f9c51135a99e0c5ae0d4ceb10904b56dddb9a7525ac36ca185"
         },
         {
           "path": "src/pan546/native-human-workspace.mjs",
@@ -10511,7 +10511,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.ts",
           "role": "SOURCE",
-          "sha256": "6d53f36076fd4c93824529244e86791aaf25aaf17865bc825780fc93b78456b5"
+          "sha256": "170585cf53cc281b5a5b785f2be5d8c8c1903b5e3fe42128eb0ea004dcfd91b3"
         },
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.css",
@@ -10551,7 +10551,7 @@
         {
           "path": "tests/pan565/browser-model-connection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "811a775c59376d54eda3caf141ab1f418fce0d24089d77a2266e7671618ec77e"
+          "sha256": "d1e5b9d9ee9da0858540e23a2053cadb865088f8e4a0741bcf0aa6faf1ac0ddd"
         },
         {
           "path": "tests/pan565/registration.test.mjs",
@@ -11554,12 +11554,12 @@
         {
           "path": "src/pan548/native-agent-run.mjs",
           "role": "SECURITY",
-          "sha256": "73f20c1213daed38dd6409cc55dc7eee6236659f1abb67dbfddc282d5a98247a"
+          "sha256": "818da8e5160ed8bca5e1e177d3470eb0a5ebca86e527e92938cf5982aa48f443"
         },
         {
           "path": "tests/pan548/native-agent-run.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "47ff054967a1541e3114641736830ed19b56a97e378ae4e552b02175236c7a85"
+          "sha256": "5b40254308a49944541181bda7a7af718ecc082a8f4fe59997135e14b614e118"
         },
         {
           "path": "tests/pan548/agent-run-transport-contract.test.mjs",

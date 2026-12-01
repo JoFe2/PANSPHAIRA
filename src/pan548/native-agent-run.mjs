@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {isProtectedSessionAdapterV1} from '../pan527/origin-session-adapter.mjs';
 import {isNativeWorkspaceContextSelectionV1} from './native-context-selection.mjs';
 import {isNativeWorkspaceDataCatalogV1,nativeWorkspaceViewFieldsV1} from '../pan546/native-data-catalog.mjs';
-import {isNativeWorkspaceViewOwnerV1} from '../pan546/native-view-owner.mjs';
+import {isNativeWorkspaceViewOwnerV1,nativeWorkspaceViewCatalogReadV1} from '../pan546/native-view-owner.mjs';
 import {ModelAccessBrokerV1,syntheticModelAccessPolicyV1} from '../../dist/packages/contracts/src/model-access-broker.js';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {reduceWorkspaceModuleViewV1} from '../../dist/packages/contracts/src/workspace-module-view-v1.js';
@@ -128,7 +128,7 @@ export function createNativeWorkspaceAgentRunV1(options){
  const policyDigest=hash(native?{schemaVersion:'pansphaira.native-ui-model-owner-ledger/binding/v1',binding:sessions.binding}:policy),stores=new Map(),plans=new Map(),inFlight=new Map(),activeRuns=new Map(),loopControllers=new Set();let closed=false;
  function leading(headers,verification,mutation=true){
   if(closed)fail('AGENT_OWNER_CLOSED');const principal=sessions.authenticate(headers);if(mutation&&headers.origin!==sessions.origin||headers.origin!==undefined&&headers.origin!==sessions.origin)fail('HOSTED_CSRF_DENIED');
-  const context=contextSelection.verify(headers,verification),catalog=dataCatalog.metadata(headers,verification),view=viewOwner.read(headers,verification);contextSelection.verify(headers,verification);
+  const context=contextSelection.verify(headers,verification),{catalog,view}=nativeWorkspaceViewCatalogReadV1(viewOwner,dataCatalog,headers,verification);contextSelection.verify(headers,verification);
   if(context.moduleId!=='pan.erv'||context.viewId!=='pan.erv.view'||catalog.contextHandle!==context.contextHandle)fail('AGENT_CONTEXT_DENIED');return {principal,context,catalog,view};
  }
  function store(principal){
