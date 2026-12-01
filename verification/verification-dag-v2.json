@@ -5932,7 +5932,7 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "d1c078d2b2cebaebe07fe8589666e73a578fdbd44bb4daad1c0ef43d2e1131c7"
+          "sha256": "3d40d0d4532f1c3ed2fc692b75c73ce083c7cf85839f7be3a4c7254c62fd26fa"
         }
       ],
       "ownedTests": [
@@ -10736,7 +10736,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "5c8f6804420a7f1c076b299e0f9fadc4150eac46e471d3985053715963746a53"
+          "sha256": "7fc30db84801bc962d8eaa0988c3ac0fd9e025f9acb716a031d50bc119e9e719"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11700,7 +11700,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "174f2dcc023adae89c47fd67c633442116d6316849ba41c6b5a3d80bee9746e4"
+          "sha256": "5c47668fd5ac5c86284dd48754835e363637ba5750df977c4964b8fc1731a91f"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
@@ -11735,7 +11735,7 @@
         {
           "path": "tests/pan597/process-restart.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "589cadf88682fa8a2b65da18632e7892097a4f557d8b8630664aad6c39e58a8c"
+          "sha256": "6a6e81bdd432682b9db4d5ed88618d280a4f036409a144dc6568836eb6ecd88b"
         },
         {
           "path": "tests/pan597/registration.test.mjs",

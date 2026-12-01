@@ -55,7 +55,7 @@ test('P0 catalog refresh commits only current complete reads; late success and f
   assert.deepEqual(f.errors,[]);assert.ok(!f.requests.some(r=>r.path.endsWith('/surfaces/accept')));
  }finally{release?.();await f.close();}
 });
-test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',async()=>{
+test('P0 regular bootstrap: read original model-free monitor task and revision after reload without another acceptance',{timeout:45000},async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
   const area=p.locator('.workspace-surfaces');await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
@@ -70,10 +70,24 @@ test('P0 regular bootstrap: read original model-free monitor task and revision a
   await entry.press('Enter');
   const [second]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);const secondId=(await second.json()).originalCommand.commandId;assert.notEqual(secondId,original.commandId);
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+secondId+'"]').waitFor();await p.reload();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
-  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});await picker.selectOption(original.commandId);assert.equal(await picker.locator('option').count(),2);
-  const [read]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
+  await area.locator('[role="status"]').first().filter({hasText:secondId}).waitFor();
+  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});const [read]=await Promise.all([response('read'),picker.selectOption(original.commandId)]);assert.equal(await picker.locator('option').count(),2);
+  await area.getByRole('status').first().filter({hasText:'Abgeschlossen: Das Zielfenster hat die Anzeige bestätigt.'}).waitFor();assert.equal(read.status(),200);const row=await read.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.dataRevision,original.expectedRevision);assert.equal(row.task.executionAuthorityGranted,false);
   const status=area.locator('[role="status"]').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.ok((await status.innerText()).includes(original.objectId+' · Quellenrevision '+original.expectedRevision));assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,2);
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await status.scrollIntoViewIfNeeded();const box=await status.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'p595-monitor-read-'+width+'.png')});}
+  // Replay the earlier genuine response only in this reordered-response leg. Its
+  // success (or transport failure) cannot replace the newly selected task.
+  for(const fail of [false,true]){
+   const path='**/workspace/surfaces/read',held=Promise.withResolvers(),release=Promise.withResolvers();
+   await p.route(path,async route=>{if(route.request().postDataJSON().commandId!==original.commandId)return route.continue();held.resolve();await release.promise;return fail?route.abort():route.fulfill({json:row});});
+   try{
+    await area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click();await held.promise;
+    await picker.selectOption(secondId);await status.filter({hasText:secondId}).waitFor();const before=await status.innerText();
+    const settled=p.waitForEvent(fail?'requestfailed':'requestfinished',r=>r.url().endsWith('/surfaces/read')&&r.postDataJSON().commandId===original.commandId);
+    release.resolve();await settled;await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await status.innerText(),before);assert.equal(await area.getAttribute('data-command-id'),secondId);
+   }finally{release.resolve();await p.unroute(path);}
+   await picker.selectOption(original.commandId);await status.filter({hasText:original.commandId}).waitFor();
+  }
   // Deliberate transport corruption only in this negative leg; the successful
   // task above was rendered and read from the actual protected native owner.
   assert.deepEqual(row.task.result,row.render);
