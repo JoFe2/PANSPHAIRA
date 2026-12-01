@@ -5932,7 +5932,7 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "3d40d0d4532f1c3ed2fc692b75c73ce083c7cf85839f7be3a4c7254c62fd26fa"
+          "sha256": "ce07e2dad6852b7ac76b6ab8ad650af7727635f69f9a4e9e93b681c9cf5c3cd8"
         }
       ],
       "ownedTests": [
@@ -10511,7 +10511,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.ts",
           "role": "SOURCE",
-          "sha256": "6d53f36076fd4c93824529244e86791aaf25aaf17865bc825780fc93b78456b5"
+          "sha256": "170585cf53cc281b5a5b785f2be5d8c8c1903b5e3fe42128eb0ea004dcfd91b3"
         },
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.css",
@@ -10551,7 +10551,7 @@
         {
           "path": "tests/pan565/browser-model-connection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "811a775c59376d54eda3caf141ab1f418fce0d24089d77a2266e7671618ec77e"
+          "sha256": "d1e5b9d9ee9da0858540e23a2053cadb865088f8e4a0741bcf0aa6faf1ac0ddd"
         },
         {
           "path": "tests/pan565/registration.test.mjs",

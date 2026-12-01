@@ -674,8 +674,18 @@ test('UI reference default composition keeps Jarvis orb primary and Notebook nav
   const p=f.page;before=f.business();const draft='Lokaler ungesendeter Kompositionsentwurf; keine Ausführung.';
   p.on('request',r=>{if(r.method()==='POST'&&/\/(?:appearance|profile|module-view\/confirm|model-connection\/(?:select|probe|consent)|agent-run\/(?:plan|start))$/.test(new URL(r.url()).pathname))mutations.push(new URL(r.url()).pathname);});
   await p.setViewportSize({width:1586,height:992});await p.goto(f.tls.origin+'/t/tenant-a/workspace');
-  await p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
-  await p.locator('[id="shell.erv-human"][data-state="CURRENT_HUMAN_READ"]').waitFor();
+   const context=p.locator('[id="shell.context-selection"]'),human=p.locator('[id="shell.erv-human"]');
+   try{
+    // Navigation is rendered before the initial native context has necessarily bound.
+    await context.and(p.locator('[data-module="pan.setup"][data-state="CURRENT_CONTEXT"]')).waitFor({state:'attached'});
+    await p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+    await context.and(p.locator('[data-module="pan.erv"][data-state="CURRENT_CONTEXT"]')).waitFor({state:'attached'});
+    await human.and(p.locator('[data-state="CURRENT_HUMAN_READ"]')).waitFor();
+   }catch(error){
+    const states=await p.evaluate(()=>Object.fromEntries(['shell.context-selection','shell.erv-human','shell.model-connection'].map(id=>{const e=document.getElementById(id);return [id,e?{state:e.dataset.state,module:e.dataset.module,selection:e.dataset.selection,visible:!!e.getClientRects().length}:null];})));
+    const relevant=r=>/\/workspace\/(?:context-selection|erv-human)(?:\/|$)/.test(r.path)&&!r.path.endsWith('.js');
+    console.error('PAN565_COMPOSITION_OPEN '+JSON.stringify({states,route:await p.locator('body').getAttribute('data-workspace-route'),requests:f.requests.filter(relevant).map(({method,path})=>({method,path})),responses:f.responses.filter(relevant).map(({method,path,status})=>({method,path,status}))}));throw error;
+   }
   await p.locator('[id="workspace.appearance"][data-state="READY"]').waitFor({state:'attached'});
   await p.locator(root+'[data-state="NO_AUTHORIZED_CONNECTION"]').waitFor();
   await p.locator('#pan548-agent-intent').fill(draft);
@@ -704,6 +714,30 @@ test('UI reference default composition keeps Jarvis orb primary and Notebook nav
  }finally{await f.close();}
 });
 // End of bounded default-composition regression.
+
+test('565 reopening an expired connection check reads its native STALE state without replay', {timeout:100000}, async()=>{
+ const f=await fixture();
+ try{
+  await open(f);await current(f);await choose(f);
+  const checked=await probe(f,'Erreichbarkeit','REACHABILITY');
+  await f.page.getByRole('button',{name:'Verbindungsdialog schließen',exact:true}).click();
+  // Use the real native 60s lease, not a changed row or simulated server clock.
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,checked.checks.REACHABILITY.checkedAtMs+60001-Date.now())));
+  const reads=()=>f.requests.filter(r=>r.method==='GET'&&r.path.endsWith('/workspace/model-connection')).length;
+  const before=reads();
+  await f.page.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await current(f);
+  const rows=await f.page.locator(root+' li').allTextContents();
+  assert.match(rows[0],/^Erreichbarkeit: STALE · CHECK_EXPIRED/);
+  assert.equal(reads(),before+1);
+  await f.page.locator(root+' ul').screenshot({path:join(evidence(),'reopened-native-checks.png')});
+  assert.ok(rows.slice(1).length===3&&rows.slice(1).every(row=>row.includes(': NOT_RUN')));
+  const reopened=await snapshot(f);assert.equal(reopened.checks.REACHABILITY.checkedAtMs,checked.checks.REACHABILITY.checkedAtMs);
+  assert.equal(reopened.checks.REACHABILITY.state,'STALE');assert.equal(await f.page.locator('#pan565-probe-AUTHENTICATION').isDisabled(),true);
+  await f.page.reload();await current(f);assert.deepEqual((await snapshot(f)).checks,reopened.checks);
+  assert.equal(posts(f,'probe').length,1);assert.equal(posts(f,'consent').length,0);assert.equal(f.server.get(),1);assert.equal(f.server.post(),0);
+ }finally{await f.close();}
+});
 // RUN103/RUN104: a retained UNKNOWN_USAGE hold on the code-owned synthetic zero-price route is an
 // honestly disclosed, recoverable dialog state instead of a browser dead end. The closed readback
 // discloses the exact held operation; the dialog shows it and offers exactly ONE action — the
