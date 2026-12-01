@@ -6,6 +6,7 @@
 // There is deliberately no registration API and no selector/authority field:
 // caller or model strings can never become a CSS selector, click or shell
 // target, and projection grants no execute/approve/resume/Fach rights.
+import {moduleCardActionAnchorV1} from '../../dist/packages/contracts/src/workspace-invocation-v1.js';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {uiTaskClosedV2} from './native-ui-task-projection-v2.mjs';
 
@@ -14,7 +15,7 @@ export const workspaceActionAnchorRegistryVersionV1 = 1;
 // Closed, code-owned registry. Extending it needs a source change plus a
 // registryVersion bump; remote/plugin uncertified registration is impossible.
 const anchors = Object.freeze([
-  Object.freeze({registryVersion: 1, anchorId: 'anchor:pan.erv.module-card', capability: 'pan.workspace.view.preview/v1', kind: 'MODULE_CARD_INSTANCE', moduleId: 'pan.erv', viewId: 'pan.erv.view', targetClass: 'module-card'}),
+  moduleCardActionAnchorV1,
   Object.freeze({registryVersion: 1, anchorId: 'anchor:pan597.document-surface', capability: 'pan.workspace.document.display/v2', kind: 'REGISTERED_SURFACE_DOCUMENT', targetClass: 'document-surface'}),
 ]);
 export const workspaceSemanticAnchorRegistryV1 = anchors;
