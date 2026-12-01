@@ -28,7 +28,7 @@ jobs:
     # reached posttest but was cancelled at 2658s by the 45m job envelope.
     # Live bounded child progress distinguishes duration from a stalled child;
     # this finite envelope is not a product PASS or permission to omit the tail.
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     steps:
       - name: Check out repository

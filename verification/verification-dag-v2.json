@@ -5932,7 +5932,7 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "3d40d0d4532f1c3ed2fc692b75c73ce083c7cf85839f7be3a4c7254c62fd26fa"
+          "sha256": "4b77b8a7dfaf47934ef20792a3e3dd2f6d73330782437a58ca2868c5d4cc838e"
         }
       ],
       "ownedTests": [
