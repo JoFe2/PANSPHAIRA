@@ -22,6 +22,20 @@ const wireAliasPeer548=Object.freeze({'ui.view.read':'ui_view_read','ui.view.pro
 const wireNamesPeer548=Object.freeze(Object.values(wireAliasPeer548));
 function evidence(){assert.ok(process.env.PAN548_BROWSER_EVIDENCE,'PAN548 requires actual evidence, never skip');mkdirSync(process.env.PAN548_BROWSER_EVIDENCE,{recursive:true,mode:0o700});return process.env.PAN548_BROWSER_EVIDENCE;}
 const count=(f,suffix)=>f.requests.filter(r=>r.path.endsWith('/agent-run/'+suffix)).length;
+test('Editing an unstarted text plan retires its displayed binding and permits explicit replanning only',async()=>{
+ const f=await nativeViewBrowserFixture546({agentRuns:true});try{
+  await open(f);await select(f);const first=await plan(f),panel=f.page.locator(root),input=panel.locator('textarea');
+  const revised='Den ausgewählten Rechnungswert rechts anzeigen.';await input.fill(revised);
+  assert.equal(await panel.getAttribute('data-state'),'TEXT_EDITED_NOT_PLANNED');
+  assert.equal(await panel.locator('dl').innerText(),'');assert.equal(await panel.getAttribute('data-run'),'none');
+  assert.equal(await panel.getByRole('button',{name:'Laufstatus unabhängig nativ lesen'}).isDisabled(),true);
+  assert.equal(await panel.getAttribute('data-dispatch-available'),'false');assert.equal(count(f,'plan'),1);
+  const notice=panel.getByText('Auftragstext geändert.',{exact:false});await notice.scrollIntoViewIfNeeded();assert.equal(await notice.isVisible(),true);
+  await f.page.screenshot({path:join(evidence(),'edited-text-before-new-plan.png')});
+  assert.equal(await input.inputValue(),revised);const second=await plan(f);assert.notEqual(first.planDigest,second.planDigest);
+  assert.equal(count(f,'plan'),2);assert.equal(count(f,'start'),0);assert.equal(count(f,'read'),0);
+ }finally{await f.close();}
+});
 async function state(f,s){
  try{await f.page.locator(root+'[data-state="'+s+'"]').waitFor({state:'attached'});await showAgentTechnicalUI(f.page);await f.page.locator(root+'[data-state="'+s+'"]').waitFor();}
  catch(error){
