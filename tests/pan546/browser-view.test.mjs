@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
-import {nativeViewBrowserFixture546} from './browser-fixture.mjs';
+import {nativeViewBrowserFixture546,openNativeViewTools546} from './browser-fixture.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const root='[id="shell.module-view"]';
 
@@ -212,3 +212,24 @@ test('V85-PRISM-OWNER real layout chooser uses SAME appearance preview confirmat
 
 
 }
+
+test('595 AC02 configured personal ERV: confirm, render the selected native reference in a second window, undo and reread',async()=>{
+ const f=await nativeViewBrowserFixture546({subjectId:'synthetic:erv-reader',humanDecisions:true,surfaces:true});
+ const source=f.page, view=source.locator('[id="shell.module-view"]'), button=(p,name)=>p.getByRole('button',{name,exact:true}),waitView=state=>view.locator('xpath=self::*[@data-state="'+state+'"]').waitFor();
+ try {
+  const business=f.business(), before=f.readPersisted(), browser=f.context.browser();
+  await source.goto(f.tls.origin+'/t/tenant-a/workspace');await source.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();
+  const opened=source.waitForEvent('popup');await button(source,'Zweite Browserfläche öffnen').click();const target=await opened;target.setDefaultTimeout(10000);await target.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();
+  const cdp=await browser.newBrowserCDPSession();async function windowId(page){const s=await f.context.newCDPSession(page);const {targetInfo}=await s.send('Target.getTargetInfo');return (await cdp.send('Browser.getWindowForTarget',{targetId:targetInfo.targetId})).windowId;}
+  const windows=[await windowId(source),await windowId(target)];assert.notEqual(...windows);console.log('windows',windows);
+  await button(source,'Eingangsrechnungsprüfung — nur lesen').click();await source.locator('[id="shell.erv-human"][data-state="CURRENT_HUMAN_READ"]').waitFor({state:'attached'});await openNativeViewTools546(source);await waitView('CURRENT_NATIVE_VIEW');
+  const label=await source.locator('[id="shell.context-selection"]').textContent(),match=label.match(/Vorgang ([^,]+), Fachversion (\d+)/);assert.ok(match);const [,invoice,revision]=match;const original=f.reader.read({tenantId:'tenant-a',objectId:invoice,expectedRevision:Number(revision)});assert.match(original.invoiceSourceSha256,/^[a-f0-9]{64}$/);console.log('authorized native reference',invoice,revision,original.invoiceSourceSha256);
+  await button(view,'View bearbeiten').click();await source.locator('#pan546-instance-size').selectOption('large');await button(view,'Vorher/Nachher prüfen').click();await waitView('PREVIEW_ONLY');await f.flushResponses();const preview=f.responses.filter(r=>r.path.endsWith('/module-view/preview')&&r.status===200).at(-1).value;assert.equal(preview.persistenceProduced,false);assert.deepEqual(f.readPersisted(),before);
+  async function confirm(){await button(view,'Genau diese persönliche View bestätigen und speichern').click();await waitView('SAVED_AND_NATIVE_READBACK_CONFIRMED');}
+  await confirm();const saved=f.readPersisted();assert.equal(saved.confirmedCandidateDigest,preview.candidateDigest);assert.equal(saved.viewDigest,preview.afterDigest);assert.equal(saved.revision,before.revision+1);
+  await target.reload();await target.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();
+  await button(source,'Flächen und Quellen aktualisieren').click();const targetId=await target.locator('.workspace-surfaces').getAttribute('data-surface-id');await source.locator('[id="surface.target"]').selectOption(targetId);await button(source,'Aktuellen ERV-Vorgang wählen').click();await source.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();const route=JSON.parse(await source.locator('[id="surface.route"]').inputValue());assert.deepEqual([route.kind,route.objectId,route.dataRevision],['DOCUMENT',invoice,original.revision]);
+  const reply=source.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/accept'));await button(source,'Auf Zielfläche anzeigen').click();const accepted=await reply;const cmd=await accepted.json();assert.equal(accepted.status(),200,JSON.stringify(cmd));await target.waitForFunction(id=>{const el=document.querySelector('.workspace-surfaces');return el?.dataset.delivery==='RENDERED'&&el.dataset.commandId===id;},cmd.commandId);const frame=target.locator('.surface-document'),card=frame.locator('.erv-record-card');assert.deepEqual(JSON.parse(await frame.locator('.surface-content').textContent()),original);assert.equal(await card.getAttribute('data-invoice-reference'),invoice);assert.ok((await frame.locator('.surface-provenance').innerText()).includes(invoice));for(const width of [1280,390]){await target.setViewportSize({width,height:900});await card.scrollIntoViewIfNeeded();assert.equal(await card.isVisible(),true);await card.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,`document-${width}.png`)});}
+  await button(view,'Letzten gespeicherten Viewstand zurückholen').click();await waitView('PREVIEW_ONLY');await confirm();const end=f.readPersisted();assert.deepEqual(end.view,before.view);assert.equal(end.revision,saved.revision+1);assert.equal(f.business(),business);assert.deepEqual(f.errors,[]);console.log('confirmed and restored',before.revision,saved.revision,end.revision,'command',cmd.commandId);
+ } finally {await f.close();}
+});
