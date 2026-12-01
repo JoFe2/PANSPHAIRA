@@ -395,7 +395,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     if(!configPath||!configPath.startsWith('/'))throw Object.assign(Error('QUALIFICATION_CONFIG_UNREADABLE'),{qualificationExit:5});
     const{exitCode,receipt,log}=await runLocalModelQualificationV1({configPath});
     for(const line of log)process.stdout.write(line+'\n');
-    process.stdout.write(`PAN575_LOCAL_MODEL_QUALIFICATION exit=${exitCode} verdict=${receipt.verdict} inference=${receipt.phases.INFERENCE.state}\n`);
+    const budgetDetail=exitCode===3?` reason=${receipt.loop.endReason} usageState=${receipt.loop.usageState}`:'';
+    process.stdout.write(`PAN575_LOCAL_MODEL_QUALIFICATION exit=${exitCode} verdict=${receipt.verdict} inference=${receipt.phases.INFERENCE.state}${budgetDetail}\n`);
     process.exitCode=exitCode;
   }catch(error){
     const code=error?.qualificationExit??2,reason=String(error?.qualificationReason??error?.message??'QUALIFICATION_FAILED').replace(/[^A-Za-z0-9_=, .()-]/g,'_').slice(0,200);
