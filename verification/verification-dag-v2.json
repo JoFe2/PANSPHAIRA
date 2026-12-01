@@ -10461,7 +10461,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "82ba4eb8460cdc09380b0d0a8b1dbf1ba92303dc51da4d9940d88ba10ccec98b"
+          "sha256": "554c91f3715101fd906e60d737c2b21a0cb2c0fd2761f0dc48374650cebcd4e9"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
@@ -11700,7 +11700,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "0ca5f35c889df7571686886160def232e0b3a94f0e059a8ebe2da4d6661a8ad5"
+          "sha256": "08eaf2e1bfe6e5f0fe2e4be321dff3d0a94b8e81bcc00818adb2cd23833aa6c8"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",

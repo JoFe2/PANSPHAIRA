@@ -227,7 +227,7 @@ test('595 AC02 configured personal ERV: confirm, render the selected native refe
   await button(view,'View bearbeiten').click();await source.locator('#pan546-instance-size').selectOption('large');await button(view,'Vorher/Nachher prüfen').click();await waitView('PREVIEW_ONLY');await f.flushResponses();const preview=f.responses.filter(r=>r.path.endsWith('/module-view/preview')&&r.status===200).at(-1).value;assert.equal(preview.persistenceProduced,false);assert.deepEqual(f.readPersisted(),before);
   async function confirm(){await button(view,'Genau diese persönliche View bestätigen und speichern').click();await waitView('SAVED_AND_NATIVE_READBACK_CONFIRMED');}
   await confirm();const saved=f.readPersisted();assert.equal(saved.confirmedCandidateDigest,preview.candidateDigest);assert.equal(saved.viewDigest,preview.afterDigest);assert.equal(saved.revision,before.revision+1);
-  const send=button(source,'Auf Zielfläche anzeigen'), status=source.locator('.workspace-surfaces > [role="status"]');
+  const send=button(source,'Auf Zielfläche anzeigen'), status=source.locator('[id="surface.delivery-status"]');
   const acceptURL='**/workspace/surfaces/accept', attempts=[];
   source.on('request',req=>{if(req.url().endsWith('/workspace/surfaces/accept'))attempts.push(req.postDataJSON().commandId);});
   async function selectDocument(){
