@@ -1,4 +1,5 @@
 import {browserWorkspaceStringValuesV1} from "./browser-shell-plugin-v1.js";
+export const moduleCardActionAnchorV1 = Object.freeze({registryVersion: 1, anchorId: 'anchor:pan.erv.module-card', capability: 'pan.workspace.view.preview/v1', kind: 'MODULE_CARD_INSTANCE', moduleId: 'pan.erv', viewId: 'pan.erv.view', targetClass: 'module-card'});
 // Additive data-free personal module view. A valid shape/catalog is NOT native
 // authentication, a context handle, consent, a write receipt or a business grant.
 export type WorkspaceViewUnitV1 = "CURRENCY_MINOR" | "ISO4217" | "LIABILITY_STATE" | "REVIEW_STATE" | "COUNT" | "QUANTITY" | "NATIVE_REFERENCE_ID" | "PER_FIELD";

@@ -2,7 +2,8 @@ import {text}from'./api-v1.js';
 import type{createWorkspaceContextSelectionV1}from'./context-selection-v1.js';
 import type{createWorkspaceModuleViewEditorV1}from'./module-view-editor-v1.js';
 import type{createWorkspaceSurfacesV2}from'./workspace-surfaces-v2.js';
-import {moduleCardActionAnchorV1 as cardAnchor,invocationResponseV1,invocationRecordV1,verifyWorkspaceInvocationResolutionV1,verifyWorkspaceInvocationObservationV1}from'../../contracts/src/workspace-invocation-v1.js';
+import {moduleCardActionAnchorV1 as cardAnchor}from'../../contracts/src/workspace-module-view-v1.js';
+import {invocationResponseV1,invocationRecordV1,verifyWorkspaceInvocationResolutionV1,verifyWorkspaceInvocationObservationV1}from'../../contracts/src/workspace-invocation-v1.js';
 // One actual canvas contribution: existing context, preview validator/CAS and
 // PAN597 Surface/Delivery. Not a provider, synthetic HTML demo or write broker.
 export function createWorkspaceInvocationsV1(o:{container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;editor:ReturnType<typeof createWorkspaceModuleViewEditorV1>;surfaces:ReturnType<typeof createWorkspaceSurfacesV2>;signal:AbortSignal}){

@@ -6,7 +6,7 @@
 // There is deliberately no registration API and no selector/authority field:
 // caller or model strings can never become a CSS selector, click or shell
 // target, and projection grants no execute/approve/resume/Fach rights.
-import {moduleCardActionAnchorV1} from '../../dist/packages/contracts/src/workspace-invocation-v1.js';
+import {moduleCardActionAnchorV1} from '../../dist/packages/contracts/src/workspace-module-view-v1.js';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {uiTaskClosedV2} from './native-ui-task-projection-v2.mjs';
 
