@@ -9497,7 +9497,7 @@
         {
           "path": "tests/pan575/local-model-qualification.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ce0bbc604cf788c0cef12c586d26a2016832b7f60aeafbf3720a28aa897bf88a"
+          "sha256": "16a8adc40c89b51fc38e5433cfa7fd754e51ff78fe385217f61a6cff5ebcf946"
         },
         {
           "path": "tests/pan575/native-ui-wire-adapter.test.mjs",
@@ -9512,7 +9512,7 @@
         {
           "path": "scripts/run-pan575-local-model-qualification.mjs",
           "role": "SOURCE",
-          "sha256": "2bbe5744a70ea4677d8c44320f3e4a2de88f622813089a92373a8a1f36172d0f"
+          "sha256": "6f95a41a82417979a2a4d5c585560e4b87fbd5e07f3d088586fc5e78d9e8e99c"
         },
         {
           "path": "docs/architecture/pan575-local-model-qualification-v1.md",
