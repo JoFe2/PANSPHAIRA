@@ -189,13 +189,18 @@ for line_number, raw in enumerate(manifest.read_text("utf-8").splitlines(), 1):
         raise SystemExit(f"PRIVILEGED_SOURCE_MODE:{line_number}")
     total_bytes += metadata.st_size
 
-if count != 1796:
+if count != 1792:
     raise SystemExit("MANIFEST_FILE_COUNT")
 if total_bytes > 100 * 1024 * 1024:
     raise SystemExit("MANIFEST_BYTE_LIMIT")
 
 expected = set(destinations)
 repository_only_files = {
+    # PAN514 installer draft: source evidence only, not public export inputs.
+    "docs/LOCAL-WORKSPACE-PACKAGE.md",
+    "release/workspace-runtime-sources.json",
+    "scripts/workspace-runtime-release.py",
+    "tests/workspace-runtime-release.test.py",
     # Original546 native-reference guide is source-only, never a runtime/rights grant.
     "docs/architecture/native-reference-rights-contract-v1.md",
     # PAN574 original contexts, independent examples and native export are source-only.

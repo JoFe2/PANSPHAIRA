@@ -541,7 +541,7 @@ test("public release builder binds its exact file count to the manifest", () => 
   ];
   assert.equal(mig02Paths.length, 7);
   for (const path of mig02Paths) assert.equal(manifest.split("\n").filter(line => line === `${path}\t${path}\t0644`).length, 1, path);
-  assert.equal(count, 1796);
+  assert.equal(count, 1792);
   assert.doesNotMatch(builder, /if count\s*(?:>|>=|<|<=)\s*\d+/);
 });
 
@@ -589,7 +589,7 @@ test("XRA-PS-02 independent adjudicator/proof closure is publicly registered and
   const binding = builder.match(/^if count != (\d+):$/m);
   assert.ok(binding, "PUBLIC_MANIFEST_EXACT_COUNT_BINDING_MISSING");
   assert.equal(Number(binding[1]), publicCount, "builder count binding derives the actual manifest count");
-  assert.equal(publicCount, 1796, "Retain released scopes and register packaging tools only, not repository-only runtime inputs");
+  assert.equal(publicCount, 1792, "Retain released scopes and explicitly package the PAN529 native store library; no controller activation or rights change");
   // Every closure byte is registered in the root SHA256SUMS with its exact
   // current digest, including the native adjudicator test.
   const sums = readFileSync(join(ROOT, "SHA256SUMS"), "utf8").split("\n");
