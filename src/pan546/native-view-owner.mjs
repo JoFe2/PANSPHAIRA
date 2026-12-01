@@ -26,7 +26,7 @@ export function createNativeWorkspaceViewOwnerV1(options){
   contextSelection.verify(headers,verification);
   return {principal,context,catalog};
  }
- function scopedRead(headers,verification){const a=leading(headers,verification),current=store.read(a.principal);contextSelection.verify(headers,verification);return frozen({...current,moduleId:a.context.moduleId,viewId:a.context.viewId,binding:a.context.binding,contextHandle:a.context.contextHandle,independentNativeRead:true});}
+ function scopedRead(headers,verification){const a=leading(headers,verification),current=store.read(a.principal);contextSelection.verify(headers,verification);return {catalog:a.catalog,view:frozen({...current,moduleId:a.context.moduleId,viewId:a.context.viewId,binding:a.context.binding,contextHandle:a.context.contextHandle,independentNativeRead:true})};}
  function issue(headers,command,undo){
   exact(command,['schemaVersion','context',undo?'targetRevision':'delta'],'VIEW_PREVIEW_COMMAND_DENIED');
   if(command.schemaVersion!==(undo?'pansphaira.workspace-module-view/undo-preview/v1':'pansphaira.workspace-module-view/preview/v1'))throw new Error('VIEW_PREVIEW_COMMAND_DENIED');
@@ -57,7 +57,7 @@ export function createNativeWorkspaceViewOwnerV1(options){
   return {a,c};
  }
  const owner=Object.freeze({
-  read(headers,verification){return scopedRead(headers,verification);},
+  read(headers,verification){return scopedRead(headers,verification).view;},
   preview(headers,command){return issue(headers,command,false);},
   previewUndo(headers,command){return issue(headers,command,true);},
   cancel(headers,command){candidate(headers,command,false);candidates.delete(command.candidateHandle);return frozen({outcome:'VIEW_PREVIEW_CANCELLED',persistenceProduced:false,businessEffectProduced:false,executionAuthorityGranted:false});},
@@ -86,7 +86,12 @@ export function createNativeWorkspaceViewOwnerV1(options){
   const before=store.read(a.principal),after=reduceWorkspaceModuleViewV1(before.view,command.delta,nativeWorkspaceViewFieldsV1);
   if(issued.core.contextHandle!==a.context.contextHandle||JSON.stringify(issued.core.binding)!==JSON.stringify(a.context.binding)||issued.core.expectedRevision!==before.revision||issued.core.beforeDigest!==before.viewDigest||issued.core.afterDigest!==hash(after)||issued.candidateDigest!==preview.candidateDigest||hash(issued.core.afterView)!==preview.afterDigest)throw Error('VIEW_CONTEXT_TARGET_BYTES_DENIED');
   return frozen({issuer:'PAN546_NATIVE_CANDIDATE_OWNER',scope:issued.core.binding,sourceDigest:issued.core.sourceDigest,resultRevision:before.revision,beforeDigest:before.viewDigest,afterDigest:issued.core.afterDigest,candidateDigest:issued.candidateDigest,validationEffect:true,clientReportedDomCommit:false,personalViewPersistenceProduced:false,businessEffectProduced:false});
- }});owned.set(owner,{binding:sessions.binding,contextSelection,contextProof});return owner;
+ }});owned.set(owner,{binding:sessions.binding,contextSelection,contextProof,dataCatalog,scopedRead});return owner;
+}
+// Compose a fresh internal read; never accept caller-supplied catalog facts or cache a prior grant.
+export function nativeWorkspaceViewCatalogReadV1(owner,dataCatalog,headers,verification){
+ const entry=owned.get(owner);if(!entry||entry.dataCatalog!==dataCatalog)throw Error('VIEW_CATALOG_OWNER_DENIED');
+ return entry.scopedRead(headers,verification);
 }
 export const isNativeWorkspaceViewOwnerV1=(owner,binding,contextSelection)=>owned.has(owner)&&JSON.stringify(owned.get(owner).binding)===JSON.stringify(binding)&&(contextSelection===undefined||owned.get(owner).contextSelection===contextSelection);
 export function nativeWorkspaceViewContextProofConnectionV1(owner,binding,contextSelection){if(!isNativeWorkspaceViewOwnerV1(owner,binding,contextSelection))throw Error('VIEW_CONTEXT_OWNER_DENIED');return owned.get(owner).contextProof;}

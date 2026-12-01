@@ -14,6 +14,17 @@ import {syntheticModelAccessPolicyV1} from '../../dist/packages/contracts/src/mo
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {validateWorkspaceAgentReadV1,validateWorkspaceAgentPlanV1} from '../../dist/packages/contracts/src/workspace-agent-run-v1.js';
 import {nativeWorkspaceViewFieldsV1} from '../../src/pan546/native-data-catalog.mjs';
+test('PAN548 internal paired read requires its exact owners and fresh context; public view has no catalog',async()=>{
+ const {nativeWorkspaceViewCatalogReadV1:read}=await import('../../src/pan546/native-view-owner.mjs');
+ const f=await nativeViewFixture546();try{
+  const t=f.tab(),v=f.verification(t),pair=read(f.view,f.data,t.headers,v);
+  assert.deepEqual(pair.view,f.view.read(t.headers,v));assert.equal('catalog' in pair.view,false);
+  assert.deepEqual(pair.catalog,f.data.metadata(t.headers,v));
+  assert.throws(()=>read(f.view,{},t.headers,v),/VIEW_CATALOG_OWNER_DENIED/);
+  assert.throws(()=>read({},f.data,t.headers,v),/VIEW_CATALOG_OWNER_DENIED/);
+  f.data.close();assert.throws(()=>read(f.view,f.data,t.headers,v),/DATA_CATALOG_CLOSED/);
+ }finally{await f.close();}
+});
 async function fixture(change=()=>{}){
  const {createNativeWorkspaceAgentRunV1}=await import('../../src/pan548/native-agent-run.mjs');
  const f=await nativeViewFixture546(),root=mkdtempSync(join(tmpdir(),'pan548-owned-native-run-'));
