@@ -704,6 +704,30 @@ test('UI reference default composition keeps Jarvis orb primary and Notebook nav
  }finally{await f.close();}
 });
 // End of bounded default-composition regression.
+
+test('565 reopening an expired connection check reads its native STALE state without replay', {timeout:100000}, async()=>{
+ const f=await fixture();
+ try{
+  await open(f);await current(f);await choose(f);
+  const checked=await probe(f,'Erreichbarkeit','REACHABILITY');
+  await f.page.getByRole('button',{name:'Verbindungsdialog schließen',exact:true}).click();
+  // Use the real native 60s lease, not a changed row or simulated server clock.
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,checked.checks.REACHABILITY.checkedAtMs+60001-Date.now())));
+  const reads=()=>f.requests.filter(r=>r.method==='GET'&&r.path.endsWith('/workspace/model-connection')).length;
+  const before=reads();
+  await f.page.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await current(f);
+  const rows=await f.page.locator(root+' li').allTextContents();
+  assert.match(rows[0],/^Erreichbarkeit: STALE · CHECK_EXPIRED/);
+  assert.equal(reads(),before+1);
+  await f.page.locator(root+' ul').screenshot({path:join(evidence(),'reopened-native-checks.png')});
+  assert.ok(rows.slice(1).length===3&&rows.slice(1).every(row=>row.includes(': NOT_RUN')));
+  const reopened=await snapshot(f);assert.equal(reopened.checks.REACHABILITY.checkedAtMs,checked.checks.REACHABILITY.checkedAtMs);
+  assert.equal(reopened.checks.REACHABILITY.state,'STALE');assert.equal(await f.page.locator('#pan565-probe-AUTHENTICATION').isDisabled(),true);
+  await f.page.reload();await current(f);assert.deepEqual((await snapshot(f)).checks,reopened.checks);
+  assert.equal(posts(f,'probe').length,1);assert.equal(posts(f,'consent').length,0);assert.equal(f.server.get(),1);assert.equal(f.server.post(),0);
+ }finally{await f.close();}
+});
 // RUN103/RUN104: a retained UNKNOWN_USAGE hold on the code-owned synthetic zero-price route is an
 // honestly disclosed, recoverable dialog state instead of a browser dead end. The closed readback
 // discloses the exact held operation; the dialog shows it and offers exactly ONE action — the
