@@ -27,3 +27,47 @@ test('607 actual Browser denies altered native snapshot no-send/omission even wi
  }finally{await f.close();}});
 
 async function showCurrentViewDetailsUI(page){const d=page.locator('[id="workspace.module-editor-details"]');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
+test('700 existing workspace selects a recorded checkpoint and reads fresh LIVE without dispatch',async()=>{
+ const f=await fixture();try{
+  // Existing local-only constraint records two owner states; not part of recorder navigation.
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const before=f.business(), paths=[]; f.page.on('request',r=>{if(r.method()==='POST')paths.push(new URL(r.url()).pathname);});
+  const recorder=f.page.getByRole('region',{name:'Taskverlauf'});
+  assert.equal(await recorder.count(),1,'workspace exposes the recorder');
+  await recorder.getByRole('button',{name:'LIVE laden'}).click();
+  const seq=recorder.getByLabel('Aufgezeichnete Ownersequenz'),read=recorder.getByRole('button',{name:'Historie lesen'});
+  await recorder.getByText('LIVE',{exact:true}).waitFor();const end=Number(await seq.locator('option').last().getAttribute('value'));assert.ok(end>1);
+  for(let i=0;i<100;i++){
+   const n=i%2===0?end:1;await seq.selectOption(String(n));
+   const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/read')),read.click()]);
+   assert.equal(response.status(),200);const h=await response.json();assert.equal(h.ownerSeq,n);assert.equal(h.availability,'AVAILABLE');
+   await recorder.getByText('HISTORIE · Sequenz '+n,{exact:true}).waitFor();
+   assert.equal(await recorder.getByRole('listitem').innerText(),h.taskStates[0].taskId+' · '+(n===1?'ACCEPTED':'COMPLETED'));
+   assert.equal(f.business(),before);
+  }
+
+  const row=recorder.getByRole('listitem');await row.filter({hasText:/ · ACCEPTED$/}).waitFor();const task=(await row.innerText()).split(' · ')[0];
+  await recorder.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-history.png')});
+  await recorder.getByRole('button',{name:'LIVE laden'}).click();
+  await recorder.getByText('LIVE',{exact:true}).waitFor();await row.filter({hasText:/ · COMPLETED$/}).waitFor();assert.equal(await row.innerText(),task+' · COMPLETED');
+  await recorder.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-live.png')});
+  // Existing surface polling is independent of the recorder; permit only its two known reads.
+  const polls=new Set(['browser-pair-v1','events'].map(s=>'/t/tenant-a/workspace/surfaces/'+s));
+  assert.deepEqual(paths.filter(s=>!polls.has(s)),['snapshot',...Array(100).fill('read'),'snapshot'].map(op=>'/t/tenant-a/workspace/context-projection/'+op));assert.equal(f.business(),before);assert.equal(f.readPersisted().revision,0);assert.deepEqual(f.errors,[]);
+  // Stop clears visible rows. Restore a read-only view, then leave its current context.
+  await f.page.getByRole('button',{name:'Lokalen Checkpoint anhalten',exact:true}).click();assert.equal(await row.count(),0);
+  await recorder.getByRole('button',{name:'LIVE laden'}).click();await row.waitFor();
+  await f.page.getByRole('button',{name:'Einrichtung und Betriebszustand',exact:true}).click();
+  await f.page.locator('[id="shell.context-selection"][data-module="pan.setup"]').waitFor({state:'attached'});
+  assert.equal(await row.count(),0,'context change clears rows even without an active checkpoint');assert.equal(await seq.locator('option').count(),0);
+  await recorder.getByRole('button',{name:'LIVE laden'}).click();await row.waitFor();
+  // Invalidate a genuine in-flight seek before its response reaches the browser.
+  let received,release;const observed=new Promise(r=>received=r),gate=new Promise(r=>release=r);
+  await f.page.route('**/workspace/context-projection/read',async route=>{const response=await forward549(f,route);received(response.status);await gate;await route.fulfill({status:response.status,body:response.body,contentType:'application/json'});});
+  try{await recorder.getByRole('button',{name:'Historie lesen'}).click();assert.equal(await observed,200);
+   await f.page.getByRole('button',{name:'Kontextprojektion entziehen',exact:true}).click();await f.page.locator(panel+'[data-state="PRIVACY_REVOKED"]').waitFor();
+   const returned=f.page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));release();await (await returned).finished();
+   assert.equal(await row.count(),0);assert.equal(await seq.locator('option').count(),0);assert.equal(await recorder.getByRole('button',{name:'LIVE laden'}).isDisabled(),true);
+  }finally{release();}
+ }finally{await f.close();}
+});
