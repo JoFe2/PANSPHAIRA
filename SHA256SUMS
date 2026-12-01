@@ -2522,7 +2522,7 @@ af83212a514c448d56df70017c478ba89d71602fdba39017be2757e7a66f11a8  ./tests/pan563
 d57597ee9f2a0c79008d116ae64b1e06b5e34db1149c3e38dc388275c92c6293  ./tests/pan564/browser-conversation-form.test.mjs
 15f26ac28c08aec3272430a6ccdf2530e60969737a9be98f8a42634309d489bb  ./tests/pan564/browser-visual-and-negatives.test.mjs
 3ac8ea286c5317acca9d09a4dfd64e2de49a0e4a2f154e7b5d5246d4d2de8c4e  ./tests/pan564/registration.test.mjs
-01dd499c80d50924411d003f85017400de3be5788a6ec445f78488b5bfa36829  ./tests/pan565/browser-model-connection.test.mjs
+d1e5b9d9ee9da0858540e23a2053cadb865088f8e4a0741bcf0aa6faf1ac0ddd  ./tests/pan565/browser-model-connection.test.mjs
 1ed5a07dfbc140f07db89d976ea3f869e09bebc60465f8d78dfc89026e0b3a2c  ./tests/pan565/native-fixture.mjs
 48f504d08b793b54090781f2f903ccd9e597c07f6da5b371d33edd49933523bb  ./tests/pan565/native-model-connection.test.mjs
 29b6347da9e06c64e619b6a95b1dc3d0dc41707b4a689ae2252f2462d5864771  ./tests/pan565/registration.test.mjs
@@ -2869,5 +2869,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-fec0d1729319a6bf5e1b5179ed36081a849899aae1c2f271db39598956af0343  ./verification/verification-dag-v2.json
+4f837a9169028eb8bc451a947536988e8cfd212a23b5524f53e55dc544f55d5d  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

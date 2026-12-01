@@ -674,8 +674,18 @@ test('UI reference default composition keeps Jarvis orb primary and Notebook nav
   const p=f.page;before=f.business();const draft='Lokaler ungesendeter Kompositionsentwurf; keine Ausführung.';
   p.on('request',r=>{if(r.method()==='POST'&&/\/(?:appearance|profile|module-view\/confirm|model-connection\/(?:select|probe|consent)|agent-run\/(?:plan|start))$/.test(new URL(r.url()).pathname))mutations.push(new URL(r.url()).pathname);});
   await p.setViewportSize({width:1586,height:992});await p.goto(f.tls.origin+'/t/tenant-a/workspace');
-  await p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
-  await p.locator('[id="shell.erv-human"][data-state="CURRENT_HUMAN_READ"]').waitFor();
+   const context=p.locator('[id="shell.context-selection"]'),human=p.locator('[id="shell.erv-human"]');
+   try{
+    // Navigation is rendered before the initial native context has necessarily bound.
+    await context.and(p.locator('[data-module="pan.setup"][data-state="CURRENT_CONTEXT"]')).waitFor({state:'attached'});
+    await p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+    await context.and(p.locator('[data-module="pan.erv"][data-state="CURRENT_CONTEXT"]')).waitFor({state:'attached'});
+    await human.and(p.locator('[data-state="CURRENT_HUMAN_READ"]')).waitFor();
+   }catch(error){
+    const states=await p.evaluate(()=>Object.fromEntries(['shell.context-selection','shell.erv-human','shell.model-connection'].map(id=>{const e=document.getElementById(id);return [id,e?{state:e.dataset.state,module:e.dataset.module,selection:e.dataset.selection,visible:!!e.getClientRects().length}:null];})));
+    const relevant=r=>/\/workspace\/(?:context-selection|erv-human)(?:\/|$)/.test(r.path)&&!r.path.endsWith('.js');
+    console.error('PAN565_COMPOSITION_OPEN '+JSON.stringify({states,route:await p.locator('body').getAttribute('data-workspace-route'),requests:f.requests.filter(relevant).map(({method,path})=>({method,path})),responses:f.responses.filter(relevant).map(({method,path,status})=>({method,path,status}))}));throw error;
+   }
   await p.locator('[id="workspace.appearance"][data-state="READY"]').waitFor({state:'attached'});
   await p.locator(root+'[data-state="NO_AUTHORIZED_CONNECTION"]').waitFor();
   await p.locator('#pan548-agent-intent').fill(draft);

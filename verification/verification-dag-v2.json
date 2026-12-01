@@ -10551,7 +10551,7 @@
         {
           "path": "tests/pan565/browser-model-connection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "01dd499c80d50924411d003f85017400de3be5788a6ec445f78488b5bfa36829"
+          "sha256": "d1e5b9d9ee9da0858540e23a2053cadb865088f8e4a0741bcf0aa6faf1ac0ddd"
         },
         {
           "path": "tests/pan565/registration.test.mjs",
