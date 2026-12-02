@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d"
+        "sha256": "d31d0f9e2e96b934c4ebc97886610ca5f4a2252519b148c7133a77ffd956d22d"
       }
     ]
   },
@@ -1003,6 +1003,14 @@
       "fromSha256": "265554d9eff84c0415f6beaea328f471d651de2324ffa9322740a2d44831cdcc",
       "toSha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
       "reason": "Bind the retained demo restart regression and Compose source to the existing repository integrity owner. Add exactly tests/demo-espo-retained-restart.sh to the root checksum ledger (2873 distinct paths). Preserve the PR732 import census, public manifest, all predecessor migrations and immutable base obligations. No change to the canonicalization algorithm or equivalence claim."
+    },
+    {
+      "migrationId": "KS321-LOCAL-PREVIEW/INTEGRITY-GENERATOR/V114",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 114,
+      "fromSha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
+      "toSha256": "48cf18f7da186a5a3135d4eccaaeb42a2f11f855dc82d19b584f405f274728f1",
+      "reason": "Preserve the six reviewed local preview recipient inputs on the existing PAN607 owner during integrity regeneration. No product, permission or ledger inventory change."
     }
   ],
   "scanScope": {
@@ -1045,15 +1053,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1317,
+    "filesScanned": 1318,
     "declarationSites": 37,
     "declarationFiles": 37,
     "importSites": 354,
     "importFiles": 353,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2873,
-    "ledgerUniquePaths": 2873
+    "ledgerEntries": 2881,
+    "ledgerUniquePaths": 2881
   },
   "profiles": [
     {
@@ -1126,7 +1134,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569"
+      "sha256": "48cf18f7da186a5a3135d4eccaaeb42a2f11f855dc82d19b584f405f274728f1"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1937,7 +1945,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "8d6d7489941a491d286777e5ef727b13b30d17c8220330a38701ca9cf8678569",
+      "sha256": "48cf18f7da186a5a3135d4eccaaeb42a2f11f855dc82d19b584f405f274728f1",
       "basis": "profile-version-migration"
     },
     {

@@ -22,6 +22,7 @@
   },
   "license": "Apache-2.0",
   "type": "module",
+  "imports": { "#pan-ks321-owner": "./src/pan548/native-context-projection-v1.mjs" },
   "engines": {
     "node": ">=24.14.1 <25",
     "npm": ">=11.11.0 <12"

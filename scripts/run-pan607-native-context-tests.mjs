@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,openSync,closeSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
-const files=["tests/pan607/native-context-projection.test.mjs","tests/pan607/native-checkpoints.test.mjs","tests/pan607/native-process-restart.test.mjs","tests/pan607/browser-context-projection.test.mjs","tests/pan607/registration.test.mjs"];
+const files=["tests/pan607/ks321-local-preview.test.mjs","tests/pan607/native-context-projection.test.mjs","tests/pan607/native-checkpoints.test.mjs","tests/pan607/native-process-restart.test.mjs","tests/pan607/browser-context-projection.test.mjs","tests/pan607/registration.test.mjs"];
 // Same Node24 ParseNodeOptionsEnvVar grammar and closed admission boundary as
 // the qualified existing PAN549 entry; trusted Node/npm parent remains required.
 function nodeOptionTokens(raw){
