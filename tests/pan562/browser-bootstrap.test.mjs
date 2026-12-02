@@ -19,6 +19,15 @@ test('595 manual target navigation takes precedence over a delayed real render a
   await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
  }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
 });
+test('Restart lease survives the real stop; explicit TCP occupancy rejects native resume without disturbing the occupant',async()=>{
+ const {createSocket}=await import('node:dgram'),{createServer}=await import('node:net');
+ const bind=(s,port)=>new Promise((ok,no)=>s.once('error',no).bind(port,'127.0.0.1',ok));
+ const f=await processBrowserFixture562({restartable:true});const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
+ try{await f.context.close();await f.stop();assert.ok(port>=Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start','utf8')));await assert.rejects(bind(other,port),{code:'EADDRINUSE'});
+  await new Promise((ok,no)=>tcp.once('error',no).listen(port,'127.0.0.1',ok));await assert.rejects(f.restart(),/^Error: ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=RESUME phase=LISTEN reason=EADDRINUSE exit=2 signal=NONE$/);assert.equal(tcp.listening,true);assert.equal(f.grants.length,1);
+ }finally{if(tcp.listening)await new Promise(ok=>tcp.close(ok));other.close();await f.close();}
+ const fresh=createSocket('udp4');try{await bind(fresh,port);}finally{fresh.close();}
+});
 test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
  await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
 });
@@ -168,7 +177,7 @@ test('P0 cold bootstrap: distinguish missing authorized invoice source from logi
  }finally{await f.close();}
 });
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{
- const f=await processBrowserFixture562();let second;
+ const f=await processBrowserFixture562({restartable:true});let second;
  try{assert.equal(f.grants.length,1);await f.page.goto(f.tls.origin+entry);await f.page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();await capture562(f.page,'desktop-fresh-protected-entry');
   await f.page.setViewportSize({width:390,height:844});await capture562(f.page,'390-fresh-long-proof-label');await f.page.setViewportSize({width:1440,height:960});
   await login(f.page,f,f.grants[0].grant);assert.equal(await f.page.locator('input[name="proof"]').inputValue(),'');
@@ -177,7 +186,9 @@ test('A1 actual fresh supported native bootstrap process to protected browser dr
   assert.match(await f.page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
   await capture562(f.page,'desktop-confirmed-existing-draft');
   await f.page.reload();await f.page.locator('[data-backend="configuration"]').filter({hasText:'Gespeicherten Entwurf gelesen. Revision 1.'}).waitFor();assert.match(await f.page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
-  await f.context.close();await f.restart();assert.equal(f.grants.at(-1).purpose,'RESUME');
+  await f.context.close();await f.stop();
+  const sameOrigin=f.tls.origin,[lo,hi]=readFileSync('/proc/sys/net/ipv4/ip_local_port_range','utf8').trim().split(/\s+/).map(Number),port=Number(new URL(sameOrigin).port);
+  assert.ok(port<lo||port>hi,'restart origin must not re-enter automatic allocation between real processes');assert.deepEqual(f.exits,[{code:0,signal:null}]);await f.restart();assert.equal(f.tls.origin,sameOrigin);assert.equal(f.grants.at(-1).purpose,'RESUME');
   second=await f.newContext();const page=await second.newPage();page.setDefaultTimeout(8000);await login(page,f,f.grants.at(-1).grant);await page.getByRole('link',{name:'Einrichten — bestehende Administration',exact:true}).click();await page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   await page.getByRole('button',{name:'Agentenkonfiguration — Entwurf',exact:true}).click();await page.locator('[data-backend="configuration"]').filter({hasText:'Gespeicherten Entwurf gelesen. Revision 1.'}).waitFor();assert.match(await page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
   const actual=await page.evaluate(async()=>{const response=await fetch('/t/tenant-a/workspace/configuration',{credentials:'same-origin',cache:'no-store'});return{status:response.status,value:await response.json()};});assert.equal(actual.status,200);assert.equal(actual.value.revision,1);assert.equal(actual.value.draft.fields['model.reference'].value,'NONE');
@@ -264,7 +275,7 @@ test('P0 regular knowledge consumer reads an empty source without authority; a n
  }finally{await f.close();}
 });
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
- const f=await processBrowserFixture562();
+ const f=await processBrowserFixture562({restartable:true});
  try{await login(f.page,f,f.grants[0].grant);await f.page.getByRole('link',{name:'Demo auswählen — bestehender synthetischer Setup-Pfad',exact:true}).click();await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   const {buildPocGuidedDemoSetupPlanV1,expectedPocGuidedDemoTemplatesV1}=await import('../../dist/packages/contracts/src/index.js');
   const plan=buildPocGuidedDemoSetupPlanV1(JSON.parse(readFileSync(new URL('../../examples/poc-release/showcase-v1.json',import.meta.url),'utf8')),expectedPocGuidedDemoTemplatesV1(),{templateId:'quick-tour'});
