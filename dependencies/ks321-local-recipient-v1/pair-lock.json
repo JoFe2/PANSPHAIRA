@@ -2,7 +2,7 @@
   "schemaVersion": "pan697.ks321-local-pair/v1",
   "ksCommit": "48b83fc1a46168cdc325e40e3369ca523f3ec91a",
   "files": {
-    "src/pan548/native-context-projection-v1.mjs": "4f918039df4562867e14b22f5cc6a7738fdb9399a30e4b54f8922d7c016503df",
+    "src/pan548/native-context-projection-v1.mjs": "d53f5112798bcc60e029263810197f969b08a3c7f8e1190e61c541858f1187ec",
     "src/pan541/native-erv-read-adapter.mjs": "5f609eb9a7831fa4c5e1a3075fd277172e0fc9749a7c2a62fa87e7fad501a6f3",
     "dependencies/ks321-local-recipient-v1/canonical-json.js": "e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec",
     "dependencies/ks321-local-recipient-v1/assistant-foundation/core-contracts.mjs": "79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68",

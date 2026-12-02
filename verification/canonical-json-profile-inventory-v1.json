@@ -1056,8 +1056,8 @@
     "filesScanned": 1318,
     "declarationSites": 37,
     "declarationFiles": 37,
-    "importSites": 353,
-    "importFiles": 352,
+    "importSites": 354,
+    "importFiles": 353,
     "reexportSites": 7,
     "similarShapeSites": 30,
     "ledgerEntries": 2881,
@@ -1406,8 +1406,8 @@
     },
     {
       "owner": "browser-workspace",
-      "importSites": 1,
-      "importFiles": 1
+      "importSites": 2,
+      "importFiles": 2
     },
     {
       "owner": "cks",

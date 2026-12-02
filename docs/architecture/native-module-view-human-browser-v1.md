@@ -115,3 +115,19 @@ with exact byte/provenance binding.
 No real text-model tool loop, voice/router/training, external inference/data
 access, productive customer workflow, universal compatibility or Human study is
 claimed. The early delivered548 context slice is not republished by this work.
+
+### Connected personal invoice reference (PAN595 AC02)
+
+The registered PAN546 Chromium suite uses the configured synthetic ERV store
+and its existing `synthetic:erv-reader` subject. In the first window, select
+the invoice and confirm the reversible personal view. Reload the already-open
+second window before choosing the target: after a view save its previous
+revision is stale and the display request can be refused with
+`SURFACE_VIEW_REVISION_STALE`. Refresh the list in the first window, choose the
+current ERV reference, then send it. The target must render the same native
+invoice revision and source digest. Undo in the first window must restore the
+original view in a new revision without changing the business ledger.
+
+This exercises a native invoice reference, not an original PDF or a DMS.
+It does not provision access, qualify an unconfigured cold start, or establish
+completion of the wider issue.
