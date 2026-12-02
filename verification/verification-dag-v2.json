@@ -10321,7 +10321,7 @@
         {
           "path": "docs/architecture/native-module-view-human-browser-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "4618fc2c23811ba1774cacb3253c60b2e1e198c1872b5e97c4746030d5d0d365"
+          "sha256": "cfc952894264631909cbe564c8898513460a194fdb7a03176a594dea61a23aaa"
         },
         {
           "path": "packages/contracts/src/workspace-module-view-v1.ts",
@@ -10461,7 +10461,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "b2a112b80487f01bdae01dee298271c74371fbafdfd211fffbd5677dd0ee417e"
+          "sha256": "554c91f3715101fd906e60d737c2b21a0cb2c0fd2761f0dc48374650cebcd4e9"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
@@ -11700,7 +11700,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "5c47668fd5ac5c86284dd48754835e363637ba5750df977c4964b8fc1731a91f"
+          "sha256": "207056cab6e62c0cb7251fd218a219ef7f7bc0ad0035cb0d60b2610873b4df65"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
@@ -11730,7 +11730,7 @@
         {
           "path": "tests/pan597/browser-surfaces.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "73e129bef7c248c007567df189fce30af87ab78ccd6d1e69c99dbea55a06bca1"
+          "sha256": "b19ba39318730d74e66847a5daa736e28ea4f3c9cc3c9e78879bc3177ad7ed9c"
         },
         {
           "path": "tests/pan597/process-restart.test.mjs",

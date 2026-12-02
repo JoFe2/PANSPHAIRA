@@ -187,7 +187,21 @@ test('JO259457 current native ERV reference explicitly follows the opened invoic
   const {createNativeErvReadAdapterV1}=await import('../../src/pan541/native-erv-read-adapter.mjs');assert.deepEqual(data,createNativeErvReadAdapterV1({tenantId:'tenant-a',root:x.f.native.root}).read({tenantId:'tenant-a',objectId:current.objectId,expectedRevision:current.revision}));assert.equal(data.bookingAuthorityGranted,false);assert.equal(data.paymentOrderAuthorized,false);assert.equal(accepts.length,1);
   await image({...x,target:x.source},'jo259457-current-erv-selected-desktop');await x.source.setViewportSize({width:390,height:844});await choose.scrollIntoViewIfNeeded();await image({...x,target:x.source},'jo259457-current-erv-selected-390');assert.ok(await choose.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>=44&&r.left>=0&&r.right<=innerWidth;}));await x.source.setViewportSize({width:1280,height:900});
   await x.source.locator('[id="surface.route"]').selectOption(JSON.stringify(other));let observed,settled;const seen=new Promise(r=>observed=r),gate=new Promise(r=>release=r),done=new Promise(r=>settled=r);const hold=async route=>{const actual=await forward549(x.f,route);assert.equal(actual.tlsAuthorized,true);assert.equal(actual.status,200);observed();await gate;try{await route.fulfill({status:actual.status,headers:actual.headers,body:actual.body});}finally{settled();}};await x.source.route('**/workspace/surfaces/catalog',hold);await choose.click();await seen;
-  await x.source.locator('[id="shell.navigation"] button[data-workspace-module='+JSON.stringify(setupPath)+']').click();await x.source.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.setup"]').waitFor({state:'attached'});release();await done;await x.source.unroute('**/workspace/surfaces/catalog',hold);await x.source.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_STALE"]').waitFor();assert.equal(await choose.isDisabled(),true);assert.deepEqual(JSON.parse(await x.source.locator('[id="surface.route"]').inputValue()),other,'A stale current-object request cannot choose a different invoice');assert.equal(accepts.length,1);assert.equal(JSON.parse(await x.target.locator('.surface-content').textContent()).invoiceId,current.objectId);x.f.unchanged();
+  // Let an ERV feed request reach the native owner after the setup context is current,
+  // but before its pending local surface generation has reached that owner.
+  let signalPolled, resumeFeed, resumeState, heldRequest;
+  const polled=new Promise(r=>signalPolled=r), feedGate=new Promise(r=>resumeFeed=r), stateGate=new Promise(r=>resumeState=r);
+  const delayFeed=async route=>{heldRequest=route.request();signalPolled();await feedGate;await route.continue();};
+  const delayState=async route=>{await stateGate;await route.continue();};
+  await x.source.route('**/workspace/surfaces/events',delayFeed,{times:1});
+  await x.source.route('**/workspace/surfaces/state',delayState);
+  try{
+   await polled;
+  await x.source.locator('[id="shell.navigation"] button[data-workspace-module='+JSON.stringify(setupPath)+']').click();await x.source.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.setup"]').waitFor({state:'attached'});
+   const rejected=x.source.waitForResponse(r=>r.request()===heldRequest);resumeFeed();const actual=await rejected;
+   assert.equal(actual.status(),409);assert.deepEqual(await actual.json(),{error:'SURFACE_CONTEXT_STALE_DENIED'});
+  }finally{resumeFeed();resumeState();await x.source.unroute('**/workspace/surfaces/state',delayState);await x.source.unroute('**/workspace/surfaces/events',delayFeed);}
+  release();await done;await x.source.unroute('**/workspace/surfaces/catalog',hold);await x.source.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_STALE"]').waitFor();assert.equal(await choose.isDisabled(),true);assert.deepEqual(JSON.parse(await x.source.locator('[id="surface.route"]').inputValue()),other,'A stale current-object request cannot choose a different invoice');assert.equal(accepts.length,1);assert.equal(JSON.parse(await x.target.locator('.surface-content').textContent()).invoiceId,current.objectId);x.f.unchanged();
 
   // A real independent synthetic native confirmation advances the ledger revision.
   // The still-current source context must not silently select another route/revision.
