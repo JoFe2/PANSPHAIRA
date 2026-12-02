@@ -10321,7 +10321,7 @@
         {
           "path": "docs/architecture/native-module-view-human-browser-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "4618fc2c23811ba1774cacb3253c60b2e1e198c1872b5e97c4746030d5d0d365"
+          "sha256": "cfc952894264631909cbe564c8898513460a194fdb7a03176a594dea61a23aaa"
         },
         {
           "path": "packages/contracts/src/workspace-module-view-v1.ts",
@@ -10461,7 +10461,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "b2a112b80487f01bdae01dee298271c74371fbafdfd211fffbd5677dd0ee417e"
+          "sha256": "819921a9eb177539c179221ec1be23a33f6eb5af3b16492ad590d79b95b40c26"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
