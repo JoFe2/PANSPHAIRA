@@ -2575,7 +2575,7 @@ c809685b9bc387f78179055523aba397d7892337a700f0fd4a343529d4c4e74f  ./tests/pan594
 a6b7681c37ee51faff65770f12c7f80f4d35e7706ef4d50a3ae9dae4b04838df  ./tests/pan594/policy-successor.test.mjs
 ccae6e116066d63a641171bebd1fff5c8044cfc80acaa502e1bedd242cddb5f1  ./tests/pan594/registration.test.mjs
 8417b4ee17523d19cf2576ae5dd00c7cfd24355bc9a7bd1e468961dbf8788773  ./tests/pan597/browser-pairing.test.mjs
-4e9adfdca176cab065229850d8c97ade4b343d784dfd2574cb0458c7d41fc8f1  ./tests/pan597/browser-surfaces.test.mjs
+73e129bef7c248c007567df189fce30af87ab78ccd6d1e69c99dbea55a06bca1  ./tests/pan597/browser-surfaces.test.mjs
 991475a95d86221be3db33e068afe5b1df51c02cee91db9764678dcbafce4247  ./tests/pan597/native-browser-pairing.test.mjs
 03cbaa23f2dd0f50226d4080535e157f593462cea5fc5698655a09fc5807d277  ./tests/pan597/native-surfaces.test.mjs
 6a6e81bdd432682b9db4d5ed88618d280a4f036409a144dc6568836eb6ecd88b  ./tests/pan597/process-restart.test.mjs
@@ -2869,5 +2869,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-f80f9ae5d5897466ea96f82dd804718984923a0191e539809f3c4b5c1be3e6b7  ./verification/verification-dag-v2.json
+9e1cf6bda46c1ed54f42716d08e07375700943b05eab0e73a608c9ad526572dc  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
