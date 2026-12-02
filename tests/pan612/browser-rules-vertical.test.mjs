@@ -49,4 +49,22 @@ test('612 F2 local stop during actual reconcile/snapshot/first-proof suppresses 
 });
 
 
+test('612 manual selection on the same invoice preserves the object checkpoint; changing module clears its displayed result',async()=>{
+ const f=await fixture();try{
+  const target=await actions(f);await phase(f,rulesLabel,'RULES_CONTRACT_PREPARED','rules');
+  const projection=f.page.locator(panel),digest=await projection.getAttribute('data-snapshot-digest');assert.ok(digest);
+  const details=f.page.locator('[id="workspace.context-details"]');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();
+  const choice=f.page.getByRole('button',{name:'Kontextauswahl: Persönliches Viewelement: invoice-value',exact:true});await choice.click();
+  await f.page.waitForFunction(()=>document.querySelector('[id="shell.context-selection"] button[aria-pressed="true"]')?.textContent==='Kontextauswahl: Persönliches Viewelement: invoice-value');
+  assert.equal(await projection.getAttribute('data-snapshot-digest'),digest);
+  await phase(f,'Fixierte Requestbytes lokal prüfen','INCLUDED_IN_PROMPT','request');await phase(f,'Resultat unabhängig prüfen','RESULT_CHECKED','result');
+  await f.page.getByRole('button',{name:'Einrichtung und Betriebszustand',exact:true}).click();await f.page.locator('[id="shell.context-selection"][data-module="pan.setup"]').waitFor({state:'attached'});
+  assert.equal(await projection.getAttribute('data-state'),'SOURCE_CONTEXT_CHANGED','Old invoice result must not remain current in setup');
+  assert.match(await projection.getByRole('status').innerText(),/frühere lokale Checkpoint gilt hier nicht/);
+  for(const width of [1280,390]){await f.page.setViewportSize({width,height:900});await projection.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,`612-context-switch-${width}.png`)});}
+  assert.equal(await projection.getAttribute('data-snapshot-digest'),'');assert.equal(await projection.getAttribute('data-checkpoint-phase'),'READY');
+  assert.equal(await target.locator('.workspace-surfaces').getAttribute('data-delivery'),'RENDERED');assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
 async function showCurrentViewDetailsUI(page){const d=page.locator('[id="workspace.module-editor-details"]');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
