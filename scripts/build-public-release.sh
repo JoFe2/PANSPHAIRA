@@ -196,6 +196,11 @@ if total_bytes > 100 * 1024 * 1024:
 
 expected = set(destinations)
 repository_only_files = {
+    # PAN514 installer draft: source evidence only, not public export inputs.
+    "docs/LOCAL-WORKSPACE-PACKAGE.md",
+    "release/workspace-runtime-sources.json",
+    "scripts/workspace-runtime-release.py",
+    "tests/workspace-runtime-release.test.py",
     # Original546 native-reference guide is source-only, never a runtime/rights grant.
     "docs/architecture/native-reference-rights-contract-v1.md",
     # PAN574 original contexts, independent examples and native export are source-only.

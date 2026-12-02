@@ -320,6 +320,7 @@ c26fc3b2689d7cf600a5481ad626d7e8c38b04ddbf98eefbff8193191ad29d89  ./docs/LEARNIN
 906f4c19a4744d20eaea70c28e3911c0bb1613ea447ffb8e0624bba99593c9a6  ./docs/LOCAL-FILE-KNOWLEDGE-CORPUS.md
 3bddcfbb41f8129af0c08379b88d468fa632dd71f9824dc0769002802b95cb8d  ./docs/LOCAL-KNOWLEDGE-KIWIX-ZIM-ASSESSMENT.md
 d6a904ab5a9fd664bc275df68169ea960a0887bb556172aebd3bd265487724f0  ./docs/LOCAL-KNOWLEDGE-WIKIMEDIA-PILOT.md
+7e0fa91f30187be35f09a443555cbea8f0cbe4e3263e7a7560c5261b7921c2ea  ./docs/LOCAL-WORKSPACE-PACKAGE.md
 fed1abc3108abb53cfe17c3fd6837150f6e2c35b7cc9c6dff62a546c3c6b3732  ./docs/MODULE-CONTRIBUTION.md
 cc7a1043bcb5b724ee9ec677771fa063121f52dc9333fedc962f089d455b7271  ./docs/OPENCLAW-BOUNDED-STATE-OPERATOR-GUIDE.md
 0ba088ce92c88c523f0d67c5f978986ca049d23ff35ca3040dd2b72066796f2f  ./docs/OPERATING-FIELD-GUIDE.md
@@ -1076,6 +1077,7 @@ cffdb4aef6035e65b23e9b8d52ef3a9e266bb9850ef1f5695f266c85631b239e  ./packages/usa
 6ebad932d63f541b17d365f130cc2207d9326baeaa91c521a95685a9c9a143a9  ./power-platform/readonly-canvas-workbench/manifest.json
 40a7867c9982771212a7ceec840bca9339c277944bbbbac62fd7d767f1c3765a  ./release/governance.json
 c664a7f6024dea5350faad5a75558bce3b259536967126177838fb46de4dcf91  ./release/public-files.manifest
+6b1aff3aa5a4c31991ce48c1e0b68a8c5e5ab7dbbe2b4744151bc3268e34b9d9  ./release/workspace-runtime-sources.json
 67fb3c2a0a37bf225e0f5c4f1d27ecfdd625a27d0b148e04e89398f82902ce9b  ./schemas/adaptability-benchmark-result-v1.schema.json
 53004e6a1defd47cd77ae90c58540a361f435970d8f66d8727f12f16c87dc07d  ./schemas/cks-05-benchmark-manifest-v1.schema.json
 6852ac73d0563ac7f8217b22ad212f0d07da33b21728701f63f9f1a9428742a2  ./schemas/cks-05-benchmark-result-v1.schema.json
@@ -1212,7 +1214,7 @@ fdce43a3eabf1d57c1d9ce2e78d3ec9bc061f7151feb222d3537e393989084eb  ./scripts/buil
 0d324ce33e9c32254d6b229a13b879609fbaecc9150149627f3b41bf31aef489  ./scripts/build-offline-release.py
 4bcb7e4e4936989a23523d4b0d28b0b43f3bb2ac45184e2a768d68bd687f0faa  ./scripts/build-pan541-browser.mjs
 06138a5dce89b0b191eac0c494f4675eca0311de593e8063575820e16e40c953  ./scripts/build-producer-analytics-manifest.mjs
-cf33fc216ce82c2210613241b32cb9574338ee87eefb885c36a853dc02085a77  ./scripts/build-public-release.sh
+7109b7bc8ec81937214f6f6854850878f07d23989f9ce180bbdfd2856c085df9  ./scripts/build-public-release.sh
 292ca7497e40869234c196eec327317cad01104e9c246f72ea9389e62931a51a  ./scripts/build-rks-01-pilot-corpora.mjs
 b7cb4e1f43374e0b586d56825460f03d18e93498d072a3eeb719fa0cadc0eb36  ./scripts/capture-cscl-11-source-locators.mjs
 e861dae3f7159536cc8c6bc389b4c93dc5b9c9d456f0cc876ec8b8831bf9c992  ./scripts/capture-rks-01-sources.mjs
@@ -1353,6 +1355,7 @@ d9425a27b387b69f62c0a53d9b1ffee6b5b48a99c53c2ea3ef1493a547ea238e  ./scripts/veri
 5bcecccb29b81127b489c38d0543d24bfdd93d42dc2c615f6ce0d416ec94b229  ./scripts/verify-secure-default-proof.mjs
 1d03380cb0f6d5c1c51eacce009f8ca312af1c0a4599d4189a11ad0e30d75641  ./scripts/verify-supply-chain.mjs
 0c5f9689b0c41557a78ee911e107c9cd4683c8e0188436b1052fe4e0c7e4a72e  ./scripts/verify-wikimedia-pilot.mjs
+c6eb6cb85c2ab48875d08ac7c3fc0d6327cf8500024972194071d8780fd9cc72  ./scripts/workspace-runtime-release.py
 0bec85125b688f735c6cc3572b58760c65084685a499d16978d341b24439c9c9  ./security/openclaw-m1.1-evidence-v1.json
 757925d7eacbf8fe0b08e9b4450a4eb78069f56cea85add3acc1c5279fa3ead6  ./security/openclaw-m1.2-evidence-v2.json
 f5545b9c65c4c136baf60fe8f190e253f9a397ef805647fdf61a8ec45e0a29e2  ./security/openclaw-m1.3-evidence-v1.json
@@ -1583,7 +1586,7 @@ d7460b81e2855d881f6f1a2836ce0a16eb3235497289d097cb122c2e15cf988c  ./tests/builde
 2861051684d67a61ad62e484a2178cacf300af620bf369541909e8e6e5398028  ./tests/builder-integration-plan.test.ts
 4c2de11b24976709c3571306546d5c458a25bc86f62177a2c361cd5645c9e759  ./tests/builder-quality-evidence.test.ts
 8875de9745ef77b5ea182208d68aa0c47905e288b3fd5b865d4018c4b5c04b06  ./tests/builder-reuse-conformance.test.mjs
-3dd0a8a411cce82561f1c6bd2eca8e9a50f6c65ec4e39e19b76b4480e9967325  ./tests/canonical-json-profile-inventory.test.ts
+64da6c9df2fb6d01c17977cbd82037a77874e3789756fcd0841b576fe4fe3959  ./tests/canonical-json-profile-inventory.test.ts
 929ab3a426ed99e3aaadf00b0a8ffe6866503bdaadebbd348995a871b63f2ed2  ./tests/canonical-json-runtime-parity.test.mjs
 3276f78d38bd88ad67b0f3c0468865b72784fd255aed778c6d5cf1ee8fdd4f5a  ./tests/capability-catalogue.test.ts
 2697dc2108511a992917837d0eebf0c52beb34298c74eb9b9b1e24abd6141281  ./tests/ccp-admission-gate.test.ts
@@ -2669,6 +2672,7 @@ a9a6cac87fc78bd63dcbd4936edabe0d0b3f7695523294911829461676969212  ./tests/verifi
 aa2e5a4808796fa516c89b198222236df26cb68d210ff2336101da1aa3e253f4  ./tests/voice-local-ptt.test.ts
 d37eb1cbbad2fbf72f213c4ca5dc8d4ef7b26d5e8d8561381dbda87761b63f72  ./tests/wikimedia-optin-download.test.ts
 68468318414126f9bd1711a1f60aa237ecbc388a88151449bc9dea2f8014ed59  ./tests/wikimedia-pilot-evidence.test.ts
+6e6fc037b2c4704ec2f01ff70587ffaffdfa4a70477e9ef6d862bb87a40e21a7  ./tests/workspace-runtime-release.test.py
 be18daa6310edb12d5c67179bf51ed8a028dfb8f07a701cc4b079997b31c2690  ./tools/azure-power-platform/render-public-readback.mjs
 3ef2a624a64ed0392f308233cb88af21f974cf63a425f044eb6f396c2189bd5c  ./tools/azure-power-platform/run-synthetic-governance-harness.mjs
 78ef7b3691a6ec36882782b09eb20f89fb9da0904ccb07f2b446eba3d031e5c8  ./tools/azure-power-platform/validate-alm-package-plan.mjs
@@ -2725,7 +2729,7 @@ f86763bdd1a23123a244541d87254c46a512fb5941ac15859ec0923add825838  ./tsconfig.jso
 b81903d977822ca156e09d48ddf824dcb17de2552d76cf566aaa9ac5f2bfc58f  ./verification/awi-03-knowledge-envelope-evidence-v1.json
 40b6a9bbe263b9cd67ef034dec0eb87c350aa1587904e385a2acb1072b3e0bc3  ./verification/bi-002-crm-read-connector-evidence-v1.json
 93f42b3e9e78b32cc1e1193e3f7a7ef59ca7ccd2e4116bd184d22d504987d46a  ./verification/bi-003-erp-read-connector-evidence-v1.json
-581b69fdbe7c985014cb0a46388c1b1b965aa28f1faae3c24d529763889b292d  ./verification/canonical-json-profile-inventory-v1.json
+be1399248d0e5a0e839d06f08e4fe3d8e153cb38a475cb25c7346c4d4abb6cac  ./verification/canonical-json-profile-inventory-v1.json
 1e25b300491c6eeabe7f4a88c3358b59651dbd0e474ff1e8ce4a11fa18c52da3  ./verification/cks-03-public-manifests-v1.json
 81ab161fc2f4cd38ca0cc0f40d8c289f5d37b036fd4aef7a31e16ef47bf72e05  ./verification/cks-04-baseline-manifest-template-v1.json
 5e83eb24a343b7d29c0c0e99f54c26855b645b99f63df03acfd598d75222928c  ./verification/cks-04-no-finetune-baseline-evidence-v1.json
@@ -2869,5 +2873,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-e0f7c18e3cd5e5ad8519bffc4a0f6b46eaa41ad55703da7d74c608035d329bb9  ./verification/verification-dag-v2.json
+60658d93ad90726d98c460432b61320f1de17ea7d4cb258c0366539c533b4ec1  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

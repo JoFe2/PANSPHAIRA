@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "d01d1eeb7ddaba0aae48432713479c55c737b66b8d9e33b394e53d45c4ee896d"
+        "sha256": "64da6c9df2fb6d01c17977cbd82037a77874e3789756fcd0841b576fe4fe3959"
       }
     ]
   },
@@ -1052,8 +1052,8 @@
     "importFiles": 352,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2873,
-    "ledgerUniquePaths": 2873
+    "ledgerEntries": 2877,
+    "ledgerUniquePaths": 2877
   },
   "profiles": [
     {

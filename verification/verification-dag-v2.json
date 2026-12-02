@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "cf33fc216ce82c2210613241b32cb9574338ee87eefb885c36a853dc02085a77"
+          "sha256": "7109b7bc8ec81937214f6f6854850878f07d23989f9ce180bbdfd2856c085df9"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "3dd0a8a411cce82561f1c6bd2eca8e9a50f6c65ec4e39e19b76b4480e9967325"
+          "sha256": "64da6c9df2fb6d01c17977cbd82037a77874e3789756fcd0841b576fe4fe3959"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "581b69fdbe7c985014cb0a46388c1b1b965aa28f1faae3c24d529763889b292d"
+          "sha256": "be1399248d0e5a0e839d06f08e4fe3d8e153cb38a475cb25c7346c4d4abb6cac"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",

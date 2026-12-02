@@ -1068,7 +1068,14 @@ const EXPECTED_COUNTS = {
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2873,"uniquePaths":2873,"duplicatePaths":0} as const;
+// PAN514 draft: ledger-only additions to the 2873-path predecessor; none is a JS/TS scan input.
+const PAN514_REPO_SOURCES = [
+  "docs/LOCAL-WORKSPACE-PACKAGE.md",
+  "release/workspace-runtime-sources.json",
+  "scripts/workspace-runtime-release.py",
+  "tests/workspace-runtime-release.test.py",
+] as const;
+const EXPECTED_LEDGER = {entries: 2873 + PAN514_REPO_SOURCES.length, uniquePaths: 2873 + PAN514_REPO_SOURCES.length, duplicatePaths: 0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 
@@ -1805,6 +1812,15 @@ test("fresh mechanical scan reproduces the census counts on admitted Main", () =
   assert.equal(scan.importFiles, EXPECTED_COUNTS.importFiles);
   assert.equal(scan.reexports.length, EXPECTED_COUNTS.reexportSites);
   assert.equal(scan.similar.length, EXPECTED_COUNTS.similarShapeSites);
+  const exportPaths = new Set(readFileSync(path.join(ROOT, "release/public-files.manifest"), "utf8")
+    .split("\n").filter(line => line && !line.startsWith("#")).flatMap(line => line.split("\t").slice(0, 2)));
+  assert.equal(new Set(PAN514_REPO_SOURCES).size, 4);
+  for (const file of PAN514_REPO_SOURCES) {
+    assert.ok(ledger.entries.has(file), file);
+    assert.equal(ledger.entries.get(file), sha256OfFile(file), file);
+    assert.ok(!scan.files.includes(file), file);
+    assert.ok(!exportPaths.has(file), file);
+  }
   assert.equal(ledger.lineCount, EXPECTED_LEDGER.entries);
   assert.equal(ledger.uniquePaths, EXPECTED_LEDGER.uniquePaths);
   assert.equal(ledger.duplicatePathCount, EXPECTED_LEDGER.duplicatePaths);
