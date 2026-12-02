@@ -11730,7 +11730,7 @@
         {
           "path": "tests/pan597/browser-surfaces.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "4e9adfdca176cab065229850d8c97ade4b343d784dfd2574cb0458c7d41fc8f1"
+          "sha256": "73e129bef7c248c007567df189fce30af87ab78ccd6d1e69c99dbea55a06bca1"
         },
         {
           "path": "tests/pan597/process-restart.test.mjs",
