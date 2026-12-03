@@ -72,7 +72,7 @@ async function start() {
     fitAssistantDock();
   }
   function applyPresentation(value: BrowserProfileReadV1) {
-    const configurationFocus = document.body.dataset.ownerConfigurationDrafts === "true" && document.activeElement instanceof HTMLElement && document.activeElement.closest(".configuration-draft") ? document.activeElement : null;
+    const configurationFocus = configurationEnabled && document.activeElement instanceof HTMLElement && document.activeElement.closest(".configuration-draft") ? document.activeElement : null;
     presentation = value;
     const protectedCompositionOwner=value.catalog.some(c=>c.id==='pan.setup.navigation'&&c.state==='AVAILABLE');
     for (const [id, node] of cards) {
@@ -269,7 +269,7 @@ async function start() {
       }
     }
     if (presentation) applyPresentation(presentation);
-    if (activation.live() && target.isConnected && !main.hidden && !element(browserWorkspaceStringValuesV1[217] as string).contains(document.activeElement)) main.focus();
+    if (activation.live() && target.isConnected && !main.hidden && document.activeElement === document.body) main.focus();
     if(native&&readback&&activation.live())return {context:contextSelection!.current(),invoice:readback,root:target,main,isLive:activation.live};
   }
   disposal(); window.addEventListener("hashchange", () => {if(navigation)navigation.hashChange(acceptedHash,()=>{latestActivation=Object.freeze({});},()=>{void activate();});else if(document.body.dataset.ownerInvoiceNavigation==='true'&&(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty()))){history.replaceState(null,'',acceptedHash);widget.textContent='Navigation angehalten: Entwurf behalten. Erst verwerfen oder nativ zurücklesen; kein Retry.';}else void activate();}, { signal: lifetime.signal });
@@ -288,7 +288,7 @@ async function start() {
   profileEditor = await profileReady;
   syncWorkspaceNavigation();
   await moduleViewReady; if(lifetime.signal.aborted)return;
-  if(document.body.dataset.ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(lifetime.signal.aborted)return;surfacesV2=module.createWorkspaceSurfacesV2({container:canvas,main,context:contextSelection,signal:lifetime.signal,dirty:()=>!!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty())),returnToWorkspace:()=>{void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
+  if(document.body.dataset.ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(lifetime.signal.aborted)return;surfacesV2=module.createWorkspaceSurfacesV2({container:canvas,main,context:contextSelection,signal:lifetime.signal,dirty:()=>!!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty())),returnToWorkspace:()=>{main.focus();void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
     latestActivation=Object.freeze({});panelEpoch++;registry.retireAll();invoice=null;actions.replaceChildren();panel.replaceChildren();panel.hidden=true;contextSelection.adoptSurfaceContextV2(projection.routeId,projection.objectId);
     const frame=module.createSurfaceProjectionFrameV2(projection,owner.context().tenantId);
     main.hidden=false;main.replaceChildren(frame);main.dataset.surfaceObjectId=projection.objectId;main.dataset.surfaceProjectionDigest=projection.projectionDigest;document.body.dataset.nativeRevision=String(projection.dataRevision);

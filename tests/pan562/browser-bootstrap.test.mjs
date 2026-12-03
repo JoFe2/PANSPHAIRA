@@ -269,11 +269,31 @@ test('AC05 pending knowledge import: the chosen connection disclosure keeps keyb
   await p.keyboard.press('Enter');assert.equal(await details.evaluate(e=>e.open),false);await p.keyboard.press('Space');assert.ok(await details.evaluate(e=>e.open));assert.deepEqual(f.errors,[]);
  }finally{release.resolve();await f.close();}
 });
+test('AC05 pending configuration import preserves the latest focus choice in the header',async()=>{
+ const f=await processBrowserFixture562(),gate=Promise.withResolvers();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);
+  await p.route('**/workspace/configuration-editor/app.js',async r=>{await gate.promise;await r.continue();},{times:1});
+  const loading=p.waitForRequest('**/workspace/configuration-editor/app.js');
+  await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await loading;
+  const admin=p.getByRole('button',{name:'Administration — geschützt',exact:true}),logout=p.getByRole('button',{name:'Abmelden',exact:true});
+  await admin.focus();assert.ok(await admin.evaluate(e=>document.activeElement===e));
+  await logout.focus();assert.ok(await logout.evaluate(e=>document.activeElement===e));gate.resolve();
+  await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.configuration"]').waitFor({state:'attached'});
+  assert.deepEqual(await logout.evaluate(e=>({connected:e.isConnected,enabled:!e.disabled,focused:document.activeElement.id})),{connected:true,enabled:true,focused:await logout.getAttribute('id')});
+ }finally{gate.resolve();await f.close();}
+});
 for(const width of [1440,390])test('AC05 regular workspace: failed knowledge view receives focus and browser Back restores administration at '+width,async()=>{
  const f=await processBrowserFixture562();try{
-  const p=f.page;await p.setViewportSize({width,height:900});await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const p=f.page;await p.setViewportSize({width,height:900});await login(p,f,f.grants[0].grant);
+  // Hold only the real initial view import until the user has chosen the next module.
+  const gate=Promise.withResolvers();await p.route('**/workspace/configuration-editor/app.js',async r=>{await gate.promise;await r.continue();},{times:1});
+  const loading=p.waitForRequest('**/workspace/configuration-editor/app.js');
+  try{await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await loading;
+   await p.getByRole('button',{name:'Administration — geschützt',exact:true}).focus();
+  }finally{gate.resolve();}
+  await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.configuration"]').waitFor({state:'attached'});
   const admin=p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]');
-  await p.getByRole('button',{name:'Administration — geschützt',exact:true}).press('Enter');await admin.waitFor();
+  await p.keyboard.press('Enter');await admin.waitFor();
   const path='/t/tenant-a/workspace/knowledge/app.js';await p.route('**'+path,r=>r.abort('failed'));
   const failure=p.waitForEvent('requestfailed',r=>new URL(r.url()).pathname===path);
   await p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter');await failure;

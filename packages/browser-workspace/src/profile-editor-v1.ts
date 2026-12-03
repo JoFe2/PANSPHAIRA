@@ -315,7 +315,7 @@ function createWorkspaceCompositionEditorV1(o:Options,propertiesHost:HTMLElement
  function apply(value:BrowserProfileReadV1){
   const modules=value.effectiveItems.filter(i=>workspaceCompositionEntryV1(i.id)?.kind==='module'),ready=!!bridge?.editable()&&available(value).some(e=>e.kind==='module');
   const token=JSON.stringify([modules,configured(value,'module'),ready,value.catalog]);
-  if(o.nav.dataset.profileCompositionStamp!==token){setWorkspaceNavigationCompositionV1(o.nav,{items:modules,configured:configured(value,'module'),ready,token});o.changed();}
+  if(o.nav.dataset.profileCompositionStamp!==token){const selected=o.nav.querySelector<HTMLButtonElement>('button[data-workspace-module]:focus');setWorkspaceNavigationCompositionV1(o.nav,{items:modules,configured:configured(value,'module'),ready,token});if(selected?.isConnected&&!selected.hidden&&!selected.disabled)selected.focus({preventScroll:true});o.changed();}
   const customCards=configured(value,'card');document.body.dataset.personalCompositionCards=String(customCards);
   const order=new Map(value.profile.items.filter(i=>workspaceCompositionEntryV1(i.id)?.kind==='card').map((i,index)=>[i.id,index]));
   for(const c of workspaceCardsV1(o.main)){
