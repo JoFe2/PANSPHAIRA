@@ -9497,7 +9497,7 @@
         {
           "path": "tests/pan575/local-model-qualification.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ce0bbc604cf788c0cef12c586d26a2016832b7f60aeafbf3720a28aa897bf88a"
+          "sha256": "16a8adc40c89b51fc38e5433cfa7fd754e51ff78fe385217f61a6cff5ebcf946"
         },
         {
           "path": "tests/pan575/native-ui-wire-adapter.test.mjs",
@@ -9512,7 +9512,7 @@
         {
           "path": "scripts/run-pan575-local-model-qualification.mjs",
           "role": "SOURCE",
-          "sha256": "2bbe5744a70ea4677d8c44320f3e4a2de88f622813089a92373a8a1f36172d0f"
+          "sha256": "6f95a41a82417979a2a4d5c585560e4b87fbd5e07f3d088586fc5e78d9e8e99c"
         },
         {
           "path": "docs/architecture/pan575-local-model-qualification-v1.md",
@@ -11426,7 +11426,7 @@
         {
           "path": "tests/pan549/browser-lifecycle-analysis.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "aa7c13945da53936456923e5bcd4bfde5a0059bd0cc4feff7f028b23e12a9624"
+          "sha256": "a75da08d101c634a5af5963522330e8b319ee66766e23ca26c58db1016dd5d8b"
         },
         {
           "path": "tests/pan549/cohort-analysis.test.mjs",
@@ -11814,7 +11814,7 @@
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "b0f6e0a31bf7760e6701d61f6523453546d1cde500d843701707190c26f131f2"
+          "sha256": "60d4f781ef6f40b7ceaa9648742fc04866cd7dcfe7a1f6ef8a4bfc1202924bb9"
         },
         {
           "path": "tests/pan608/registration.test.mjs",
