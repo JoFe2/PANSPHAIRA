@@ -243,7 +243,7 @@ async function start() {
     const nativeContextEpoch = activation.nativeContextEpoch;
     const target = document.createElement(browserWorkspaceStringValuesV1[10]); main.append(target); const result = await registry.render(view.id, target);
     if (!activation.live()) return;
-    if (result.outcome !== browserWorkspaceStringValuesV1[118]) { if (result.outcome !== browserWorkspaceStringValuesV1[120]) { target.append(text("p", "Pluginansicht konnte nicht gerendert werden.")); if (nativeContextEpoch !== undefined) contextSelection?.unavailable(nativeContextEpoch); } return; }
+    if (result.outcome !== browserWorkspaceStringValuesV1[118]) { if (result.outcome !== browserWorkspaceStringValuesV1[120]) { target.replaceChildren(text("p", "Pluginansicht konnte nicht gerendert werden.")); if (nativeContextEpoch !== undefined) contextSelection?.unavailable(nativeContextEpoch); if (!main.hidden && document.activeElement === document.body) main.focus(); } return; }
     mountWorkspaceTabs(target);
     // Optional context transport must not hold the existing native actions,
     // deep link, navigation or logout hostage to a slow/failed context request.

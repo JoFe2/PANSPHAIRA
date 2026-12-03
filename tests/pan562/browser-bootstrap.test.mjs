@@ -257,6 +257,22 @@ test('P0 module navigation: regular workspace identifies the active administrati
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+for(const width of [1440,390])test('AC05 regular workspace: failed knowledge view receives focus and browser Back restores administration at '+width,async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await p.setViewportSize({width,height:900});await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const admin=p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]');
+  await p.getByRole('button',{name:'Administration — geschützt',exact:true}).press('Enter');await admin.waitFor();
+  const path='/t/tenant-a/workspace/knowledge/app.js';await p.route('**'+path,r=>r.abort('failed'));
+  const failure=p.waitForEvent('requestfailed',r=>new URL(r.url()).pathname===path);
+  await p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter');await failure;
+  const error=p.getByText('Pluginansicht konnte nicht gerendert werden.',{exact:true});await error.waitFor();
+  const focusInError=await error.evaluate(e=>e===document.activeElement||document.activeElement===e.closest('main'));
+  await error.scrollIntoViewIfNeeded();await capture562(p,'failed-knowledge-focus-'+width,{route:'/workspace/knowledge',focusInError});
+  const read=p.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/administration/read'&&r.request().method()==='POST');await p.goBack();assert.equal((await read).status(),200);await admin.waitFor();
+  assert.equal(await p.locator('[id="workspace.section-name"]').innerText(),'Administration');await p.waitForFunction(()=>document.activeElement===document.querySelector('main'));assert.equal(await error.count(),0);
+  assert.ok(focusInError,'keyboard focus must reach the visible failed view');assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('P0 regular knowledge consumer reads an empty source without authority; a native denial stays in its module',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
