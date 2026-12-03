@@ -614,7 +614,6 @@ repository_only_files = {
     "packages/browser-workspace/src/api-v1.ts",
     "packages/browser-workspace/src/app.ts",
     "packages/browser-workspace/src/workspace-view-composition-v1.ts",
-    "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
     "packages/browser-workspace/src/plugin-erv-v1.ts",
     "packages/browser-workspace/src/plugin-setup-v1.ts",
     "packages/browser-workspace/src/workspace.css",

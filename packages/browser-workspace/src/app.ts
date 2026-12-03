@@ -6,14 +6,13 @@ import { parseBrowserDeepLinkV1, buildBrowserDeepLinkV1, type BrowserDeepLinkV1 
 import type { BrowserErvReadV1 } from "../../contracts/src/browser-erv-read-v1.js";
 import { setupPluginV1, createSetupViewV1 } from "./plugin-setup-v1.js";
 import { ervPluginV1, createErvViewV1, createErvPanelV1, createErvActionV1 } from "./plugin-erv-v1.js";
-import { diagnosticPluginsV1, diagnosticFailingViewV1 } from "./plugin-diagnostics-v1.js";
 import { configurationDraftPluginV1, createConfigurationDraftViewV1 } from "./plugin-configuration-draft-v1.js";
 import { text, type WorkspaceViewApiV1 } from "./api-v1.js";
 import { createWorkspaceProfileEditorV1 } from "./profile-editor-v1.js";
 import type { BrowserProfileReadV1 } from "../../contracts/src/browser-profile-v1.js";
 import { createWorkspaceNotificationsV1 } from "./notifications-v1.js";
 import {knowledgePluginV1} from "./plugin-knowledge-v1.js";
-import {composeWorkspaceViewsV1} from "./workspace-view-composition-v1.js";
+import {composeWorkspaceViewsV1,diagnosticPluginsV1,diagnosticFailingViewV1} from "./workspace-view-composition-v1.js";
 import { createWorkspaceContextSelectionV1 } from "./context-selection-v1.js";
 import type { createWorkspaceModuleViewEditorV1 } from "./module-view-editor-v1.js";
 import type {WorkspaceDirtyDraftV1,WorkspaceNavigationDriverV1} from './workspace-dirty-draft-v1.js';
