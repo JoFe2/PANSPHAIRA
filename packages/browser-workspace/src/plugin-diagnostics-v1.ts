@@ -1,19 +1,8 @@
 import {browserWorkspaceStringValuesV1, type BrowserShellPluginV1} from '../../contracts/src/browser-shell-plugin-v1.js';
 import type {BrowserShellFactoryV1} from '../../browser-shell/src/registry-v1.js';
-import {analysisPluginV1,createAnalysisViewV1,analysisContextRouteV1} from './plugin-analysis-v1.js';
+import {analysisPluginV1,createAnalysisViewV1} from './plugin-analysis-v1.js';
 import type {createBrowserShellRegistryV1} from '../../browser-shell/src/registry-v1.js';
-import {ervContextRouteV1} from './plugin-erv-v1.js';
-
-export function routeObjectV1(path:string, selected:string|null|undefined){
-  const binding=[ervContextRouteV1,analysisContextRouteV1].find(r=>r.path===path);
-  return binding ? selected ?? binding.defaultObject : null;
-}
-export function routePanelV1(registry:ReturnType<typeof createBrowserShellRegistryV1<HTMLElement>>, path:string|undefined, invoiceVisible:boolean){
-  const route=registry.routes().find(r=>r.path===path && r.state==='REGISTERED');
-  if(!route)return null;
-  const panel=registry.contributions().find(c=>c.pluginId===route.pluginId && c.routeId===route.routeId && c.state==='REGISTERED' && c.kind==='PANEL' && c.slot==='shell.panels');
-  return panel && (panel.id!==ervContextRouteV1.panel || invoiceVisible) ? panel.id : null;
-}
+export function routePanelV1(registry:ReturnType<typeof createBrowserShellRegistryV1<HTMLElement>>,path:string|undefined){return registry.routeSlots(path,'PANEL')[0]?.id??null;}
 
 // Composition root for reviewed, compiled-in views. No discovery, URLs supplied by
 // metadata or browser-side grants. Backend session and source checks stay with the owner.

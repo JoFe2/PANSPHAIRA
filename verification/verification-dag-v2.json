@@ -10116,7 +10116,7 @@
         {
           "path": "docs/architecture/browser-shell-plugin-v1.md",
           "role": "SOURCE",
-          "sha256": "d9fd55f9cda9c00735a5facf7f78fb89c00461a3050c12fa9bdff5d1ed380a2f"
+          "sha256": "b3c01e5fe0a7d71e73587f7ca97e9c3980340ecb241bda22fb7add3870ab3b01"
         },
         {
           "path": "packages/browser-shell/src/context-owner-v1.ts",
@@ -10131,27 +10131,27 @@
         {
           "path": "packages/browser-shell/src/registry-v1.ts",
           "role": "SOURCE",
-          "sha256": "d74ec8502b3ea28783b343ed917655845e06e04bf894bed32c5cb733dc7c65c7"
+          "sha256": "db55d8cac20d10ab46e3e51fab6405d99d58870281ab53e0b253ceab2571de18"
         },
         {
           "path": "packages/browser-workspace/src/api-v1.ts",
           "role": "SOURCE",
-          "sha256": "a7ba2825670abfc09963f08582bfdb9055a948337c1df89cffdfedc06522b01a"
+          "sha256": "208daa88b01644068b2123734ba05271d9c4384ed85ab79139a90ae52a073e04"
         },
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "ea7a360bc146fa8d51a80604363c5a187dcaf4f26d8704ecfe39c379a4fa0f6d"
+          "sha256": "23f17a966089d6c47f776395d5a4842d369f0a1d6cf67f96d00326e35dc816e3"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
           "role": "SOURCE",
-          "sha256": "2aa1bafac8c09c5b80a66a274d5e7258fc689260ddd729db4d77f9dc1a1e899f"
+          "sha256": "a045d16fc3a055c6a95c978534e529f6da8369f50b937f19828b24c3faa9652a"
         },
         {
           "path": "packages/browser-workspace/src/plugin-erv-v1.ts",
           "role": "SOURCE",
-          "sha256": "dad46c527dc48a9a0c090bf7b73ffe8bcd078d1b12f4d281b617595d8136b3e1"
+          "sha256": "fa9122fa6c660b2fe5f718c7ccef86033130c9777756b8f064ebf115d51057ac"
         },
         {
           "path": "packages/browser-workspace/src/plugin-setup-v1.ts",
@@ -10246,7 +10246,7 @@
         {
           "path": "tests/pan541/registry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "fdf751411531121b62b8b568935e42460892e89e81ab146a576fd144bed3932f"
+          "sha256": "05dc12b32eba3786b6e8890356d27418c5f5789ce56f156e45a770aa744d94ee"
         },
         {
           "path": "tests/pan541/test-runner.test.mjs",
@@ -10641,7 +10641,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
           "role": "SOURCE",
-          "sha256": "b05970e556c39567111f492964c8a397d84d8bdef05aa9a9ebbd7753e467a9bc"
+          "sha256": "cbea3a9ee50be570c4aa82ce79639671a7ed6593f1e82880eafb267709283221"
         },
         {
           "path": "src/pan550/native-administration.mjs",
@@ -11396,7 +11396,7 @@
         {
           "path": "packages/browser-workspace/src/plugin-analysis-v1.ts",
           "role": "SOURCE",
-          "sha256": "cc3463f2412b7d5bdd74a635c5bf4b15243cedc9d5fcb7855c3f07c3a777a04a"
+          "sha256": "5c2e8b251d63039ce6f0f12b1386ef4ffba6c6a78bc9cd997718284f32c09f26"
         },
         {
           "path": "packages/contracts/src/workspace-analysis-v1.ts",
@@ -11426,7 +11426,7 @@
         {
           "path": "tests/pan549/browser-lifecycle-analysis.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "a75da08d101c634a5af5963522330e8b319ee66766e23ca26c58db1016dd5d8b"
+          "sha256": "eea61f9b3e81f9048c685e500f607094c88bf4eb25d2dd3d315f7a50cc77b594"
         },
         {
           "path": "tests/pan549/cohort-analysis.test.mjs",
