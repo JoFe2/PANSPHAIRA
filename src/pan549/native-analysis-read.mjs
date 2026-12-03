@@ -20,11 +20,13 @@ const labels=Object.freeze({physical:'Physischer Bestand',reserved:'Reservierter
 // inferred to equal SYN-TENANT-01. Existing leading SQLite is read, not copied.
 export function createNativeAnalysisReadAdapterV1(options){
  const hasCohort=!!options&&Object.hasOwn(options,'usageInsightsStore');
- exact(options,['optIn','root','sessions',...(hasCohort?['usageInsightsStore']:[])],'ANALYSIS_NATIVE_OWNER_DENIED');
+ const pinned=!!options&&Object.hasOwn(options,'expectedBindingDigest');
+ exact(options,['optIn','root','sessions',...(hasCohort?['usageInsightsStore']:[]),...(pinned?['expectedBindingDigest']:[])],'ANALYSIS_NATIVE_OWNER_DENIED');
  const {root,sessions}=options;
  if(options.optIn!==true||typeof root!=='string'||!isProtectedSessionAdapterV1(sessions,sessions?.binding?.tenantId))throw new Error('ANALYSIS_NATIVE_OWNER_DENIED');
  const initial=readPan515TradeState({root,projection:request});
  const initialBinding=initial.snapshot.bindingDigest;
+ if(pinned&&options.expectedBindingDigest!==initialBinding)throw Error('ANALYSIS_NATIVE_BINDING_DENIED');
  // An owner-selected local report is an immutable attachment-time snapshot,
  // not a new collector or an inferred population. It has its own real cutoff.
  const cohort=hasCohort?{entrypoint:'packages/usage-insights/src/index.ts#UsageInsightsLocalServiceV1.localReport',populationDenominator:null,denominatorState:'UNKNOWN',report:validateUsageInsightsReportV1(UsageInsightsLocalServiceV1.open(options.usageInsightsStore).localReport())}:null;
