@@ -1,4 +1,5 @@
 import {registerWorkspaceCardV1} from '../../browser-shell/src/registry-v1.js';
+export const ervContextRouteV1 = {path: browserWorkspaceStringValuesV1[42] as string, defaultObject: browserWorkspaceStringValuesV1[94] as string, panel: browserWorkspaceStringValuesV1[13] as string};
 import {browserWorkspaceStringValuesV1} from "../../contracts/src/browser-shell-plugin-v1.js";
 import type { BrowserErvReadV1 } from "../../contracts/src/browser-erv-read-v1.js";
 import { validateBrowserErvReadV1 } from "../../contracts/src/browser-erv-read-v1.js";

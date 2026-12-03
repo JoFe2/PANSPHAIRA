@@ -4,6 +4,23 @@ import assert from "node:assert/strict";
 let module;
 try { module = await import("../../dist/packages/browser-shell/src/registry-v1.js"); }
 catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
+test('AC02: a registered module supplies its own panel, and losing the route retires the selection', async () => {
+  const {routePanelV1} = await import('../../dist/packages/browser-workspace/src/plugin-diagnostics-v1.js');
+  const registry = module.createBrowserShellRegistryV1({factories:new Map([
+    ['sample.view',{kind:'VIEW',render(){}}], ['sample.panel',{kind:'PANEL',render(){}}]
+  ]), reportFault(){}});
+  try {
+    const sample = descriptor('pan.example','sample.view');
+    sample.contributions.push({id:'pan.example.context',kind:'PANEL',slot:'shell.panels',routeId:'pan.example.route',path:null,factoryId:'sample.panel',label:'Beispiel'});
+    assert.equal(registry.register(sample).outcome,'REGISTERED');
+    assert.equal(routePanelV1(registry,'/workspace/example',false),'pan.example.context');
+    assert.equal(registry.unregister('pan.example'),true);
+    assert.equal(routePanelV1(registry,'/workspace/example',true),null);
+    assert.equal(registry.register({...sample,enabled:false}).outcome,'DISABLED');
+    assert.equal(routePanelV1(registry,'/workspace/example',true),null);
+  } finally { registry.close(); }
+});
+
 const descriptor = (id, factoryId) => ({
   schemaVersion: "pansphaira.browser-plugin/v1", id, version: "1.0.0", shellVersion: "1.0.0", enabled: true,
   trustBoundary: "TRUSTED_IN_PROCESS_CODE_OWNED_FACTORIES",
