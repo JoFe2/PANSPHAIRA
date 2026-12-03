@@ -80,6 +80,16 @@ test("PUI-01-AC04 stale rejected render after module change is discarded instead
   registry.close(); assert.equal(disposed, 1);
 });
 
+test('regular workspace composition pairs the admitted native view with its code-owned factory only',async()=>{
+  const {composeWorkspaceViewsV1}=await import('../../dist/packages/browser-workspace/src/workspace-view-composition-v1.js');
+  const api={base:'/t/tenant-a',context:()=>{throw Error('registration must not read backend context');},selected:()=>null};
+  for(const enabled of [false,true]){const factories=new Map();const descriptors=composeWorkspaceViewsV1(enabled,api,factories);
+    assert.deepEqual(descriptors.map(p=>p.id),enabled?['pan.analysis']:[]);
+    assert.deepEqual([...factories.keys()],descriptors.flatMap(p=>p.contributions.filter(c=>c.kind==='VIEW').map(c=>c.factoryId)));
+    for(const f of factories.values())assert.equal(f.kind,'VIEW');
+  }
+});
+
 // Producer-only regression for the existing PAN549 -> KS303 v39 composition.
 // This is not the unchanged KS consumer's functional or original13AC acceptance.
 test("PAN549 composition: original locked app leaves the pinned5486-byte addon inside131072", async () => {
