@@ -89,8 +89,12 @@ jobs:
         run: |
           tooling="$RUNNER_TEMP/pan527-nss"
           install -d -m 700 "$tooling"
-          curl --retry 2 --retry-max-time 20 --fail --location --silent --show-error \
-            --output "$tooling/nss.deb" "$PAN527_NSS_URL"
+          # Ubuntu primary archive publication of the same pinned binary, not a PPA or a cache.
+          fetch_deb() {
+            curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
+              --output "$tooling/nss.deb" "$1"
+          }
+          fetch_deb "$PAN527_NSS_URL" || fetch_deb 'https://launchpad.net/ubuntu/+archive/primary/+files/libnss3-tools_3.98-1ubuntu0.2_amd64.deb'
           printf '%s  %s\n' "$PAN527_NSS_SHA256" "$tooling/nss.deb" \
             | sha256sum --check -
           dpkg-deb -x "$tooling/nss.deb" "$tooling/extracted"
