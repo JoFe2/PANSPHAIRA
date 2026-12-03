@@ -1,4 +1,5 @@
 import {browserWorkspaceStringValuesV1} from "../../contracts/src/browser-shell-plugin-v1.js";
+export const analysisContextRouteV1 = {path: browserWorkspaceStringValuesV1[89] as string, defaultObject: 'analysis:common-trade-01:stock'};
 import type {BrowserShellPluginV1} from '../../contracts/src/browser-shell-plugin-v1.js';
 import type {BrowserShellFactoryV1} from '../../browser-shell/src/registry-v1.js';
 import type {BrowserContextV1} from '../../browser-shell/src/context-owner-v1.js';
