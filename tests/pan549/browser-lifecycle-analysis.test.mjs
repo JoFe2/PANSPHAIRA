@@ -445,8 +445,19 @@ responsiveTest549('PAN549_RUN86 guided recovery denial keeps honest guidance, al
   f=await nativeViewBrowserFixture546({subjectId:'synthetic:erv-reviewer',humanDecisions:true,agentRuns:true,invoiceNavigation:true,configurationDrafts:true,modelConnections:[]});
   const page=f.page,before=f.business(),taskToggle=page.locator('[id="workspace.mode-task"]'),assistantToggle=page.locator('[id="workspace.mode-assistant"]');
   await page.setViewportSize({width:1586,height:992});await page.goto(f.tls.origin+'/t/tenant-a/workspace');
-  await page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
-  await page.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"]').waitFor({state:'attached'});await page.locator('[id="workspace.appearance"][data-state="READY"]').waitFor({state:'attached'});
+  const contextRoot=page.locator('[id="shell.context-selection"]');
+  try{
+   // RUN86 exercises guided recovery from the native view, not navigation during bootstrap.
+   await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.setup"]').waitFor({state:'attached'});
+   await page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+   await page.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"]').waitFor({state:'attached'});
+   assert.equal(await contextRoot.getAttribute('data-module'),'pan.erv');
+  }catch(error){
+   const states=await page.evaluate(()=>['shell.context-selection','shell.module-view'].map(id=>{const el=document.getElementById(id);return [el?.dataset.state??null,el?.dataset.module??null];}));
+   const reads=f.responses.filter(r=>/\/workspace\/(context-selection|module-view)(\/|$)/.test(r.path)).slice(-12).map(r=>[r.path.split('/workspace/').pop(),r.method,r.status]);
+   throw new Error('RUN86 navigation readback: '+JSON.stringify({states,reads}),{cause:error});
+  }
+  await page.locator('[id="workspace.appearance"][data-state="READY"]').waitFor({state:'attached'});
   // The REAL native task-area contract before the Jarvis profile hides the view (the same
   // registered disclosure opener as #548): real area toggle when visible, THEN the existing
   // module-editor disclosure, THEN the card focus+Enter. No forced click on hidden DOM.

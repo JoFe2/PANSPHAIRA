@@ -11426,7 +11426,7 @@
         {
           "path": "tests/pan549/browser-lifecycle-analysis.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "aa7c13945da53936456923e5bcd4bfde5a0059bd0cc4feff7f028b23e12a9624"
+          "sha256": "a75da08d101c634a5af5963522330e8b319ee66766e23ca26c58db1016dd5d8b"
         },
         {
           "path": "tests/pan549/cohort-analysis.test.mjs",
