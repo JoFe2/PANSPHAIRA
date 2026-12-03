@@ -6,14 +6,13 @@ import { parseBrowserDeepLinkV1, buildBrowserDeepLinkV1, type BrowserDeepLinkV1 
 import type { BrowserErvReadV1 } from "../../contracts/src/browser-erv-read-v1.js";
 import { setupPluginV1, createSetupViewV1 } from "./plugin-setup-v1.js";
 import { ervPluginV1, createErvViewV1, createErvPanelV1, createErvActionV1 } from "./plugin-erv-v1.js";
-import { diagnosticPluginsV1, diagnosticFailingViewV1 } from "./plugin-diagnostics-v1.js";
 import { configurationDraftPluginV1, createConfigurationDraftViewV1 } from "./plugin-configuration-draft-v1.js";
 import { text, type WorkspaceViewApiV1 } from "./api-v1.js";
 import { createWorkspaceProfileEditorV1 } from "./profile-editor-v1.js";
 import type { BrowserProfileReadV1 } from "../../contracts/src/browser-profile-v1.js";
 import { createWorkspaceNotificationsV1 } from "./notifications-v1.js";
 import {knowledgePluginV1} from "./plugin-knowledge-v1.js";
-import { analysisPluginV1, createAnalysisViewV1 } from "./plugin-analysis-v1.js";
+import {composeWorkspaceViewsV1,diagnosticPluginsV1,diagnosticFailingViewV1} from "./plugin-diagnostics-v1.js";
 import { createWorkspaceContextSelectionV1 } from "./context-selection-v1.js";
 import type { createWorkspaceModuleViewEditorV1 } from "./module-view-editor-v1.js";
 import type {WorkspaceDirtyDraftV1,WorkspaceNavigationDriverV1} from './workspace-dirty-draft-v1.js';
@@ -155,7 +154,11 @@ async function start() {
   const diagnostic = document.body.dataset.ownerDiagnosticPlugins === "true" ? diagnosticPluginsV1() : null;
   const configurationEnabled = document.body.dataset.ownerConfigurationDrafts === "true";
   const analysisEnabled = document.body.dataset.ownerAnalysisReader === "true";
-  const plugins = [document.body.dataset.ownerAdministration==="true"?setupPluginV1:{...setupPluginV1,contributions:setupPluginV1.contributions.filter(c=>!c.id.startsWith("pan.setup.administration."))}, ervPluginV1]; if (analysisEnabled) plugins.push(analysisPluginV1); if(document.body.dataset.ownerKnowledgeExplorer==="true"&&contextSelection)plugins.push(knowledgePluginV1); if (configurationEnabled) plugins.push(configurationDraftPluginV1); if (diagnostic) plugins.push(diagnostic.broken, diagnostic.disabled, diagnostic.missing);
+  const factories = new Map<string, BrowserShellFactoryV1<HTMLElement>>([
+    [browserWorkspaceStringValuesV1[112] as string, createSetupViewV1(api)], [browserWorkspaceStringValuesV1[30] as string, createErvViewV1(api)], [browserWorkspaceStringValuesV1[13] as string, createErvPanelV1(api)], [browserWorkspaceStringValuesV1[75] as string, createErvActionV1(api)],
+  ]);
+  const required = [document.body.dataset.ownerAdministration==="true"?setupPluginV1:{...setupPluginV1,contributions:setupPluginV1.contributions.filter(c=>!c.id.startsWith("pan.setup.administration."))}, ervPluginV1,...composeWorkspaceViewsV1(analysisEnabled,{base,context:owner.context,selected:()=>link},factories)];
+  const plugins=[...required]; if(document.body.dataset.ownerKnowledgeExplorer==="true"&&contextSelection)plugins.push(knowledgePluginV1); if (configurationEnabled) plugins.push(configurationDraftPluginV1); if (diagnostic) plugins.push(diagnostic.broken, diagnostic.disabled, diagnostic.missing);
   const diagnosticStates: string[] = [];
   function showStates(message: string,critical=false) {
     widget.dataset.critical=String(critical);
@@ -169,15 +172,11 @@ async function start() {
     const details=document.createElement('details');details.className='workspace-connection-details';details.open=critical;details.append(text('summary',label),text('p',message));widget.replaceChildren(details);
     if(diagnosticStates.length){const list=document.createElement('ul');for(const state of diagnosticStates)list.append(text('li',state));details.append(list);}
   }
-  const factories = new Map<string, BrowserShellFactoryV1<HTMLElement>>([
-    [browserWorkspaceStringValuesV1[112] as string, createSetupViewV1(api)], [browserWorkspaceStringValuesV1[30] as string, createErvViewV1(api)], [browserWorkspaceStringValuesV1[13] as string, createErvPanelV1(api)], [browserWorkspaceStringValuesV1[75] as string, createErvActionV1(api)],
-  ]);
   if(document.body.dataset.ownerKnowledgeExplorer==="true"&&contextSelection){for(const kind of ["VIEW","PANEL"] as const){factories.set(kind==="VIEW"?"pan.knowledge.view":"pan.knowledge.context",{kind,async render({target,signal}){target.append(text("p","Wissensexplorer wird geladen …"));const module=await import(base+"/workspace/knowledge/app.js");if(!signal.aborted&&target.isConnected)module[kind==="VIEW"?"renderWorkspaceKnowledgeViewV1":"renderWorkspaceKnowledgePanelV1"]({target,signal,context:contextSelection,profile:()=>profileEditor,selected:()=>link?.path,renderPanel});}});}}
   if(document.body.dataset.ownerAdministration==='true'&&contextSelection)factories.set('pan.setup.administration.view',{kind:'VIEW',async render({target,signal}){target.append(text('p','Geschützte Administration wird geladen …'));const module=await import(base+'/workspace/administration/app.js');if(!signal.aborted&&target.isConnected)module.renderWorkspaceAdministrationV1({target,signal,context:contextSelection});}});
   if (diagnostic) for (const p of [diagnostic.broken, diagnostic.disabled, diagnostic.missing, diagnostic.incompatible]) factories.set(p.id + ".view", diagnosticFailingViewV1);
   if (configurationEnabled) factories.set(browserWorkspaceStringValuesV1[110] as string, createConfigurationDraftViewV1(owner.context,draft=>{draftOwners.add(draft);return()=>draftOwners.delete(draft);},contextSelection));
   if(configurationEnabled&&contextSelection&&document.body.dataset.ownerConfigurationApplication==='true'){const original=factories.get(browserWorkspaceStringValuesV1[30] as string)!;factories.set(browserWorkspaceStringValuesV1[30] as string,{kind:'VIEW',async render(o){await original.render(o);if(o.signal.aborted)return;const m=await import(base+'/workspace/configuration-editor/app.js');if(!o.signal.aborted&&o.target.isConnected)m.renderConfiguredErvReferenceV1({...o,context:contextSelection});}});}
-  if (analysisEnabled) factories.set(browserWorkspaceStringValuesV1[109] as string, createAnalysisViewV1({ base, context: owner.context, selected: () => link }));
   for (const plugin of plugins) for (const c of plugin.contributions) if (c.kind === browserWorkspaceStringValuesV1[12]) {
     const route = plugin.contributions.find(r => r.kind === "ROUTE" && r.id === c.routeId);
     factories.set(c.factoryId, { kind: browserWorkspaceStringValuesV1[12], render({ target, signal }) {
@@ -192,7 +191,7 @@ async function start() {
   registry = createBrowserShellRegistryV1({ factories, reportFault(fault) { showStates("Pluginfehler: " + fault.outcome + ". Andere Module und Abmelden bleiben bedienbar.",true); } });
   for (const plugin of plugins) {
     const result = registry.register(plugin);
-    if ([setupPluginV1.id, ervPluginV1.id, ...(analysisEnabled ? [analysisPluginV1.id] : [])].includes(plugin.id) && result.outcome !== browserWorkspaceStringValuesV1[21]) throw new Error("WORKSPACE_PLUGIN_REGISTRATION_DENIED");
+    if (required.includes(plugin) && result.outcome !== browserWorkspaceStringValuesV1[21]) throw new Error("WORKSPACE_PLUGIN_REGISTRATION_DENIED");
     if (result.outcome === browserWorkspaceStringValuesV1[152]) diagnosticStates.push("Deaktiviert: " + plugin.id);
     if (result.outcome === browserWorkspaceStringValuesV1[106]) diagnosticStates.push("Fehlende Pflichtabhängigkeit: " + plugin.id);
   }

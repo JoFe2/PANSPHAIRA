@@ -5932,7 +5932,7 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "ce07e2dad6852b7ac76b6ab8ad650af7727635f69f9a4e9e93b681c9cf5c3cd8"
+          "sha256": "632996723609556cdaa600835c8695fb018b9a3644cea5f441dc4c648df0d262"
         }
       ],
       "ownedTests": [
@@ -10141,12 +10141,12 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "6f7b5638188ee4e66aee20fcc52057630dde1c669f9e21e111fd02e57e4cef8b"
+          "sha256": "b2f778191219caf70cf7551c6f16b792ce6ecac3e0e13c7e9cc55a496a252e3f"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
           "role": "SOURCE",
-          "sha256": "e4b0cd19aae52c1fe34365b9acaba780aa4d4bb73f05edadf070188d8a4cd1c0"
+          "sha256": "f8df0aac3545afa629a6a58bd455ffc9a9c0c023d3e02e89f404df7b8142f495"
         },
         {
           "path": "packages/browser-workspace/src/plugin-erv-v1.ts",
@@ -10241,12 +10241,12 @@
         {
           "path": "tests/pan541/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3982df942a6c28b70476c7bb5fcbd4d5b738d438304798ca0e598918d83e96f5"
+          "sha256": "1755d7c5fce1ed3855463cb41a14a166cb79b6ec4ff0b4727b0fd4074c6f1d78"
         },
         {
           "path": "tests/pan541/registry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "5e410fe17025b8e82391874869d01138716544fa30a5b572a4fe949571b1fb0c"
+          "sha256": "66ca94fcfa538411ad6841bacf72da42165f582fddfee6d265b8a79a9dfa5004"
         },
         {
           "path": "tests/pan541/test-runner.test.mjs",
