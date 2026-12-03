@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdtempSync,writeFileSync,readFileSync,statSync,chmodSync,rmSync,symlinkSync,mkdirSync,lstatSync,readdirSync,constants} from 'node:fs';
 import {join} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {execFile,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
@@ -131,6 +131,29 @@ function writeConfig(dir,{origin,credentialFile,receiptDir,expiresAtMs=Date.now(
   return p;
 }
 const CONSENT_ENV={PAN575_LOCAL_MODEL_QUALIFICATION:'REAL_LOCAL_MODEL_RUN_V1'};
+
+test('575 qualification CLI reports token-budget exit, reason and unsettled usage together',async()=>{
+  const peer=await stubProvider(),dir=scratch(),rec=scratch();
+  try{
+    const configPath=writeConfig(dir,{origin:peer.origin,credentialFile:secretFile(dir),receiptDir:rec});
+    const config=JSON.parse(readFileSync(configPath,'utf8'));
+    config.limits.maxTokens=190; // Exactly one scripted response; no second turn.
+    writeFileSync(configPath,JSON.stringify(config));
+    const {error,stdout,stderr}=await new Promise(resolve=>execFile(process.execPath,
+      ['scripts/run-pan575-local-model-qualification.mjs','--config',configPath],
+      {cwd:new URL('../../',import.meta.url),env:{TMPDIR:process.env.TMPDIR,...CONSENT_ENV},timeout:15000},
+      (error,stdout,stderr)=>resolve({error,stdout,stderr})));
+    assert.equal(error?.code,3,stdout+stderr);
+    const receipt=JSON.parse(readFileSync(join(rec,'qualification-receipt.json'),'utf8'));
+    assert.equal(peer.posts(),1);
+    assert.equal(receipt.exitCode,3);
+    assert.equal(receipt.loop.endReason,'LOOP_TOKEN_LIMIT');
+    assert.equal(receipt.loop.usageState,'UNKNOWN_USAGE_RETAINED');
+    assert.equal(receipt.ownerLedger.stateAfterReopen,'UNKNOWN_USAGE');
+    assert.equal(receipt.realModelAcceptance,false);
+    assert.match(stdout,/^PAN575_LOCAL_MODEL_QUALIFICATION exit=3 verdict=REAL_LOCAL_MODEL_TOOL_LOOP_NOT_QUALIFIED inference=UNKNOWN_USAGE reason=LOOP_TOKEN_LIMIT usageState=UNKNOWN_USAGE_RETAINED$/m);
+  }finally{await peer.close();rmSync(dir,{recursive:true,force:true});rmSync(rec,{recursive:true,force:true});}
+});
 
 // run45 durable-accounting fixtures. The tests open their OWN observation
 // context over the SAME test-owned scratch custody root: a fresh protected
