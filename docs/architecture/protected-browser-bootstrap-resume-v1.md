@@ -80,3 +80,24 @@ The existing view shows ARTICLE-A / WH-01 at its explicit historical cutoff
 (2026-06-30T23:59:59+02:00), not necessarily the latest event. This grants no
 writer, KS, usage-insights, or secondary-surface source attachment. Runtime
 read authentication and native projection validation are unchanged.
+
+### Optional public synthetic knowledge example (PAN547, read-only)
+
+Before normal start, the instance owner may place a single-link regular file
+`workspace-knowledge-owner-v1.json` (0600) directly in the owner-private instance
+root (0700). Omit it for an empty knowledge view; remove it and restart to detach.
+A previous edition, foreign identity, different selector or extra field fails
+startup before the listener. There is no file-path, URL, grant or import option.
+
+```json
+{"schemaVersion":"pansphaira.workspace-knowledge/local-curated-read/v1","tenantId":"<exact tenant>","instanceId":"<exact instance>","generation":1,"editionId":"edition:margin-knowledge-2026-09-21","readScope":"knowledge:margin-worked-example"}
+```
+
+Match the exact runtime generation. Only `methods/margin-worked-example.md` from
+the published knowledge-solution edition is exposed: a CC0 synthetic example
+with `CURATED_READ`, not the complete library. The adapter checks both profile
+and raw file digests. The original verified HMI generation is used for effect-free
+preflight; its fixture entries are not returned as knowledge sources on this path.
+Sign in, resume the workspace, open **Wissen und Capability — nur lesen**,
+select the example, inspect source, edition and digest, then run the preflight.
+`PROPOSED` means preparation only: no submission, publication, activation or rights.

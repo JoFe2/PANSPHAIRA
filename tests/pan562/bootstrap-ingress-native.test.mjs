@@ -1,6 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync}from'node:fs';import{join}from'node:path';
 import {bootstrapFixture562,claimBody562}from'./bootstrap-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('knowledge manifest rejects the previous edition, other tenant, wider scope and unsafe file before listen',async()=>{
+ const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');const {nativeFixture527}=await import('../pan527/helpers.mjs');
+ const {mkdirSync,writeFileSync,chmodSync,unlinkSync,symlinkSync}=await import('node:fs');const tls=await nativeFixture527();try{
+  const root=join(tls.root,'knowledge-map-test');mkdirSync(root,{mode:0o700});const identity=tls.tenants[0].identity;
+  const start=()=>createProtectedBrowserBootstrapV1({optIn:true,origin:tls.origin,tls:tls.options.tls,identity,root,subjectId:'owner:local-demo',proofTtlMs:60000,sessionTtlMs:60000});
+  const config=join(root,'workspace-knowledge-owner-v1.json'),map={schemaVersion:'pansphaira.workspace-knowledge/local-curated-read/v1',tenantId:identity.tenantId,instanceId:identity.instanceId,generation:identity.generation,editionId:'edition:margin-knowledge-2026-09-21',readScope:'knowledge:margin-worked-example'};
+  const write=v=>writeFileSync(config,JSON.stringify(v),{mode:0o600});for(const mismatch of [{editionId:'edition:margin-knowledge-2026-09-20'},{tenantId:'other'},{instanceId:'other'},{generation:identity.generation+1},{readScope:'knowledge:policy-exception'},{readScope:['knowledge:margin-worked-example','knowledge:missing-system-context']}]){write({...map,...mismatch});assert.throws(start,/BROWSER_BOOTSTRAP_KNOWLEDGE_OWNER_DENIED/);}
+  write({...map,path:'/arbitrary'});assert.throws(start,/BROWSER_BOOTSTRAP_OWNER_DENIED/);write(map);chmodSync(config,0o644);assert.throws(start,/HOSTED_AUTH_UNAVAILABLE/);unlinkSync(config);symlinkSync('absent',config);assert.throws(start,/BROWSER_BOOTSTRAP_KNOWLEDGE_OWNER_DENIED/);
+ }finally{await tls.close();}
+});
 test('stock attachment refuses a foreign owner, unsafe manifest and mismatched native binding before listen',async()=>{
  const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
  const {nativeFixture527}=await import('../pan527/helpers.mjs');const {mkdirSync,writeFileSync,chmodSync,unlinkSync,symlinkSync}=await import('node:fs');const {execFileSync}=await import('node:child_process');
