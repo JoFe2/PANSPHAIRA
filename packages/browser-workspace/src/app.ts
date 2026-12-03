@@ -12,7 +12,7 @@ import { createWorkspaceProfileEditorV1 } from "./profile-editor-v1.js";
 import type { BrowserProfileReadV1 } from "../../contracts/src/browser-profile-v1.js";
 import { createWorkspaceNotificationsV1 } from "./notifications-v1.js";
 import {knowledgePluginV1} from "./plugin-knowledge-v1.js";
-import {composeWorkspaceViewsV1,diagnosticPluginsV1,diagnosticFailingViewV1} from "./workspace-view-composition-v1.js";
+import {composeWorkspaceViewsV1,diagnosticPluginsV1,diagnosticFailingViewV1} from "./plugin-diagnostics-v1.js";
 import { createWorkspaceContextSelectionV1 } from "./context-selection-v1.js";
 import type { createWorkspaceModuleViewEditorV1 } from "./module-view-editor-v1.js";
 import type {WorkspaceDirtyDraftV1,WorkspaceNavigationDriverV1} from './workspace-dirty-draft-v1.js';

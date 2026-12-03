@@ -2647,7 +2647,7 @@ const pan541Inputs = [
     "SOURCE"
   ],
   [
-    "packages/browser-workspace/src/workspace-view-composition-v1.ts",
+    "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
     "SOURCE"
   ],
   [

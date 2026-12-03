@@ -81,7 +81,7 @@ test("PUI-01-AC04 stale rejected render after module change is discarded instead
 });
 
 test('regular workspace composition pairs the admitted native view with its code-owned factory only',async()=>{
-  const {composeWorkspaceViewsV1}=await import('../../dist/packages/browser-workspace/src/workspace-view-composition-v1.js');
+  const {composeWorkspaceViewsV1}=await import('../../dist/packages/browser-workspace/src/plugin-diagnostics-v1.js');
   const api={base:'/t/tenant-a',context:()=>{throw Error('registration must not read backend context');},selected:()=>null};
   for(const enabled of [false,true]){const factories=new Map();const descriptors=composeWorkspaceViewsV1(enabled,api,factories);
     assert.deepEqual(descriptors.map(p=>p.id),enabled?['pan.analysis']:[]);
