@@ -142,6 +142,14 @@ test('605 separate profile follows the public sign-in address, uses its own resu
    const link=page.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await link.focus();assert.equal(await link.evaluate(el=>el===document.activeElement),true);await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);
    await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-profile-entry-'+width+'.png')});
   }
+  for(const page of [a,b]){
+   const routes=page.getByLabel('Native Referenz',{exact:true});await routes.locator('option').first().waitFor({state:'attached'});
+   assert.deepEqual(await routes.locator('option').evaluateAll(opts=>opts.map(opt=>JSON.parse(opt.value).kind)),['MONITOR']);
+   const pair=page.locator('.surface-browser-pairing'),offer=pair.getByRole('button',{name:'Kopplungscode für Dokument erzeugen',exact:true});
+   assert.equal(await offer.isDisabled(),true,'Monitor-only catalog must not invite a document offer');
+   assert.equal(await pair.getByText('Keine Dokumentreferenz ausgewählt.',{exact:false}).isVisible(),true);
+   assert.equal(await pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true}).isEditable(),true);
+  }
   // The receiver can check a code without a document; neither profile gets a pairing.
   const checkDenied=async(page,status,reason,message)=>{
    const pair=page.locator('.surface-browser-pairing'),input=pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true});

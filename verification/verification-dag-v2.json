@@ -10736,7 +10736,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "d8af6b406dd1fb390cedbb355fbba8ddba037f7370444881b31350f4f702c36b"
+          "sha256": "29c86444a227d2708941938b9c6cf20862b720cc7690638d1cf7154f4e7da32d"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11680,7 +11680,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-browser-pairing-v1.ts",
           "role": "SOURCE",
-          "sha256": "3f2869fe8e5021b624d8321c422796c86b7b2b5fa8f19d94041698a8e1aa9eaa"
+          "sha256": "d38dedac9e5b7baf170e71ec0ba6a8e68442232dfca122eb9ee9a94394250765"
         },
         {
           "path": "src/pan597/native-browser-pairing-v1.mjs",
@@ -11700,7 +11700,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "2095ccbc5e86d075681e01b1980a0efce2577f9d53d0e500fd6fe131e625af4c"
+          "sha256": "c237de52bed8f8fdf1cec392d2eada62d2cdcccb92d1302c7deddd463511771e"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
