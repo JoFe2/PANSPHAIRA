@@ -257,6 +257,18 @@ test('P0 module navigation: regular workspace identifies the active administrati
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('AC05 pending knowledge import: the chosen connection disclosure keeps keyboard focus and operation after failure',{timeout:30000},async()=>{
+ const f=await processBrowserFixture562(),pending=Promise.withResolvers(),release=Promise.withResolvers();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  await p.route('**/workspace/knowledge/app.js',async route=>{pending.resolve();await release.promise;await route.abort('failed');});
+  await p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter');await p.getByText('Wissensexplorer wird geladen …',{exact:true}).waitFor();await pending.promise;
+  const details=p.locator('[id="shell.widgets"] > details.workspace-connection-details'),summary=details.locator('summary');assert.equal(await summary.innerText(),'Verbindung & Status');
+  await summary.press('Enter');assert.ok(await details.evaluate(e=>e.open&&document.activeElement===e.querySelector('summary')));
+  release.resolve();await p.getByText('Pluginansicht konnte nicht gerendert werden.',{exact:true}).waitFor();
+  assert.ok(await summary.evaluate(e=>document.activeElement===e),'module failure displaced the chosen connection disclosure');assert.equal(await summary.innerText(),'Verbindung prüfen');assert.ok(await details.evaluate(e=>e.open));
+  await p.keyboard.press('Enter');assert.equal(await details.evaluate(e=>e.open),false);await p.keyboard.press('Space');assert.ok(await details.evaluate(e=>e.open));assert.deepEqual(f.errors,[]);
+ }finally{release.resolve();await f.close();}
+});
 for(const width of [1440,390])test('AC05 regular workspace: failed knowledge view receives focus and browser Back restores administration at '+width,async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await p.setViewportSize({width,height:900});await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();

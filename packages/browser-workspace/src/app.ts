@@ -158,7 +158,15 @@ async function start() {
   const plugins = [document.body.dataset.ownerAdministration==="true"?setupPluginV1:{...setupPluginV1,contributions:setupPluginV1.contributions.filter(c=>!c.id.startsWith("pan.setup.administration."))}, ervPluginV1]; if (analysisEnabled) plugins.push(analysisPluginV1); if(document.body.dataset.ownerKnowledgeExplorer==="true"&&contextSelection)plugins.push(knowledgePluginV1); if (configurationEnabled) plugins.push(configurationDraftPluginV1); if (diagnostic) plugins.push(diagnostic.broken, diagnostic.disabled, diagnostic.missing);
   const diagnosticStates: string[] = [];
   function showStates(message: string,critical=false) {
-    widget.dataset.critical=String(critical);const details=document.createElement('details');details.className='workspace-connection-details';details.open=critical;details.append(text('summary',critical?'Verbindung prüfen':'Verbindung & Status'),text('p',message));widget.replaceChildren(details);
+    widget.dataset.critical=String(critical);
+    const label=critical?'Verbindung prüfen':'Verbindung & Status';
+    const current=widget.querySelector<HTMLDetailsElement>(':scope > details.workspace-connection-details');
+    const summary=current?.querySelector('summary'), description=current?.querySelector('p');
+    if(summary && description && document.activeElement===summary){
+      // Preserve the active native disclosure and its user-selected open state.
+      summary.textContent=label;description.textContent=message;return;
+    }
+    const details=document.createElement('details');details.className='workspace-connection-details';details.open=critical;details.append(text('summary',label),text('p',message));widget.replaceChildren(details);
     if(diagnosticStates.length){const list=document.createElement('ul');for(const state of diagnosticStates)list.append(text('li',state));details.append(list);}
   }
   const factories = new Map<string, BrowserShellFactoryV1<HTMLElement>>([
