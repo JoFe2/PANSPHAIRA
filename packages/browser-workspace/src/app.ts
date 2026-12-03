@@ -72,7 +72,7 @@ async function start() {
     fitAssistantDock();
   }
   function applyPresentation(value: BrowserProfileReadV1) {
-    const configurationFocus = document.body.dataset.ownerConfigurationDrafts === "true" && document.activeElement instanceof HTMLElement && document.activeElement.closest(".configuration-draft") ? document.activeElement : null;
+    const configurationFocus = configurationEnabled && document.activeElement instanceof HTMLElement && document.activeElement.closest(".configuration-draft") ? document.activeElement : null;
     presentation = value;
     const protectedCompositionOwner=value.catalog.some(c=>c.id==='pan.setup.navigation'&&c.state==='AVAILABLE');
     for (const [id, node] of cards) {
@@ -158,7 +158,15 @@ async function start() {
   const plugins = [document.body.dataset.ownerAdministration==="true"?setupPluginV1:{...setupPluginV1,contributions:setupPluginV1.contributions.filter(c=>!c.id.startsWith("pan.setup.administration."))}, ervPluginV1]; if (analysisEnabled) plugins.push(analysisPluginV1); if(document.body.dataset.ownerKnowledgeExplorer==="true"&&contextSelection)plugins.push(knowledgePluginV1); if (configurationEnabled) plugins.push(configurationDraftPluginV1); if (diagnostic) plugins.push(diagnostic.broken, diagnostic.disabled, diagnostic.missing);
   const diagnosticStates: string[] = [];
   function showStates(message: string,critical=false) {
-    widget.dataset.critical=String(critical);const details=document.createElement('details');details.className='workspace-connection-details';details.open=critical;details.append(text('summary',critical?'Verbindung prüfen':'Verbindung & Status'),text('p',message));widget.replaceChildren(details);
+    widget.dataset.critical=String(critical);
+    const label=critical?'Verbindung prüfen':'Verbindung & Status';
+    const current=widget.querySelector<HTMLDetailsElement>(':scope > details.workspace-connection-details');
+    const summary=current?.querySelector('summary'), description=current?.querySelector('p');
+    if(summary && description && document.activeElement===summary){
+      // Preserve the active native disclosure and its user-selected open state.
+      summary.textContent=label;description.textContent=message;return;
+    }
+    const details=document.createElement('details');details.className='workspace-connection-details';details.open=critical;details.append(text('summary',label),text('p',message));widget.replaceChildren(details);
     if(diagnosticStates.length){const list=document.createElement('ul');for(const state of diagnosticStates)list.append(text('li',state));details.append(list);}
   }
   const factories = new Map<string, BrowserShellFactoryV1<HTMLElement>>([
@@ -243,7 +251,7 @@ async function start() {
     const nativeContextEpoch = activation.nativeContextEpoch;
     const target = document.createElement(browserWorkspaceStringValuesV1[10]); main.append(target); const result = await registry.render(view.id, target);
     if (!activation.live()) return;
-    if (result.outcome !== browserWorkspaceStringValuesV1[118]) { if (result.outcome !== browserWorkspaceStringValuesV1[120]) { target.append(text("p", "Pluginansicht konnte nicht gerendert werden.")); if (nativeContextEpoch !== undefined) contextSelection?.unavailable(nativeContextEpoch); } return; }
+    if (result.outcome !== browserWorkspaceStringValuesV1[118]) { if (result.outcome !== browserWorkspaceStringValuesV1[120]) { target.replaceChildren(text("p", "Pluginansicht konnte nicht gerendert werden.")); if (nativeContextEpoch !== undefined) contextSelection?.unavailable(nativeContextEpoch); if (!main.hidden && document.activeElement === document.body) main.focus(); } return; }
     mountWorkspaceTabs(target);
     // Optional context transport must not hold the existing native actions,
     // deep link, navigation or logout hostage to a slow/failed context request.
@@ -261,7 +269,7 @@ async function start() {
       }
     }
     if (presentation) applyPresentation(presentation);
-    if (activation.live() && target.isConnected && !main.hidden && !element(browserWorkspaceStringValuesV1[217] as string).contains(document.activeElement)) main.focus();
+    if (activation.live() && target.isConnected && !main.hidden && document.activeElement === document.body) main.focus();
     if(native&&readback&&activation.live())return {context:contextSelection!.current(),invoice:readback,root:target,main,isLive:activation.live};
   }
   disposal(); window.addEventListener("hashchange", () => {if(navigation)navigation.hashChange(acceptedHash,()=>{latestActivation=Object.freeze({});},()=>{void activate();});else if(document.body.dataset.ownerInvoiceNavigation==='true'&&(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty()))){history.replaceState(null,'',acceptedHash);widget.textContent='Navigation angehalten: Entwurf behalten. Erst verwerfen oder nativ zurücklesen; kein Retry.';}else void activate();}, { signal: lifetime.signal });
@@ -280,7 +288,7 @@ async function start() {
   profileEditor = await profileReady;
   syncWorkspaceNavigation();
   await moduleViewReady; if(lifetime.signal.aborted)return;
-  if(document.body.dataset.ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(lifetime.signal.aborted)return;surfacesV2=module.createWorkspaceSurfacesV2({sessionId:owner.context().sessionId,container:canvas,main,context:contextSelection,signal:lifetime.signal,dirty:()=>!!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty())),returnToWorkspace:()=>{void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
+  if(document.body.dataset.ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(lifetime.signal.aborted)return;surfacesV2=module.createWorkspaceSurfacesV2({sessionId:owner.context().sessionId,container:canvas,main,context:contextSelection,signal:lifetime.signal,dirty:()=>!!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty())),returnToWorkspace:()=>{main.focus();void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
     latestActivation=Object.freeze({});panelEpoch++;registry.retireAll();invoice=null;actions.replaceChildren();panel.replaceChildren();panel.hidden=true;contextSelection.adoptSurfaceContextV2(projection.routeId,projection.objectId);
     const frame=module.createSurfaceProjectionFrameV2(projection,owner.context().tenantId);
     main.hidden=false;main.replaceChildren(frame);main.dataset.surfaceObjectId=projection.objectId;main.dataset.surfaceProjectionDigest=projection.projectionDigest;document.body.dataset.nativeRevision=String(projection.dataRevision);
