@@ -49,7 +49,7 @@ export function createWorkspaceSurfacesV2(o:{container:HTMLElement;main:HTMLElem
   if(input.value.trim().toLowerCase()!=='einrichtungsstatus anzeigen'){say('Kein passender Monitorauftrag. Verwende „Einrichtungsstatus anzeigen“. Keine Anfrage gesendet.','SURFACE_INTENT_UNRECOGNIZED');return;}
   const matches=[...routes.options].filter(opt=>validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)).kind==='MONITOR');
   if(matches.length!==1||!targets.selectedOptions[0]){say('Monitor oder Zielfläche fehlt. Öffne ein zweites Fenster und aktualisiere die Flächen und Quellen.','SURFACE_INTENT_UNAVAILABLE');return;}
-  routes.value=matches[0]!.value;proposal={route:routes.value,target:targetBinding()};const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+targets.selectedOptions[0].textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED');
+  routes.value=matches[0]!.value;browserPair.sync();proposal={route:routes.value,target:targetBinding()};const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+targets.selectedOptions[0].textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED');
  },{signal:o.signal});
  const history=document.createElement('select'),historyLabel=text('label','Gesendeten Auftrag auswählen');history.id='surface.original';historyLabel.setAttribute('for',history.id);controls.insertBefore(historyLabel,retry);controls.insertBefore(history,retry);retry.disabled=true;
  let readEpoch=0;
@@ -66,6 +66,7 @@ export function createWorkspaceSurfacesV2(o:{container:HTMLElement;main:HTMLElem
  const live=()=>!closed&&!o.signal.aborted&&section.isConnected&&o.main.isConnected;
  const browserPair=createWorkspaceBrowserPairingV1({container:section,signal:o.signal,ready:()=>live()&&!stopped&&!pinned&&!o.dirty()&&!!capability,surfaceId:()=>surface?.surfaceId,selected:()=>validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)),request:body=>o.context.surfaceTransportV2('browser-pair-v1',body,capability),presentationRequest:body=>o.context.surfaceTransportV2('display-session-v1',body,capability)});
  function say(message:string,state:string,besideSend=false){if(!live())return;if(besideSend)send.after(status);else if(status.parentElement===controls)manual.after(status);status.textContent=message;section.dataset.state=state;}
+ routes.addEventListener('change',()=>browserPair.sync(),{signal:o.signal});
  function syncCurrentReference(){const c=o.context.current();currentReference.disabled=!live()||stopped||!surface||!capability||o.dirty()||c?.moduleId!=='pan.erv'||!c.primaryObject;}
  async function chooseCurrentReference(){
   if(choosingCurrentReference||!live()||stopped)return;
@@ -78,7 +79,7 @@ export function createWorkspaceSurfacesV2(o:{container:HTMLElement;main:HTMLElem
    if(!current()||o.dirty())return;
    const matches=available.filter(route=>route.kind==='DOCUMENT'&&route.objectId===captured.primaryObject!.objectId&&route.dataRevision===captured.primaryObject!.revision);
    if(matches.length!==1){say('Der aktuelle ERV-Vorgang ist in dieser nativen Revision nicht als Dokumentreferenz verfügbar. Keine andere Rechnung gewählt.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');return;}
-   const options=available.map(route=>{const option=text('option',route.kind+' · '+route.objectId+' · Datenrevision '+route.dataRevision)as HTMLOptionElement;option.value=JSON.stringify(route);return option;});routes.replaceChildren(...options);routes.value=JSON.stringify(matches[0]!);send.disabled=stopped||!targets.options.length||!routes.options.length;
+   const options=available.map(route=>{const option=text('option',route.kind+' · '+route.objectId+' · Datenrevision '+route.dataRevision)as HTMLOptionElement;option.value=JSON.stringify(route);return option;});routes.replaceChildren(...options);routes.value=JSON.stringify(matches[0]!);browserPair.sync();send.disabled=stopped||!targets.options.length||!routes.options.length;
    say('Aktueller ERV-Vorgang '+captured.primaryObject.objectId+' · Fachversion '+captured.primaryObject.revision+' als Referenz gewählt. Zielfläche und Anzeige separat bestätigen; die Auswahl allein liefert keine Daten.','SURFACE_CURRENT_DOCUMENT_SELECTED');
   }catch{if(current())say('Aktuelle ERV-Referenz nicht nativ bestätigt. Keine automatische Auswahl oder Anzeige.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');}
   finally{choosingCurrentReference=false;}
@@ -108,7 +109,7 @@ export function createWorkspaceSurfacesV2(o:{container:HTMLElement;main:HTMLElem
    const confirmed=c.routes.map(validateWorkspaceSurfaceRouteV2),selected=targets.value,chosen=routes.value?validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)):null;
    const targetOptions=rows.filter(s=>s.surfaceId!==surface!.surfaceId&&s.available).map(s=>{const name=labelRead.labels.find(n=>n.surfaceId===s.surfaceId&&n.connectionEpoch===s.connectionEpoch)?.label;const opt=text('option',(name?name+' · ':'')+s.surfaceId+' · Verbindung '+s.connectionEpoch+(s.pinned?' · gepinnt':'')+(s.dirty?' · Entwurf':''))as HTMLOptionElement;opt.value=s.surfaceId;opt.dataset.surface=JSON.stringify(s);opt.selected=s.surfaceId===selected;return opt;});
    const routeOptions=confirmed.map(r=>{const opt=text('option',r.kind+' · '+r.objectId+' · Datenrevision '+r.dataRevision)as HTMLOptionElement;opt.value=JSON.stringify(r);opt.selected=chosen?.routeId===r.routeId&&chosen.objectId===r.objectId;return opt;});
-   targets.replaceChildren(...targetOptions);routes.replaceChildren(...routeOptions);applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
+   targets.replaceChildren(...targetOptions);routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
    analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
    if(section.dataset.state==='SURFACE_CATALOG_DENIED')say('Flächen und Quellen nativ bestätigt.','SURFACE_READY');return true;
   }catch{if(current()){analysisAvailability.textContent='';send.disabled=true;say('Flächen-/Quellenkatalog nicht bestätigt.','SURFACE_CATALOG_DENIED');}return false;}
