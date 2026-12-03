@@ -2,6 +2,39 @@ import test from 'node:test';import assert from'node:assert/strict';import{readF
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('595 AC04 lost native monitor acceptance survives regular process restart and authenticated session renewal without redispatch', {timeout:45000}, async()=>{
+ const f=await processBrowserFixture562({restartable:true});let cdp,releaseLoad;
+ try{
+  const p=f.page,area=p.locator('.workspace-surfaces'),ops=[];
+  f.context.on('request',req=>{const op=req.url().split('/workspace/surfaces/')[1];if(['accept','ack','read'].includes(op))ops.push({op,id:req.postDataJSON().commandId});});
+  const enter=()=>p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const session=()=>p.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(r.status!==200)throw Error('No current session');return (await r.json()).sessionId;});
+  await login(p,f,f.grants[0].grant);await enter();const firstSession=await session();
+  await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const popup=f.context.waitForEvent('page');await area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const target=await popup;
+  await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  const load=Promise.withResolvers(),gate=Promise.withResolvers();releaseLoad=gate.resolve;
+  await target.route('**/workspace/surfaces/load',async route=>{load.resolve();await gate.promise;await route.abort().catch(()=>{});});
+  await area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true}).fill('Einrichtungsstatus anzeigen');await area.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();
+  cdp=await f.context.newCDPSession(p);await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*/workspace/surfaces/accept',requestStage:'Response'}]});
+  const paused=new Promise(r=>cdp.once('Fetch.requestPaused',r));const click=area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click();const ev=await paused;
+  assert.equal(ev.responseStatusCode,200);const body=await cdp.send('Fetch.getResponseBody',{requestId:ev.requestId});const row=JSON.parse(Buffer.from(body.body,body.base64Encoded?'base64':'utf8'));const original=JSON.parse(ev.request.postData);
+  assert.equal(original.routeId,'pan.setup.monitor.v2');assert.deepEqual(row.originalCommand,original);assert.equal(row.commandId,original.commandId);assert.equal(row.status,'ACCEPTED');assert.equal(row.render,null);
+  await cdp.send('Fetch.failRequest',{requestId:ev.requestId,errorReason:'Failed'});await click;await p.locator('.workspace-surfaces[data-state="SURFACE_ACCEPT_UNKNOWN"]').waitFor();await load.promise;await cdp.detach();cdp=null;
+  // Pre-session-binding storage contains the authentic proof and original, but no sessionId.
+  await p.evaluate(id=>{const key='pan597.surface.v2:'+location.origin+location.pathname,record=JSON.parse(sessionStorage.getItem(key));if(!record.sessionId||!record.surfaceProof||!record.originals.some(c=>c.commandId===id))throw Error('Missing authentic stored command');delete record.sessionId;if(Object.keys(record).sort().join(',')!=='localGeneration,originals,pinned,surfaceId,surfaceProof')throw Error('Legacy PAN597 record shape changed');sessionStorage.setItem(key,JSON.stringify(record));},original.commandId);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.restart();assert.deepEqual(f.exits,[{code:0,signal:null}]);assert.equal(f.grants.at(-1).purpose,'RESUME');releaseLoad();await target.unroute('**/workspace/surfaces/load');
+  await login(p,f,f.grants.at(-1).grant);const registration=p.waitForResponse(r=>r.url().endsWith('/surfaces/register'));await enter();assert.notEqual(await session(),firstSession);
+  const registered=await registration;assert.equal(registered.status(),200);const payload=registered.request().postDataJSON();assert.equal(payload.previousSurfaceId,null);assert.equal(payload.previousProof,null);
+  assert.notEqual((await registered.json()).surfaceId,original.sourceSurfaceId);
+  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});await picker.locator('option[value="'+original.commandId+'"]').waitFor({state:'attached'});
+  await p.locator('.workspace-surfaces[data-delivery="OUTCOME_UNCONFIRMED"]').waitFor();
+  const [response]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')&&r.request().postDataJSON().commandId===original.commandId),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);
+  assert.equal(response.status(),200);const read=await response.json();assert.deepEqual(read.originalCommand,original);assert.equal(read.status,'OUTCOME_UNCONFIRMED');assert.equal(read.task.state,'OUTCOME_UNCONFIRMED');assert.equal(read.render,null);
+  assert.deepEqual(ops.filter(x=>x.op==='accept'),[{op:'accept',id:original.commandId}]);assert.equal(ops.filter(x=>x.op==='ack').length,0);assert.equal(await target.locator('[data-surface-render-v2="true"]').count(),0);
+ }finally{releaseLoad?.();await cdp?.detach().catch(()=>{});await f.close();}
+});
 test('595 manual target navigation takes precedence over a delayed real render acknowledgement',{timeout:45000},async()=>{
  const f=await processBrowserFixture562();let cdp,paused;
  try{
