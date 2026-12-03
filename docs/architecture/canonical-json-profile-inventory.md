@@ -605,3 +605,21 @@ repository-integrity owner. The only new checksum path is
 counts remain 353 imports in 352 files. V113 advances only the generator
 profile and its byte obligation; historical migrations and public membership
 are unchanged.
+
+## PR739: local KS321 recipient registration
+
+The existing roots and extensions admit one additional scanned file,
+`tests/pan607/ks321-local-preview.test.mjs`: 1318 files scanned. All eight
+new ledger paths are listed below; 2881 entries, all distinct. The Markdown
+document does not match a scanned extension and `dependencies/` is outside
+the scan roots. Imports remain 353 sites in 352 files. No profile migration
+or change to the immutable base obligations.
+
+- `dependencies/ks321-local-recipient-v1/LICENSE`
+- `dependencies/ks321-local-recipient-v1/NOTICE`
+- `dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs`
+- `dependencies/ks321-local-recipient-v1/assistant-foundation/core-contracts.mjs`
+- `dependencies/ks321-local-recipient-v1/canonical-json.js`
+- `dependencies/ks321-local-recipient-v1/pair-lock.json`
+- `docs/architecture/ks321-local-preview-recipient.md`
+- `tests/pan607/ks321-local-preview.test.mjs`

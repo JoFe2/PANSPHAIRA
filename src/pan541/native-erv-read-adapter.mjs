@@ -4,6 +4,12 @@ import { evaluatePan516ProcurementLiabilitySnapshot } from "../procurement-434/b
 import { validateBrowserErvReadV1 } from "../../dist/packages/contracts/src/browser-erv-read-v1.js";
 
 const owned = new WeakMap();
+const syntheticBindings = new WeakMap();
+export function ks321SyntheticBinding(reader) {
+  const check = syntheticBindings.get(reader);
+  if (!check) throw Error('KS321_SYNTHETIC_SOURCE_DENIED');
+  return check();
+}
 const unconfigured = new WeakSet();
 export const isUnconfiguredNativeErvReaderV1 = reader => unconfigured.has(reader);
 const invoiceIds = new Set(["AP-PAN516-MATCHED-01", "AP-PAN516-PARTIAL-01"]);
@@ -78,6 +84,11 @@ export function createNativeErvReadAdapterV1(options) {
       if (new Set(invoices.map(value => value.revision)).size !== 1) throw new Error("ERV_OBJECT_REVISION_STALE");
       return Object.freeze(invoices.filter(value => value.invoiceId.includes(request.query)));
     },
+  });
+  syntheticBindings.set(reader, () => {
+    const {binding} = readPan516Procurement({root});
+    if (binding.scope !== 'LOCAL_SYNTHETIC_DISPOSABLE' || JSON.stringify(binding) !== initialBinding) throw Error('KS321_SYNTHETIC_SOURCE_DENIED');
+    return createHash('sha256').update(initialBinding).digest('hex');
   });
   owned.set(reader, tenantId); return reader;
 }

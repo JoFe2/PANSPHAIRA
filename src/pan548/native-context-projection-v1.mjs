@@ -4,7 +4,11 @@ import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js
 import {createNativeWorkspaceUiTaskReadbackV2,nativeWorkspaceUiTaskOwnerConnectionV2,uiTaskClosedV2,uiTaskDigestV2} from './native-ui-task-projection-v2.mjs';
 import {nativeUiContextTaskCoreV1} from './native-context-journal-v1.mjs';
 import {workspaceInvocationPolicyRefV1} from './native-model-free-invocations-v1.mjs';
-import {isNativeWorkspaceContextSelectionV1} from './native-context-selection.mjs';
+import {join} from 'node:path';
+import {realpathSync,statSync,readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {ks321SyntheticBinding} from '../pan541/native-erv-read-adapter.mjs';
+import {isNativeWorkspaceReaderContextSelectionV1,isNativeWorkspaceContextSelectionV1} from './native-context-selection.mjs';
 import {createNativeUiContextCheckpointsV1} from './native-context-checkpoints-v1.mjs';
 const owned=new WeakMap(),constraints=Object.freeze({localOnly:true,noSend:true,personalSave:false,sharedPublish:false});
 function immutable(value){if(value&&typeof value==='object'){for(const child of Object.values(value))immutable(child);Object.freeze(value);}return value;}
@@ -221,11 +225,83 @@ export function createNativeWorkspaceContextProjectionV1(options){
   previewProducerBatch(headers,value){return t.transaction(()=>previewProducerBatchInsideOwnerTransaction(headers,value));},reconcile,
   resolveProof(headers,value){const a=leading(headers);const c=uiTaskClosedV2(value,['schemaVersion','taskId','proofRef'],'CONTEXT_PROOF_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/resolve-proof/v1')throw Error('CONTEXT_PROOF_INPUT_DENIED');const intent=t.db.prepare("SELECT * FROM workspace_ui_context_outbox_v1 WHERE principal_digest=? AND task_id=? AND kind='INTENT_ACCEPTED' ORDER BY seq LIMIT 1").get(a.digest,c.taskId);if(!intent||intent.privacy_epoch!==a.privacy.privacy_epoch)throw Error('CONTEXT_PROOF_RETIRED_OR_UNREGISTERED');j.origin(a,t.readRow(c.taskId));return immutable(j.resolveProof(headers,c.taskId,c.proofRef));},
   audit(headers,value){if(closed||t.closed())throw Error('CONTEXT_PROJECTION_OWNER_CLOSED');const c=uiTaskClosedV2(value,['schemaVersion','taskId'],'CONTEXT_AUDIT_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/audit/v1')throw Error('CONTEXT_AUDIT_INPUT_DENIED');return j.audit(headers,c.taskId);},
-  prepare:checkpoints.prepare,checkResult:checkpoints.checkResult,correct:checkpoints.correct,revoke:checkpoints.revoke,providerSwitch:checkpoints.providerSwitch,checkpoint:checkpoints.read,
+  prepare:checkpoints.prepare,checkResult:checkpoints.checkResult,correct:checkpoints.correct,revoke:checkpoints.revoke,providerSwitch:checkpoints.providerSwitch,
+  // The existing authenticated /read route accepts only these owner request contracts.
+  checkpoint(headers,value){return value?.schemaVersion==='pansphaira.workspace-context-projection/history-request/v1'?owner.history(headers,value):checkpoints.read(headers,value);},
   close(){closed=true;owned.delete(owner);},
- });owned.set(owner,{binding:sessions.binding,contextSelection,tasks,connection:checkpoints});return owner;
+ });owned.set(owner,{binding:sessions.binding,contextSelection,tasks,connection:checkpoints,
+   ks321:{t,sessions,current(headers,seq){const source=previewProducerSource(headers);
+     const result=previewProducerFact(headers,source,seq);
+     if(result.availability!=='AVAILABLE')throw Error('KS321_PREVIEW_UNAVAILABLE');
+     return {actor:source.a,fact:result.fact};}}});return owner;
 }
 export function nativeWorkspaceContextRequestConnectionV1(owner,binding){const x=owned.get(owner);if(!x||canonicalJson(x.binding)!==canonicalJson(binding))throw Error('CONTEXT_REQUEST_OWNER_DENIED');return Object.freeze({acceptRequestBytes:x.connection.acceptRequestBytes});}
+
+// Private synchronous handoff. No issued permit, source bytes, or session credentials
+// leave this call stack. Neither the ordinary source DTO nor noSend is reclassified.
+const permits = new WeakMap();
+export function redeemKs321LocalRead(permit, recipient) {
+ const p=permits.get(permit);
+ if(!p || !p.isRecipient(recipient)) throw Error('KS321_RECIPIENT_DENIED');
+ permits.delete(permit);
+ return p.access;
+}
+
+export async function openNativeKs321PreviewV1(options) {
+ const {optIn,projection,reader,ownerSequence}=uiTaskClosedV2(options,['optIn','projection','reader','ownerSequence'],'KS321_CONFIG_DENIED');
+ const owner=owned.get(projection);
+ if(optIn!==true || !owner || !Number.isSafeInteger(ownerSequence) || ownerSequence<1 ||
+    !isNativeWorkspaceReaderContextSelectionV1(owner.contextSelection,owner.binding,reader)) throw Error('KS321_CONFIG_DENIED');
+ const {t,current}=owner.ks321;
+ const parent=realpathSync(t.root),initial=statSync(parent,{bigint:true});
+ if(parent!==t.root || !initial.isDirectory())throw Error('KS321_ROOT_DENIED');
+ const root=join(parent,'ks321-single-preview'); // no caller-selected recipient or path
+ const lock=JSON.parse(readFileSync(new URL('../../dependencies/ks321-local-recipient-v1/pair-lock.json',import.meta.url),'utf8'));
+ // The reviewed installation supplies these fixed code paths. Never discover a
+ // producer/recipient from a request or accept its claimed checksum as a pin.
+ for(const path of ['src/pan548/native-context-projection-v1.mjs','src/pan541/native-erv-read-adapter.mjs',
+   'dependencies/ks321-local-recipient-v1/canonical-json.js','dependencies/ks321-local-recipient-v1/assistant-foundation/core-contracts.mjs',
+   'dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs']){
+   const actual=createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex');
+   if(actual!==lock.files[path])throw Error('KS321_PAIR_PIN_DENIED');
+ }
+ const peer=await import('../../dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs');
+ const receive=await peer.loadKs321LocalRecipient();
+ const artifactDigest='sha256:'+lock.files['src/pan548/native-context-projection-v1.mjs'];
+ function run(operation,headers){
+  if(owned.get(projection)!==owner)throw Error('KS321_SOURCE_RETIRED');
+  return t.transaction(()=>{
+   const permit=Object.freeze({});
+   function currentEvent(){
+    const dir=statSync(parent,{bigint:true});
+    if(realpathSync(parent)!==parent || dir.dev!==initial.dev || dir.ino!==initial.ino)throw Error('KS321_ROOT_DENIED');
+    const {actor,fact:f}=current(headers,ownerSequence);
+    if(actor.p.subjectId!=='synthetic:erv-reviewer')throw Error('KS321_SYNTHETIC_PRINCIPAL_DENIED');
+    // The original preview's native context must still belong to this same
+    // source, task and authenticated tab. Neither a synthetic caller label
+    // nor the candidate's noSend fields attest a synthetic leading store.
+    const original=JSON.parse(t.readRow(f.taskId).original_command);
+    owner.contextSelection.verify(headers,original.request.context);
+    const sourceEpoch=uiTaskDigestV2({binding:owner.binding,syntheticBinding:ks321SyntheticBinding(reader),
+     boot:f.appendClock.sourceBootEpoch,privacyEpoch:f.privacyEpoch,principalDigest:actor.digest});
+    const payload={schemaVersion:'kaleidosphere.agent-process/action-observation/v1',
+     scope:{tenantId:actor.p.tenantId,principalDigest:actor.digest,privacyEpoch:f.privacyEpoch},
+     source:{sourceId:'pan548.signed-native-context-outbox/v1',sourceEpoch,eventDigest:f.eventDigest,sourceTimeMs:f.appendClock.sourceTimeMs},
+     action:{taskId:f.taskId,stepId:f.stepId,attempt:f.attempt,capability:f.capability,taskRevision:f.taskRevision},mode:'PREVIEW',phase:f.phase,
+     result:{resultPhase:f.resultPhase,proofRef:f.proof.proofRef,proofKind:f.proof.issuerKind},readbackRef:f.taskId,
+     processFacts:'NOT_OBSERVED',humanFacts:'NOT_OBSERVED',grantFacts:'NOT_OBSERVED'};
+    return {schemaVersion:'chimpmaera.bi/event-envelope/v1',eventId:`pan697:${f.ownerSequence}:${f.eventDigest}`,streamId:'ks321-local-preview',
+     eventType:'pan.workspace.action.observed',channel:'durable',seq:1,occurredAt:new Date(f.appendClock.sourceTimeMs).toISOString(),
+     correlationId:f.runId,causationId:null,version:{schemaVersion:'chimpmaera.bi/version-identity/v1',contract:'workspace-action-observation',version:'v1',
+      producer:{id:'pan697.ks321.local-preview',version:'1.0.0',artifactDigest}},sensitivity:{dataClass:'internal',categories:['none'],redaction:'none'},
+     payload,payloadDigest:'sha256:'+uiTaskDigestV2(payload),ignorable:false};
+   }
+   permits.set(permit,{isRecipient:peer.isKs321LocalRecipient,access:{root,operation,current:currentEvent}});
+   try{return receive(permit);}finally{permits.delete(permit);}
+  });
+ }
+ return Object.freeze({import:headers=>run('import',headers),read:headers=>run('read',headers)});
+}
 
 export const isNativeWorkspaceContextProjectionV1=(owner,binding,contextSelection)=>owned.has(owner)&&canonicalJson(owned.get(owner).binding)===canonicalJson(binding)&&owned.get(owner).contextSelection===contextSelection;
 
