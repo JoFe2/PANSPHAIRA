@@ -110,7 +110,7 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    const targetOptions=rows.filter(s=>s.surfaceId!==surface!.surfaceId&&s.available).map(s=>{const name=labelRead.labels.find(n=>n.surfaceId===s.surfaceId&&n.connectionEpoch===s.connectionEpoch)?.label;const opt=text('option',(name?name+' · ':'')+s.surfaceId+' · Verbindung '+s.connectionEpoch+(s.pinned?' · gepinnt':'')+(s.dirty?' · Entwurf':''))as HTMLOptionElement;opt.value=s.surfaceId;opt.dataset.surface=JSON.stringify(s);opt.selected=s.surfaceId===selected;return opt;});
    const routeOptions=confirmed.map(r=>{const opt=text('option',r.kind+' · '+r.objectId+' · Datenrevision '+r.dataRevision)as HTMLOptionElement;opt.value=JSON.stringify(r);opt.selected=chosen?.routeId===r.routeId&&chosen.objectId===r.objectId;return opt;});
    targets.replaceChildren(...targetOptions);routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
-   analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
+   analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':document.body.dataset.ownerAnalysisReader==='true'?'Keine Analysequelle für die Zweitfläche freigegeben.':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
    if(section.dataset.state==='SURFACE_CATALOG_DENIED')say('Flächen und Quellen nativ bestätigt.','SURFACE_READY');return true;
   }catch{if(current()){analysisAvailability.textContent='';send.disabled=true;say('Flächen-/Quellenkatalog nicht bestätigt.','SURFACE_CATALOG_DENIED');}return false;}
  }
