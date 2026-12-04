@@ -9,14 +9,14 @@ import {request527} from '../pan527/helpers.mjs';
 function deferred(timeout=0){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});const clock=timeout?setTimeout(()=>reject(new Error('PAN549_HELD_NATIVE_READ_OBSERVER_DEADLINE')),timeout):null;void promise.then(()=>{if(clock)clearTimeout(clock);},()=>{if(clock)clearTimeout(clock);});return {promise,resolve,reject};}
 // Only the compiled-in composition is extended for this browser case. The real shell source,
 // protected document, session and data endpoints are unchanged. No new native context grant.
-async function inspectionAsset(){
+async function inspectionAsset(available=true){
  const {build}=await import('esbuild');const {dirname}=await import('node:path');
  const source=`if(analysisEnabled){
   const id='pan.inspection',route=id+'.route',path='/workspace/inspection',objectId='AP-PAN516-MATCHED-01';let verified=null;
   const c=(kind,slot,key)=>({id:id+'.'+key,kind,slot,factoryId:id+'.'+key,routeId:route,path:null,label:'Gebundene Prüfstrecke'});
   admitted.push({schemaVersion:'pansphaira.browser-plugin/v1',id,version:'1.0.0',shellVersion:'1.0.0',enabled:true,trustBoundary:'TRUSTED_IN_PROCESS_CODE_OWNED_FACTORIES',needs:{data:[],rights:[],context:['tenantId','sessionId'],dependencies:[]},contributions:[
    {id:route,kind:'ROUTE',slot:'shell.routes',factoryId:null,routeId:route,path,label:'Gebundene Prüfstrecke'},c('VIEW','shell.main','view'),c('NAVIGATION','shell.navigation','navigation'),c('ACTION','shell.actions','action'),c('PANEL','shell.panels','panel')]});
-  factories.set(id+'.view',{kind:'VIEW',objectRoute:{defaultObject:objectId},currentObject:()=>verified,async render({target,signal}){
+  factories.set(id+'.view',{kind:'VIEW',available:()=>${available},objectRoute:{defaultObject:objectId},currentObject:()=>verified,async render({target,signal}){
    verified=null;const ctx=api.context();target.textContent='Prüfobjekt: '+String(ctx.objectId);if(ctx.objectId!==objectId)return;
    const r=await fetch(api.base+'/workspace/erv?objectId='+encodeURIComponent(objectId),{signal});if(!r.ok||signal.aborted)return;
    const v=await r.json();if(signal.aborted||api.context()!==ctx||v.invoiceId!==objectId||v.tenantId!==ctx.tenantId)return;
@@ -26,13 +26,20 @@ async function inspectionAsset(){
  }`;
  const built=await build({entryPoints:['packages/browser-workspace/src/app.ts'],write:false,bundle:true,format:'esm',target:'es2022',plugins:[{name:'inspection-composition',setup(b){b.onLoad({filter:/plugin-diagnostics-v1\.ts$/},a=>{const original=readFileSync(a.path,'utf8');assert.equal(original.split('return admitted;').length,2);return {contents:original.replace('return admitted;',source+'\nreturn admitted;'),loader:'ts',resolveDir:dirname(a.path)};});}}]});return built.outputFiles[0].text;
 }
-for(const enabled of [true,false])test('AC02 additional compiled route: object, action, deep link and panel via registered slots; admitted='+enabled,async()=>{
+for(const [enabled,available] of [[true,true],[false,true],[true,false]])test('AC02 additional compiled route: object, action, deep link and panel via registered slots; admitted='+enabled+' available='+available,async()=>{
  const f=await browserFixture549({analysis:enabled,surfaces:true});let live;
- try{live=await launch549(f);const page=await live.context.newPage();const asset=await inspectionAsset();
+ try{live=await launch549(f);const page=await live.context.newPage();const asset=await inspectionAsset(available);
   await page.route('**/workspace/app.js',async route=>{const original=await request527(f.tls,new URL(route.request().url()).pathname,await route.request().allHeaders());assert.ok(original.tlsAuthorized);assert.equal(original.status,200);assert.equal(original.body,readFileSync('dist/browser-workspace/app.js','utf8'));await route.fulfill({status:200,contentType:'text/javascript',body:asset});});
   await start549(page,f);const nav=page.locator('button[data-workspace-module="/workspace/inspection"]');
   if(!enabled){assert.equal(await nav.count(),0);await page.evaluate(()=>location.hash='#/workspace/inspection');await page.getByRole('heading',{name:'Deep Link verweigert'}).waitFor();return;}
   await page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();await page.getByRole('button',{name:'Informationspanel zum aktuellen Vorgang öffnen',exact:true}).click();await page.locator('[id="shell.panels"] h2').waitFor();
+  if(!available){
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));const erv=page.locator('button[data-workspace-module="/workspace/erv"]'),action=page.getByRole('link',{name:'Deep Link zum aktuellen Rechnungsvorgang'}),panel=page.locator('[id="shell.panels"]');await action.waitFor();assert.equal(await erv.getAttribute('aria-current'),'page');
+   await nav.press('Enter');await page.waitForFunction(()=>location.hash==='#/workspace/inspection');
+   const stale=()=>page.evaluate(()=>({invoice:!!document.querySelector('main [data-invoice-reference]'),action:!!document.querySelector('[id="shell.actions"] a'),panel:!!document.querySelector('[id="shell.panels"] h2'),ervActive:document.querySelector('button[data-workspace-module="/workspace/erv"]')?.getAttribute('aria-current')==='page'}));
+   await page.getByRole('heading',{name:'Ansicht nicht verfügbar',exact:true}).waitFor();assert.deepEqual(await stale(),{invoice:false,action:false,panel:false,ervActive:false},'unavailable view retained the previous invoice');await page.locator('[id="shell.context-selection"][data-state="CONTEXT_UNAVAILABLE"]').waitFor({state:'attached'});assert.equal(await page.locator('body').getAttribute('data-native-revision'),null);assert.equal(await panel.isVisible(),false);assert.equal(await page.locator('[id="workspace.section-name"]').innerText(),'Ansicht nicht verfügbar');
+   const fresh=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')&&r.request().method()==='GET');await page.goBack();assert.equal((await fresh).status(),200);await action.waitFor();assert.equal(await erv.getAttribute('aria-current'),'page');await page.getByRole('button',{name:'Einrichtung und Betriebszustand',exact:true}).click();await page.locator('[data-backend="setup"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.deepEqual(errors,[]);f.unchanged();return;
+  }
   const response=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')&&r.request().method()==='GET');await nav.press('Enter');const native=await response;assert.equal(native.status(),200);const row=await native.json();
   await page.getByText('Prüfobjekt: '+row.invoiceId+' r'+row.revision,{exact:true}).waitFor();await page.locator('[id="shell.panels"]').getByText('Prüfkontext '+row.invoiceId,{exact:true}).waitFor();
   await page.locator('[id="shell.context-selection"][data-state="CONTEXT_UNAVAILABLE"]').waitFor({state:'attached'});

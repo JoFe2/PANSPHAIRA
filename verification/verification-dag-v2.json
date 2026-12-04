@@ -10141,7 +10141,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "23f17a966089d6c47f776395d5a4842d369f0a1d6cf67f96d00326e35dc816e3"
+          "sha256": "ed4a025d558d092f87f3109debd576b2fecd9046e106c3efd01be2b3f33cb287"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
@@ -11426,7 +11426,7 @@
         {
           "path": "tests/pan549/browser-lifecycle-analysis.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "eea61f9b3e81f9048c685e500f607094c88bf4eb25d2dd3d315f7a50cc77b594"
+          "sha256": "f749962c028af3cc73f780e3c9bb9b8b6f7de4e53cb88d985648e0f7b2118689"
         },
         {
           "path": "tests/pan549/cohort-analysis.test.mjs",

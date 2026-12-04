@@ -221,19 +221,20 @@ async function start() {
     const invocation = Object.freeze({}); latestActivation = invocation;
     if(native)contextSelection?.beginTarget();else contextSelection?.retire();
     acceptedHash=location.hash||browserWorkspaceStringValuesV1[90] as string;
-    const current = owner.context(); let selected: BrowserDeepLinkV1;
-    try { selected = parseBrowserDeepLinkV1(location.hash || browserWorkspaceStringValuesV1[90] as string, current, registry.routes().filter(r => r.state === browserWorkspaceStringValuesV1[21]).map(r => r.path!)); }
-    catch {
+    const current = owner.context(); let selected: BrowserDeepLinkV1|undefined;
+    try { selected = parseBrowserDeepLinkV1(acceptedHash, current, registry.routes().filter(r => r.state === browserWorkspaceStringValuesV1[21]).map(r => r.path!)); } catch { /* Invalid links and unavailable views both retire the previous route. */ }
+    const [view]=registry.routeSlots(selected?.path,'VIEW');
+    if(!selected||!view){
+      link=null;delete workspaceFlags().workspaceRoute;delete workspaceFlags().nativeRevision;
+      const heading=selected?'Ansicht nicht verfügbar':'Deep Link verweigert';element('workspace.section-name').textContent=taskMode.textContent=heading;
       owner.switchContext({ ...current, objectId: null, revision: current.revision + 1 }); disposal();
       const activation = captureActivation(invocation); if (!activation.live()) return;
-      void notifications?.refresh();
-      main.hidden = false;
-      main.append(text("h1", "Deep Link verweigert"), text("p", "Route, Tenant, Session, Objektparameter oder Version sind nicht gültig. Keine Anfrage an einen fremden Tenant."));
-      showStates("Deep Link verweigert — terminaler Zustand. Persönliche Hinweise werden unabhängig mit der aktuellen Session geprüft.",true);
-      await renderNavContributions(activation);
-      return;
+      if(contextSelection)contextSelection.unavailable(contextSelection.epoch());
+      workspaceFlags().contextRevision=String(activation.binding.revision);mobileArea('TASK',false);
+      void notifications?.refresh();denyNotice(heading,'Keine Vorgangsdaten angezeigt. Anderes Modul wählen oder im Browser zurückgehen.');showStates(heading,true);
+      await renderNavContributions(activation);if(activation.live()&&document.activeElement===document.body)main.focus();return;
     }
-    link=selected;const [view]=registry.routeSlots(selected.path,'VIEW');if(!view)throw Error('WORKSPACE_VIEW_MISSING');
+    link=selected;
     if(workspaceFlags().ownerAdministration==='true'){const heading=document.querySelector('header strong'),description=document.querySelector('header p');if(heading)heading.textContent='PanSphaira';if(description)description.textContent=view.headerDescription??'Gemeinsamer Arbeitsplatz · native Fachansichten';}
     const behavior=view.objectRoute;const routeLabel=workspaceNavigationPresentationV1(view.pluginId,view.routeId,view.label).label;element('workspace.section-name').textContent=routeLabel;workspaceFlags().workspaceRoute=selected.path;taskMode.textContent=behavior?.taskLabel??routeLabel;
     targetTransition=!!native;try{owner.switchContext({ ...current, objectId: behavior?selected.objectId??behavior.defaultObject:null, revision: current.revision + 1 });}finally{targetTransition=false;}disposal();
