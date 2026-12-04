@@ -10736,7 +10736,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "335d61312c57874586a48c3f72edf7a0cdf5dbc9ea33e4f329e745c8f29e1fef"
+          "sha256": "b664b07433183c54f7f617e5aa11674863f07676599876a8f8b18735b3640d2e"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11700,12 +11700,12 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "9b0d3f78367a3f4c93fc3e1f4cf5128d65b9c54bbe0bad09973fef43786d14ef"
+          "sha256": "876c97f6035a96c068f9c2347858c19c621b6b1318240af8c5bf513348e3219d"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
           "role": "SOURCE",
-          "sha256": "c8b9b3711f4700e34c8b287e34d5f541640edfe4bb133d21444822765bfe506b"
+          "sha256": "1c765a11532fa6fe1d42b0fbfb270fe2cc568f06dbe8f3527ccddf8ebe445532"
         },
         {
           "path": "src/pan546/native-surface-projection-v2.mjs",
