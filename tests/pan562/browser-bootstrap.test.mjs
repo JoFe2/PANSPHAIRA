@@ -1,6 +1,31 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('540 saved draft: stale verify gives manual recovery only; reload, administration and Back reread revision one',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page, button=name=>p.getByRole('button',{name,exact:true}), panel=p.locator('[id="shell.agent-panel"]');
+  const route=path=>'/t/tenant-a/workspace/'+path;
+  const response=(path,method)=>p.waitForResponse(r=>new URL(r.url()).pathname===route(path)&&r.request().method()===method);
+  const current=module=>p.locator(`[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="${module}"]`).waitFor({state:'attached'});
+  const openPanel=()=>p.locator('[id="shell.navigation"] [data-reference-module="agent"]').click();
+  const read=()=>button('Vorhandenen Konfigurationsentwurf unabhängig nativ lesen').click();
+  const hint=panel.getByText('Die Ansicht ist veraltet. Ansicht neu laden, dann den gespeicherten Entwurf erneut lesen.',{exact:true});
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  await button('Agentenkonfiguration — Entwurf').click();await current('pan.configuration');
+  await p.locator('#configuration-value').selectOption({label:'Begrenzte Unterstützung bei der Arbeit'});
+  const [write,baseline]=await Promise.all([response('configuration','POST'),response('configuration','GET'),button('Bestätigen und Entwurf speichern').click()]);
+  assert.equal(write.status(),200);assert.equal(baseline.status(),200);const saved=await baseline.json();assert.equal(saved.revision,1);assert.equal(saved.persisted,true);assert.equal(saved.activationAuthorized,false);assert.equal(saved.draft.fields['goal.purpose'].value,'employee.business.help');
+  await p.locator('[data-backend="configuration"][data-outcome="PERSISTED"]').waitFor();await openPanel();const index=f.requests.length;
+  const [verify]=await Promise.all([response('context-selection/verify','POST'),read()]);assert.equal(verify.status(),409);
+  await p.locator('[data-state="EXISTING_DRAFT_DENIED"]').waitFor();assert.ok(await hint.isVisible());assert.ok(!f.requests.slice(index).some(r=>r.path===route('configuration')));
+  await p.reload();await current('pan.configuration');const doc=await p.evaluateHandle(()=>document);
+  async function check(module){await current(module);await openPanel();const [r]=await Promise.all([response('configuration','GET'),read()]);assert.equal(r.status(),200);assert.deepEqual(await r.json(),saved);await p.locator('[data-state="EXISTING_DRAFT_READBACK"]').waitFor();assert.deepEqual(await panel.locator('[data-agent-draft] li').allTextContents(),saved.questions.map(q=>q.label));assert.ok(await p.evaluate(d=>d===document,doc));}
+  await check('pan.configuration');const [admin]=await Promise.all([response('administration/read','POST'),button('Administration — geschützt').click()]);assert.equal(admin.status(),200);assert.equal(admin.request().postDataJSON().operation,'READ');await check('pan.setup');await p.goBack();await check('pan.configuration');
+  // Isolated client negative: another 409 on the same verification must not imply staleness.
+  await p.route('**/workspace/context-selection/verify',r=>r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'CONTEXT_ATTACHMENT_RETIRED'})}),{times:1});await read();await p.locator('[data-state="EXISTING_DRAFT_DENIED"]').waitFor();assert.ok(!await hint.isVisible());assert.ok(await panel.getByText('Vorhandener Entwurf oder aktuelle Bindung nicht bestätigt. Kein Ersatzstore und kein Erfolgsstatus.',{exact:true}).isVisible());
+  assert.equal(f.requests.filter(r=>r.method==='POST'&&r.path===route('configuration')).length,1);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 // Renderer-only regression. No login, issued grant, seeded source or transport.
 // The two-profile process test below independently checks the actual route catalogue.
 test('605 pairing help explains a catalogue without documents without requiring a source on the receiver',async()=>{
