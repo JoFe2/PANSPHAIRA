@@ -10736,12 +10736,12 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "735d0d814a56747a8ff5249879b284dcfd0b6f7e8ae16f3ccd166e009981b723"
+          "sha256": "2237be3f52ee372b358c43a547c135520067eaad9dc025f353c2c2852ef3a7a8"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "05204014f6914a9de56c0b63ba5f89058fbdadef361b068a64981b9649bb203c"
+          "sha256": "4c34a0d3e4b353612c1e3b674523354953658d326b8a2c338e187e91eac1ea06"
         },
         {
           "path": "tests/pan562/registration.test.mjs",
