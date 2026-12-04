@@ -67,6 +67,17 @@ test('595 work IDs select one authenticated bounded task, never a name, login or
   const original=x.tasks.original(h,done.task.commandId);assert.equal(original.command.workSessionId,a.id);assert.equal(original.command.kind,'READ_SETUP_STATUS_ONCE');assert.deepEqual(original.command.source.routeId,'pan.setup.monitor.v2');assert.equal(original.readback.result.resultRevision,x.reader.read(h,original.command.source,x.f.context.surfaceBindingV2(h)).resultRevision);
  }finally{await x.close();}
 });
+test('595 named intent checks fresh uniqueness, exact owner and one-time boundary in the original task transaction',async()=>{
+ const x=await fixture();try{
+  const h=x.source.headers,g=x.target.headers,create=(headers,name)=>x.owner.state(headers,{schemaVersion:'pansphaira.work-session/v1',op:'create',name}).id;
+  const id=create(h,'Prüfung'),run=(headers,key,name,selection)=>x.owner.accept(headers,{schemaVersion:'pansphaira.work-session/named-run/v1',op:'run',id:key,name,selection});
+  const other=x.f.tab(x.f.issue('synthetic:other-work-owner','reader')),fr=x.owner.register(other.headers,register),foreign={...other.headers,'x-pan597-surface':fr.surfaceId,'x-pan597-proof':fr.surfaceProof};create(foreign,'Prüfung');
+  assert.throws(()=>run(foreign,id,'Prüfung','EXPLICIT_ID'),/SCOPE_DENIED/);assert.throws(()=>run(h,id,'Unbekannt','UNIQUE'),/NAME_DENIED/);
+  // An initially unique name becomes ambiguous between the browser's list read and submit.
+  const twin=create(g,'Prüfung');assert.throws(()=>run(h,id,'Prüfung','UNIQUE'),/AMBIGUOUS/);for(const key of [id,twin])assert.equal(x.owner.read(h,{schemaVersion:'pansphaira.work-session/v1',op:'read',id:key}).task,null);
+  const result=run(h,id,'Prüfung','EXPLICIT_ID');assert.equal(x.tasks.original(g,result.task.commandId).command.workSessionId,id);assert.throws(()=>run(h,id,'Prüfung','EXPLICIT_ID'),/START_DENIED/);
+ }finally{await x.close();}
+});
 // Jo240897: deliberately separate labels/v1 metadata; unchanged closed display v2.
 const labels240897=(operation,label)=>({schemaVersion:'pansphaira.workspace-surface/labels-command/v1',operation,...(label===undefined?{}:{label})});
 test('JO240897 native labels/v1 self metadata persists across reconnect without widening display v2 or granting authority',async()=>{

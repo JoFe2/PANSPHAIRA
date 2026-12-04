@@ -4,12 +4,33 @@ import type {createWorkspaceContextSelectionV1} from './context-selection-v1.js'
 import type {WorkspaceContextReadbackV1} from '../../contracts/src/workspace-context-selection-v1.js';
 import {validateWorkspaceAdministrationReadbackV1,type WorkspaceAdministrationReadbackV1} from '../../contracts/src/workspace-administration-v1.js';
 import {createWorkspaceAgentPanelV1}from './workspace-agent-panel-v1.js';
-export function mountWorkspaceAdministrationManualPanelV1(options:{showMonitorArea?:()=>boolean;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal}){
- const {showMonitorArea,...panel}=options;
- return createWorkspaceAgentPanelV1({...panel,editor:null,...(showMonitorArea?{openMonitor(){
+export function mountWorkspaceAdministrationManualPanelV1(options:{work?:(body:unknown)=>Promise<unknown>|undefined;showMonitorArea?:()=>boolean;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal}){
+ const {showMonitorArea,work,...panel}=options;
+ const result=createWorkspaceAgentPanelV1({...panel,editor:null,...(showMonitorArea?{openMonitor(){
   const input=document.getElementById('surface.monitor-intent');if(!input||!showMonitorArea())return false;
   input.focus();return document.activeElement===input;
  }}:{})});
+ const host=options.container.querySelector<HTMLElement>('.workspace-agent-manual');if(work&&host)mountSessionIntent(host,options.signal,work);return result;
+}
+function mountSessionIntent(host:HTMLElement,signal:AbortSignal,request:(body:unknown)=>Promise<unknown>|undefined){
+ const form=document.createElement('form'),input=document.createElement('input'),choice=document.createElement('div'),check=text('button','Sitzungsauftrag prüfen') as HTMLButtonElement,send=text('button','Leseauftrag ausführen') as HTMLButtonElement,status=text('p','');
+ const field=(title:string,node:HTMLElement)=>{const label=text('label',title);node.setAttribute('aria-label',title);label.append(node);return label;};
+ const choices=document.createElement('fieldset');choices.append(text('legend','Zielsitzung auswählen'),choice);const selected=()=>choice.querySelector<HTMLInputElement>('input:checked')?.value;form.className='agent-session-intent';input.maxLength=80;input.placeholder='Einrichtungsstatus lesen für Einkauf';check.type='submit';send.type='button';status.dataset.sessionIntentStatus='';status.setAttribute('aria-live','polite');form.append(field('Auftrag an eine Arbeitssitzung',input),text('small','Schreibe „Einrichtungsstatus lesen für “ und den genauen Sitzungsnamen. Prüfen führt noch nichts aus.'),check,choices,send,status);host.prepend(form);
+ type Work={id:string;name:string};let epoch=0,matches:Work[]=[],busy=false;
+ function reset(){epoch++;matches=[];choice.replaceChildren();choices.hidden=true;send.disabled=true;status.textContent='';}
+ function live(n:number){return epoch===n&&host.isConnected&&!signal.aborted&&!host.hidden;}
+ reset();input.addEventListener('input',reset,{signal});choice.addEventListener('change',()=>{send.disabled=!matches.some(s=>s.id===selected());},{signal});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;reset();const n=epoch,match=/^Einrichtungsstatus lesen für (.+)$/u.exec(input.value.trim());if(!match){status.textContent='Verwende den angegebenen Auftrag mit einem Sitzungsnamen.';return;}
+  try{const response=await request(null) as {sessions:Work[]};if(!live(n))return;if(!Array.isArray(response.sessions)||response.sessions.length>32||response.sessions.some(s=>typeof s.name!=='string'||!/^work:[a-f0-9]{32}$/.test(s.id)))throw Error();matches=response.sessions.filter(s=>s.name===match[1]);
+   if(!matches.length){status.textContent='Keine eigene Sitzung mit diesem Namen. Nichts ausgeführt.';return;}
+   if(matches.length===1){const s=matches[0]!;status.textContent='Ziel: '+s.name+' · '+s.id;send.disabled=false;return;}
+   status.textContent='Mehrere Sitzungen heißen so. Wähle die genaue Kennung; noch nichts ausgeführt.';choice.replaceChildren(...matches.map(s=>{const label=document.createElement('label'),radio=document.createElement('input');radio.type='radio';radio.name='work-dialog-target';radio.value=s.id;label.append(radio,text('span',s.name),text('code',s.id));return label;}));choices.hidden=false;choice.querySelector('input')?.focus();
+  }catch{if(live(n)){reset();status.textContent='Sitzungsliste nicht bestätigt. Nichts ausgeführt.';}}
+ },{signal});
+ send.addEventListener('click',async()=>{const explicit=matches.length>1,s=explicit?matches.find(v=>v.id===selected()):matches[0];if(!s||busy||send.disabled||host.hidden)return;reset();const n=epoch;busy=true;input.disabled=true;check.disabled=true;status.textContent='Leseauftrag wird geprüft …';
+  try{const v=await request({name:s.name,id:s.id,selection:explicit?'EXPLICIT_ID':'UNIQUE'}) as {id:string;task:{commandId:string;state:string}};if(!live(n))return;if(v.id!==s.id||v.task.state!=='COMPLETED'||!/^workread:[a-f0-9]{32}$/.test(v.task.commandId))throw Error();status.textContent=s.name+' · '+s.id+' · '+v.task.commandId+' · COMPLETED';}
+  catch{if(live(n))status.textContent='Kein neuer Lauf bestätigt. In der Arbeitssitzung den Status lesen; keine automatische Wiederholung.';}finally{busy=false;input.disabled=false;check.disabled=false;}
+ },{signal});
 }
 // Presentation only: the existing protected source, role and context own effects.
 export function renderWorkspaceAdministrationV1(options:{target:HTMLElement;signal:AbortSignal;context:ReturnType<typeof createWorkspaceContextSelectionV1>}){
