@@ -929,3 +929,21 @@ test('565 RUN105 genuine provider timeout with live GET: HOLD_PROBE retains the 
   assert.deepEqual(f.errors,[]);
  }finally{f.server.setMode('OK');await f.close();}
 });
+test('565 reopened partial connection explains the missing prerequisite without probing it',async()=>{
+ const f=await fixture();try{
+  await open(f);await current(f);await choose(f);
+  await probe(f,'Erreichbarkeit','REACHABILITY');
+  const dialog=f.page.locator(root);
+  await dialog.getByRole('button',{name:'Verbindungsdialog schließen',exact:true}).click();
+  await f.page.reload();await current(f);
+  await dialog.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  const rows=await dialog.getByRole('listitem').allTextContents();
+  assert.ok(rows.some(s=>s.startsWith('Erreichbarkeit: PASS')));
+  assert.ok(rows.some(s=>s.startsWith('Authentifizierung: NOT_RUN')));
+  assert.ok(rows.some(s=>s.startsWith('Begrenzte Inferenz: NOT_RUN')));
+  assert.equal(await dialog.getByRole('button',{name:'Authentifizierung separat prüfen'}).isEnabled(),true);
+  assert.equal(await dialog.getByRole('button',{name:'Modellverfügbarkeit separat prüfen'}).isDisabled(),true);
+  assert.match(rows.find(s=>s.startsWith('Modellverfügbarkeit: NOT_RUN')),/Zuerst Authentifizierung erfolgreich prüfen/);
+  assert.equal(f.server.get(),1);assert.equal(f.server.post(),0);assert.equal(posts(f,'consent').length,0);
+ }finally{await f.close();}
+});
