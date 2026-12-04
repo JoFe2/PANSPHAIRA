@@ -50,3 +50,21 @@ Die echte Browserprüfung benötigt die bestehenden, explizit bereitgestellten P
 `pan541-shared-browser-shell-v1` ist ein additiver Verification-DAG-Owner mit den bestehenden nativen Abhängigkeiten PAN516 und PAN527. Seine eigenen Tests sind `npm run pan541:test`; vorhandene fremde Owner und harte Gates bleiben bestehen. Die Aufnahme erweitert betroffene Descendantmengen, den bisherigen Integritätsgenerator und die mit unverändertem Scanner beobachtete Inventur. Sie eröffnet keine globalen Invalidierungs- oder Frameworkrechte.
 
 Browser-/Nativetests, Typecheck, Integritätsprüfungen, vollständige Canonicalausführung, Pflicht-CI, geschützter Merge, Release und anonymes Artefaktreadback sind getrennte Nachweise. Ein lokales Entwicklungsarchiv oder erfolgreiches Browserbild ist weder Publikation noch vollständige Lieferung. Der unveränderliche Pluginvertrag kann ein exakter Entwicklungsgegenpart für weitere Module sein; gegenseitige CLOSED-Status sind kein technisches Capabilitygate.
+
+### Compiled route behavior and readback boundary
+
+The existing registry resolves VIEW, PANEL and ACTION contributions by the active
+registered route and its owning plugin. Object defaults, the optional owned read
+path and the current source identity are code on the admitted view factory, not
+executable descriptor fields or DOM state. A successfully rendered, still-live
+view can return the object and revision it actually read. The shell forwards
+that tuple only when the object matches its current binding. The protected
+context service independently decides whether the module, object and revision
+are admissible; a new local view does not gain a native context or permission.
+
+A panel or action may decline rendering until its existing source is available.
+The profile still controls whether the panel slot is visible. The action owner
+constructs any link from its verified result, rather than the shell creating an
+invoice link for another module. Test-only inspection contributions exercise
+this path with the existing protected read; there is no new installed module,
+default source, external URL loader or authenticated write.

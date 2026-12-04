@@ -1,5 +1,4 @@
 import {browserWorkspaceStringValuesV1} from "../../contracts/src/browser-shell-plugin-v1.js";
-export const analysisContextRouteV1 = {path: browserWorkspaceStringValuesV1[89] as string, defaultObject: 'analysis:common-trade-01:stock'};
 import type {BrowserShellPluginV1} from '../../contracts/src/browser-shell-plugin-v1.js';
 import type {BrowserShellFactoryV1} from '../../browser-shell/src/registry-v1.js';
 import type {BrowserContextV1} from '../../browser-shell/src/context-owner-v1.js';
@@ -80,7 +79,7 @@ export async function renderWorkspaceAnalysisResultV1(target:HTMLElement,value:u
 }
 
 export function createAnalysisViewV1(api:{readonly base:string;readonly context:()=>BrowserContextV1;readonly selected:()=>BrowserDeepLinkV1|null}):BrowserShellFactoryV1<HTMLElement>{
- return {kind:'VIEW',async render({target,signal}){
+ return {kind:'VIEW',objectRoute:{defaultObject:'analysis:common-trade-01:stock'},async render({target,signal}){
   if(signal.aborted||!target.isConnected)return;
   const captured=api.context(),selected=api.selected();
   const sameContext=()=>api.context().sessionId===captured.sessionId&&api.context().tenantId===captured.tenantId&&api.context().objectId===captured.objectId&&api.context().revision===captured.revision;
