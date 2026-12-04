@@ -1,6 +1,27 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('595 cold manual agent panel opens the separate monitor and rereads its one confirmed command',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await p.setViewportSize({width:390,height:844});await login(p,f,f.grants[0].grant);
+  await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  await p.getByRole('button',{name:'Assistent',exact:true}).click();
+  const panel=p.locator('[id="shell.agent-panel"]'),locked=panel.getByRole('button',{name:'Genau diesen synthetischen Lauf starten',exact:true});
+  await locked.waitFor();assert.equal(await locked.isDisabled(),true);
+  const open=panel.getByRole('button',{name:/Einrichtungsmonitor öffnen/i});assert.equal(await open.isVisible(),true,'no visible entry from locked panel to separate monitor');await open.scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-locked-panel-monitor-entry.png')});await open.click();
+  const area=p.locator('.workspace-surfaces'),intent=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await intent.waitFor();assert.ok(await intent.evaluate(e=>document.activeElement===e));
+  const acceptCount=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;assert.equal(acceptCount(),0);
+  const [target]=await Promise.all([f.context.waitForEvent('page'),area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click()]);await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  await intent.fill('Einrichtungsstatus anzeigen');await area.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();await area.getByRole('status').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(acceptCount(),0);
+  const response=op=>p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;assert.equal(original.routeId,'pan.setup.monitor.v2');
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  await p.reload();await area.locator('[id="surface.original"] option').first().waitFor({state:'attached'});
+  const [fresh]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(fresh.status(),200);const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,original.expectedRevision);
+  const status=area.getByRole('status').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.equal(acceptCount(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-panel-monitor-read.json'),JSON.stringify({commandId:original.commandId,routeId:original.routeId,acceptCount:acceptCount(),freshReadStatus:fresh.status(),delivery:row.status,taskState:row.task.state,taskRevision:row.task.revision,sourceRevision:row.render.dataRevision,executionAuthorityGranted:row.task.executionAuthorityGranted})+'\n');
+ }finally{await f.close();}
+});
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
 test('595 AC04 lost native monitor acceptance survives regular process restart and authenticated session renewal without redispatch', {timeout:45000}, async()=>{
  const f=await processBrowserFixture562({restartable:true});let cdp,releaseLoad;

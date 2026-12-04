@@ -4,7 +4,7 @@ import type {createWorkspaceContextSelectionV1} from './context-selection-v1.js'
 import type {WorkspaceContextReadbackV1} from '../../contracts/src/workspace-context-selection-v1.js';
 import {validateWorkspaceAdministrationReadbackV1,type WorkspaceAdministrationReadbackV1} from '../../contracts/src/workspace-administration-v1.js';
 import {createWorkspaceAgentPanelV1}from './workspace-agent-panel-v1.js';
-export function mountWorkspaceAdministrationManualPanelV1(options:{container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal}){return createWorkspaceAgentPanelV1({...options,editor:null});}
+export function mountWorkspaceAdministrationManualPanelV1(options:{openMonitor?:()=>boolean;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal}){return createWorkspaceAgentPanelV1({...options,editor:null});}
 // Presentation only: the existing protected source, role and context own effects.
 export function renderWorkspaceAdministrationV1(options:{target:HTMLElement;signal:AbortSignal;context:ReturnType<typeof createWorkspaceContextSelectionV1>}){
  const {target,signal,context}=options;target.replaceChildren();target.className='workspace-administration';target.dataset.backend='administration';
