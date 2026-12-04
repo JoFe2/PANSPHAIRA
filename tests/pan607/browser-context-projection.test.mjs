@@ -27,6 +27,37 @@ test('607 actual Browser denies altered native snapshot no-send/omission even wi
  }finally{await f.close();}});
 
 async function showCurrentViewDetailsUI(page){const d=page.locator('[id="workspace.module-editor-details"]');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
+test('700 recorder drops a pending placeholder render on a local invalidation; a fresh render works',async()=>{
+ const {createRecorderFence}=await import('../../dist/browser-workspace/workspace-context-projection.js');
+ const bus=new BroadcastChannel('pan700-isolated-render-test'),peer=new BroadcastChannel(bus.name);
+ try{for(const mode of ['HISTORIE','LIVE']){
+  let view='neutral';const fence=createRecorderFence(bus,()=>{view='neutral';});
+  fence.render(fence.begin(),()=>{view=mode+' previous';});assert.equal(view,mode+' previous');
+  const pending=fence.begin(),observed=new Promise(resolve=>bus.addEventListener('message',resolve,{once:true}));
+  peer.postMessage(null);await observed;fence.render(pending,()=>{view=mode+' A';});assert.equal(view,'neutral');
+  fence.render(fence.begin(),()=>{view=mode+' B';});assert.equal(view,mode+' B');fence.detach();
+ }}finally{bus.close();peer.close();}
+});
+test('700 retired selection stays in HISTORIE without stale LIVE rows; LIVE rereads the owner',async()=>{
+ const f=await fixture();try{
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),load=rec.getByRole('button',{name:'LIVE laden'}),row=rec.getByRole('listitem');
+  await load.click();await row.filter({hasText:/ · COMPLETED$/}).waitFor();
+  // Another tab retires the source while the first still has its genuine sequence selected.
+  const other=await f.context.newPage();await other.goto(f.page.url());await other.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();
+  await other.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+  await other.getByRole('button',{name:'Kontextprojektion entziehen',exact:true}).click();await other.locator(panel+'[data-state="PRIVACY_REVOKED"]').waitFor();
+  await other.getByRole('button',{name:'Neue lokale Vertragsession',exact:true}).click();await other.locator(panel+'[data-state="READY"]').waitFor();await other.close();
+  const business=f.business(),persisted=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  const response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
+  const [history]=await Promise.all([response('read'),rec.getByRole('button',{name:'Historie lesen'}).click()]);const unavailable=JSON.parse((await history.json()).snapshotBytes);assert.equal(unavailable.gap.reason,'SOURCE_RETIRED');
+  await rec.getByText(/LIVE erneut laden/).waitFor();assert.match(await rec.innerText(),/HISTORIE · Sequenz 1/);assert.match(await rec.innerText(),/nicht rekonstruierbar/i);assert.equal(await row.count(),0);assert.equal(await rec.locator('option').count(),0);
+  await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-retired.png')});
+  const [fresh]=await Promise.all([response('snapshot'),load.click()]);const snapshot=JSON.parse((await fresh.json()).snapshotBytes);assert.equal(snapshot.privacyEpoch,unavailable.privacyEpoch);assert.ok(snapshot.tasks.some(t=>t.privacyRedacted));
+  await rec.getByText('LIVE',{exact:true}).waitFor();assert.deepEqual(await row.allTextContents(),snapshot.tasks.map(t=>`${t.taskId} · ${t.state}`));assert.doesNotMatch(await rec.innerText(),/ · COMPLETED/);
+  assert.deepEqual(posts,['read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),persisted);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('700 existing workspace selects a recorded checkpoint and reads fresh LIVE without dispatch',async()=>{
  const f=await fixture();try{
   // Existing local-only constraint records two owner states; not part of recorder navigation.

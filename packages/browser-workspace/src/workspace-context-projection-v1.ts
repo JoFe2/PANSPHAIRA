@@ -2,8 +2,15 @@ import {text} from './api-v1.js';
 import {canonicalJson} from '../../contracts/src/canonical-json.js';
 import type {createWorkspaceContextSelectionV1} from './context-selection-v1.js';
 import {contextProjectionRecordV1,verifyNativeContextSnapshotV1,verifyNativeContextPreparedV1,verifyNativeContextCheckpointPhaseV1,verifyNativeRulesContextV1} from '../../contracts/src/workspace-context-projection-v1.js';
+// A received signal can only invalidate. It carries no identity, sequence or authority.
+export function createRecorderFence(bus:BroadcastChannel,neutral:()=>void){
+ let ticket=0;const begin=()=>++ticket;
+ const receive=(event:MessageEvent)=>{if(event.data===null){begin();neutral();}};
+ bus.addEventListener('message',receive);
+ return {begin,current:(n:number)=>n===ticket,render:(n:number,draw:()=>void)=>{if(n===ticket)draw();},detach:()=>bus.removeEventListener('message',receive)};
+}
 // Contribution to the existing workspace/canvas/context owner, no second shell.
-export function createWorkspaceContextProjectionV1(o:{container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal;rulesVertical?:boolean}){
+export function createWorkspaceContextProjectionV1(o:{base:string;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal;rulesVertical?:boolean}){
  const root=document.createElement('section');root.className='workspace-context-projection';root.dataset.state='READY';root.setAttribute('aria-labelledby','context.projection.heading');const heading=text('h2','Operativer Kontext — lokaler Vertrag');heading.id='context.projection.heading';
  const explanation=text('p','Fixierter Snapshot aus bestehendem Taskowner, getrennte Zielbelege und drei geprüfte Phasen. Kein Modellprovider, Rohtext-/Audioexport, Fachwrite oder Sendrecht.'),summary=text('p','No-send aktiv. Noch kein fixierter Request.'),status=text('p','Aktuellen nativen Fachkontext öffnen.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const actions=document.createElement('div');actions.className='context-projection-actions';const button=(label:string)=>{const b=text('button',label)as HTMLButtonElement;b.type='button';actions.append(b);return b;};
@@ -16,14 +23,23 @@ export function createWorkspaceContextProjectionV1(o:{container:HTMLElement;cont
  const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
  load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
  recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,rows);root.append(recorder);
- let ticket=0,scope='',loading=false;const audience='SPECIALIST_PREVIEW';
+ let scope='',loading=false,pendingHistory=0;
+ const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
+ const fence=createRecorderFence(bus,()=>{
+  const pending=pendingHistory,selected=sequences.value;resetReader();
+  // Retain at most the numeric navigation target, never its old kind, digest or scope.
+  if(selected&&!pending){const option=text('option','#'+selected) as HTMLOptionElement;option.value=selected;sequences.append(option);readerFrame();}
+  mode.textContent=(pending?`HISTORIE · Sequenz ${pending}: `:'')+'Quelle nicht mehr gültig. LIVE erneut laden.';
+ });
+ function closeReader(){fence.detach();bus.close();}
+ const audience='SPECIALIST_PREVIEW';
  function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;sequences.disabled=seek.disabled;}
- function resetReader(){ticket++;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();mode.textContent='Noch nicht geladen';readerFrame();}
+ function resetReader(){fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();mode.textContent='Noch nicht geladen';readerFrame();}
  const readerScope=(s:Record<string,unknown>)=>canonicalJson([s.source,s.principalDigest,s.privacyEpoch,s.providerEpoch]);
  async function readRecorder(history:boolean){
   if(load.disabled||history&&seek.disabled)return;
-  const n=++ticket,ownerSeq=Number(sequences.value),expected=sequences.selectedOptions[0]?.dataset.digest;
-  loading=true;rows.replaceChildren();mode.textContent='Wird geladen …';if(!history){sequences.replaceChildren();scope='';}readerFrame();
+  const n=fence.begin(),ownerSeq=Number(sequences.value),expected=sequences.selectedOptions[0]?.dataset.digest;
+  pendingHistory=history?ownerSeq:0;loading=true;rows.replaceChildren();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq} wird geladen …`:'LIVE wird geladen …';if(!history){sequences.replaceChildren();scope='';}readerFrame();
   try{
    const transport=(op:string,payload:unknown)=>o.context.contextProjectionTransportV1(op,payload);
    const v=history?contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/history-request/v1',audience,ownerSeq})):await verifyNativeContextSnapshotV1(await transport('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience}),audience);
@@ -32,13 +48,13 @@ export function createWorkspaceContextProjectionV1(o:{container:HTMLElement;cont
     const bytes=canonicalJson(s),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
     if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.availability!=='AVAILABLE'||s.gap!==null||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected||contextProjectionRecordV1(s.steps.at(-1)).eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
    }
-   if(n!==ticket||!live())return;
+   if(!live())return;fence.render(n,()=>{
    if(!history){scope=readerScope(s);for(const raw of s.events as unknown[]){const e=contextProjectionRecordV1(raw);if(e.kind==='PRIVACY_REDACTED')continue;const option=text('option',`#${e.seq} · ${e.kind}`) as HTMLOptionElement;option.value=String(e.seq);option.dataset.digest=String(e.eventDigest);sequences.append(option);}}
    for(const raw of (history?s.taskStates:s.tasks) as unknown[]){const task=contextProjectionRecordV1(raw);rows.append(text('li',`${task.taskId} · ${task.state}`));}
    if(!rows.childElementCount)rows.append(text('li','Keine aufgezeichneten Tasks.'));
-   mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}`:'LIVE';
-  }catch{if(n===ticket&&live()){resetReader();mode.textContent='Nicht verfügbar. LIVE erneut laden.';}}
-  finally{if(n===ticket&&live()){loading=false;readerFrame();}}
+   mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}`:'LIVE';});
+  }catch{if(fence.current(n)&&live()){resetReader();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}: Zustand nicht rekonstruierbar. LIVE erneut laden.`:'Nicht verfügbar. LIVE erneut laden.';}}
+  finally{if(fence.current(n)&&live()){pendingHistory=0;loading=false;readerFrame();}}
  }
  load.addEventListener('click',()=>void readRecorder(false),{signal:o.signal});seek.addEventListener('click',()=>void readRecorder(true),{signal:o.signal});
  function say(state:string,message:string){if(!live())return;phase=state;root.dataset.state=state;status.textContent=message;frame();}
@@ -66,7 +82,7 @@ export function createWorkspaceContextProjectionV1(o:{container:HTMLElement;cont
  correct.addEventListener('click',()=>{void act(async n=>{const c=o.context.current();if(!c?.primaryObject)return;const v=contextProjectionRecordV1(await o.context.contextProjectionTransportV1('correction',{schemaVersion:'pansphaira.workspace-context-projection/resource-correction/v1',context:verification(),kind:'LOCATION',objectId:c.primaryObject.objectId,valueRef:location.value}));if(v.businessEffectProduced!==false||v.rightsGranted!==false)throw Error('CONTEXT_UI_CORRECTION_DENIED');if(!matches(n))return;prepared=null;previous=null;say('RESOURCE_INVALIDATED','Lokaler Standortconstraint aufgezeichnet, betroffene alte Pläne gesperrt. Keine ERP-/Rechteänderung und keine Livepromptmutation. Neuer Request nur am Turn-/Toolcheckpoint.');});},{signal:o.signal});
  function clearCached(){resetReader();if(retentionTimer!==null){clearTimeout(retentionTimer);retentionTimer=null;}requestPhase='READY';root.dataset.checkpointPhase=requestPhase;prepared=null;lastSnapshot=null;previous=null;root.dataset.snapshotDigest='';root.dataset.streamHead='';root.dataset.rulesProfile='';summary.textContent='Lokale Projektion-/Promptbytes verworfen. No-send bleibt aktiv.';}
  stop.addEventListener('click',()=>{generation++;busy=false;clearCached();say('LOCAL_STOPPED','Lokaler Checkpoint angehalten, späte Antworten verworfen. Kein Remote-Rollback oder Modell-/Zieleffektstopp behauptet.');},{signal:o.signal});
- revoke.addEventListener('click',()=>{if(!live())return;generation++;busy=false;privacyRevoked=true;clearCached();root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke/v1',{bubbles:true}));say('REVOKE_PENDING','Lokale Caches entwertet; nativen Privacyepoch-Entzug bestätigen.');void o.context.contextProjectionTransportV1('revoke',{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'}).then(value=>{const v=contextProjectionRecordV1(value);if(v.revoked!==true||v.cachedProjectionBytesRetained!==0||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_PRIVACY_DENIED');if(live()){root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke-confirmed/v1',{bubbles:true}));root.dataset.privacyEpoch=String(v.privacyEpoch);say('PRIVACY_REVOKED','Privacyepoch nativ entzogen. In-flight-Outputs und alte Projektionen bleiben ungültig; historischer Own-Audit ist eine getrennte Lesefähigkeit.');}}).catch(()=>{if(live())say('REVOKE_UNCONFIRMED','Lokale Caches gelöscht; nativer Entzug unbestätigt. Nicht weiterverwenden, kein automatisches Wiederbeleben.');});},{signal:o.signal});
+ revoke.addEventListener('click',()=>{if(!live())return;generation++;busy=false;privacyRevoked=true;clearCached();root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke/v1',{bubbles:true}));say('REVOKE_PENDING','Lokale Caches entwertet; nativen Privacyepoch-Entzug bestätigen.');void o.context.contextProjectionTransportV1('revoke',{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'}).then(value=>{const v=contextProjectionRecordV1(value);if(v.revoked!==true||v.cachedProjectionBytesRetained!==0||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_PRIVACY_DENIED');const notice=new BroadcastChannel(channelName);try{notice.postMessage(null);}finally{notice.close();}if(live()){root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke-confirmed/v1',{bubbles:true}));root.dataset.privacyEpoch=String(v.privacyEpoch);say('PRIVACY_REVOKED','Privacyepoch nativ entzogen. In-flight-Outputs und alte Projektionen bleiben ungültig; historischer Own-Audit ist eine getrennte Lesefähigkeit.');}}).catch(()=>{if(live())say('REVOKE_UNCONFIRMED','Lokale Caches gelöscht; nativer Entzug unbestätigt. Nicht weiterverwenden, kein automatisches Wiederbeleben.');});},{signal:o.signal});
  session.addEventListener('click',()=>{void act(async n=>{const v=contextProjectionRecordV1(await o.context.contextProjectionTransportV1('session',{schemaVersion:'pansphaira.workspace-context-projection/contract-session-switch/v1',context:verification()}));if(v.oldProjectionBytesRetained!==0||v.modelProviderCreated!==false||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_SESSION_DENIED');if(!live()||n!==generation)return;privacyRevoked=false;clearCached();root.dataset.privacyEpoch=String(v.privacyEpoch);say('READY','Neue lokale Vertragsession/Privacyepoch. Alte Daten nicht wiederbelebt, kein Modellprovider angelegt. Explizit neuen Snapshot fixieren.');});},{signal:o.signal});
  let source=o.context.current();
  const unsubscribe=o.context.subscribe(current=>{
@@ -78,5 +94,5 @@ export function createWorkspaceContextProjectionV1(o:{container:HTMLElement;cont
   if(old&&(prepared||lastSnapshot||busy)&&(!current||old.moduleId!==current.moduleId||old.viewId!==current.viewId||old.primaryObject?.objectId!==current.primaryObject?.objectId||old.primaryObject?.revision!==current.primaryObject?.revision)){
    generation++;busy=false;clearCached();say('SOURCE_CONTEXT_CHANGED','Fachkontext gewechselt. Der frühere lokale Checkpoint gilt hier nicht. Keine Zielaktion wiederholt.');
   }else frame();
- });o.signal.addEventListener('abort',()=>{closed=true;generation++;clearCached();unsubscribe();root.remove();},{once:true});frame();return Object.freeze({close(){if(closed)return;closed=true;generation++;clearCached();unsubscribe();root.remove();}});
+ });o.signal.addEventListener('abort',()=>{closed=true;generation++;clearCached();closeReader();unsubscribe();root.remove();},{once:true});frame();return Object.freeze({close(){if(closed)return;closed=true;generation++;clearCached();closeReader();unsubscribe();root.remove();}});
 }
