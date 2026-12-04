@@ -11789,7 +11789,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.ts",
           "role": "SOURCE",
-          "sha256": "4322e9dae4d4bb4a09eac9c158baeb8a0f828941e0058b6371d38fbe9b6b0b4b"
+          "sha256": "008fdcaf0f5ea46a4b92a0b3d55b68ce68891e537d74169b00406b6d3962a7c9"
         },
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.css",
@@ -11814,7 +11814,7 @@
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c49e7fef59dfbed58b455b0c3a24ed42ffc0443cb78dfc5fc432e75327b7c0e4"
+          "sha256": "e386ce47b119ba149a736935c78d85b13fd551b829992851cfbfa9ee8fe8036d"
         },
         {
           "path": "tests/pan608/registration.test.mjs",
