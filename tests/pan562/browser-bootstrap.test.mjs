@@ -1,7 +1,61 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('595 cold manual agent panel opens the separate monitor and rereads its one confirmed command',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await p.setViewportSize({width:390,height:844});await login(p,f,f.grants[0].grant);
+  await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  await p.getByRole('button',{name:'Assistent',exact:true}).click();
+  const panel=p.locator('[id="shell.agent-panel"]'),locked=panel.getByRole('button',{name:'Genau diesen synthetischen Lauf starten',exact:true});
+  await locked.waitFor();assert.equal(await locked.isDisabled(),true);
+  const open=panel.getByRole('button',{name:/Einrichtungsmonitor öffnen/i});assert.equal(await open.isVisible(),true,'no visible entry from locked panel to separate monitor');await open.scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-locked-panel-monitor-entry.png')});await open.click();
+  const area=p.locator('.workspace-surfaces'),intent=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await intent.waitFor();assert.ok(await intent.evaluate(e=>document.activeElement===e));
+  const acceptCount=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;assert.equal(acceptCount(),0);
+  const [target]=await Promise.all([f.context.waitForEvent('page'),area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click()]);await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  await intent.fill('Einrichtungsstatus anzeigen');await area.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();await area.getByRole('status').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(acceptCount(),0);
+  const response=op=>p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;assert.equal(original.routeId,'pan.setup.monitor.v2');
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  await p.reload();await area.locator('[id="surface.original"] option').first().waitFor({state:'attached'});
+  const [fresh]=await Promise.all([response('read'),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);assert.equal(fresh.status(),200);const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,original.expectedRevision);
+  const status=area.getByRole('status').first();await status.filter({hasText:original.commandId}).waitFor();assert.ok((await status.innerText()).includes('Taskrevision '+row.task.revision));assert.equal(acceptCount(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-panel-monitor-read.json'),JSON.stringify({commandId:original.commandId,routeId:original.routeId,acceptCount:acceptCount(),freshReadStatus:fresh.status(),delivery:row.status,taskState:row.task.state,taskRevision:row.task.revision,sourceRevision:row.render.dataRevision,executionAuthorityGranted:row.task.executionAuthorityGranted})+'\n');
+ }finally{await f.close();}
+});
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
+test('595 AC04 lost native monitor acceptance survives regular process restart and authenticated session renewal without redispatch', {timeout:45000}, async()=>{
+ const f=await processBrowserFixture562({restartable:true});let cdp,releaseLoad;
+ try{
+  const p=f.page,area=p.locator('.workspace-surfaces'),ops=[];
+  f.context.on('request',req=>{const op=req.url().split('/workspace/surfaces/')[1];if(['accept','ack','read'].includes(op))ops.push({op,id:req.postDataJSON().commandId});});
+  const enter=()=>p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const session=()=>p.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(r.status!==200)throw Error('No current session');return (await r.json()).sessionId;});
+  await login(p,f,f.grants[0].grant);await enter();const firstSession=await session();
+  await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const popup=f.context.waitForEvent('page');await area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click();const target=await popup;
+  await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  const load=Promise.withResolvers(),gate=Promise.withResolvers();releaseLoad=gate.resolve;
+  await target.route('**/workspace/surfaces/load',async route=>{load.resolve();await gate.promise;await route.abort().catch(()=>{});});
+  await area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true}).fill('Einrichtungsstatus anzeigen');await area.getByRole('button',{name:'Monitorauftrag vorbereiten'}).click();
+  cdp=await f.context.newCDPSession(p);await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*/workspace/surfaces/accept',requestStage:'Response'}]});
+  const paused=new Promise(r=>cdp.once('Fetch.requestPaused',r));const click=area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click();const ev=await paused;
+  assert.equal(ev.responseStatusCode,200);const body=await cdp.send('Fetch.getResponseBody',{requestId:ev.requestId});const row=JSON.parse(Buffer.from(body.body,body.base64Encoded?'base64':'utf8'));const original=JSON.parse(ev.request.postData);
+  assert.equal(original.routeId,'pan.setup.monitor.v2');assert.deepEqual(row.originalCommand,original);assert.equal(row.commandId,original.commandId);assert.equal(row.status,'ACCEPTED');assert.equal(row.render,null);
+  await cdp.send('Fetch.failRequest',{requestId:ev.requestId,errorReason:'Failed'});await click;await p.locator('.workspace-surfaces[data-state="SURFACE_ACCEPT_UNKNOWN"]').waitFor();await load.promise;await cdp.detach();cdp=null;
+  // Pre-session-binding storage contains the authentic proof and original, but no sessionId.
+  await p.evaluate(id=>{const key='pan597.surface.v2:'+location.origin+location.pathname,record=JSON.parse(sessionStorage.getItem(key));if(!record.sessionId||!record.surfaceProof||!record.originals.some(c=>c.commandId===id))throw Error('Missing authentic stored command');delete record.sessionId;if(Object.keys(record).sort().join(',')!=='localGeneration,originals,pinned,surfaceId,surfaceProof')throw Error('Legacy PAN597 record shape changed');sessionStorage.setItem(key,JSON.stringify(record));},original.commandId);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.restart();assert.deepEqual(f.exits,[{code:0,signal:null}]);assert.equal(f.grants.at(-1).purpose,'RESUME');releaseLoad();await target.unroute('**/workspace/surfaces/load');
+  await login(p,f,f.grants.at(-1).grant);const registration=p.waitForResponse(r=>r.url().endsWith('/surfaces/register'));await enter();assert.notEqual(await session(),firstSession);
+  const registered=await registration;assert.equal(registered.status(),200);const payload=registered.request().postDataJSON();assert.equal(payload.previousSurfaceId,null);assert.equal(payload.previousProof,null);
+  assert.notEqual((await registered.json()).surfaceId,original.sourceSurfaceId);
+  const picker=area.getByLabel('Gesendeten Auftrag auswählen',{exact:true});await picker.locator('option[value="'+original.commandId+'"]').waitFor({state:'attached'});
+  await p.locator('.workspace-surfaces[data-delivery="OUTCOME_UNCONFIRMED"]').waitFor();
+  const [response]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')&&r.request().postDataJSON().commandId===original.commandId),area.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);
+  assert.equal(response.status(),200);const read=await response.json();assert.deepEqual(read.originalCommand,original);assert.equal(read.status,'OUTCOME_UNCONFIRMED');assert.equal(read.task.state,'OUTCOME_UNCONFIRMED');assert.equal(read.render,null);
+  assert.deepEqual(ops.filter(x=>x.op==='accept'),[{op:'accept',id:original.commandId}]);assert.equal(ops.filter(x=>x.op==='ack').length,0);assert.equal(await target.locator('[data-surface-render-v2="true"]').count(),0);
+ }finally{releaseLoad?.();await cdp?.detach().catch(()=>{});await f.close();}
+});
 test('595 manual target navigation takes precedence over a delayed real render acknowledgement',{timeout:45000},async()=>{
  const f=await processBrowserFixture562();let cdp,paused;
  try{
@@ -19,8 +73,35 @@ test('595 manual target navigation takes precedence over a delayed real render a
   await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
  }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
 });
+test('Restart lease survives the real stop; explicit TCP occupancy rejects native resume without disturbing the occupant',async()=>{
+ const {createSocket}=await import('node:dgram'),{createServer}=await import('node:net');
+ const bind=(s,port)=>new Promise((ok,no)=>s.once('error',no).bind(port,'127.0.0.1',ok));
+ const f=await processBrowserFixture562({restartable:true});const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
+ try{await f.context.close();await f.stop();assert.ok(port>=Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start','utf8')));await assert.rejects(bind(other,port),{code:'EADDRINUSE'});
+  await new Promise((ok,no)=>tcp.once('error',no).listen(port,'127.0.0.1',ok));await assert.rejects(f.restart(),/^Error: ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=RESUME phase=LISTEN reason=EADDRINUSE exit=2 signal=NONE$/);assert.equal(tcp.listening,true);assert.equal(f.grants.length,1);
+ }finally{if(tcp.listening)await new Promise(ok=>tcp.close(ok));other.close();await f.close();}
+ const fresh=createSocket('udp4');try{await bind(fresh,port);}finally{fresh.close();}
+});
 test('Bootstrap exit before READY exposes only bounded launch diagnostics',async()=>{
  await assert.rejects(processBrowserFixture562({proofTtlMs:0}),error=>{assert.match(error.message,/^ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=FIRST phase=COMPOSE reason=HOSTED_BOOTSTRAP_OWNER_DENIED exit=2 signal=NONE$/);return true;});
+});
+test('regular workspace maps one owner-selected synthetic stock source to the local analysis view',async()=>{
+ const {execFileSync}=await import('node:child_process');const {DatabaseSync}=await import('node:sqlite');const {createHash}=await import('node:crypto');
+ let source,expected,history;const rows=()=>{const db=new DatabaseSync(join(source,'target.sqlite'),{readOnly:true});try{return db.prepare('SELECT revision,event FROM pan515_events ORDER BY revision').all();}finally{db.close();}};
+ const f=await processBrowserFixture562({prepareInstance({root,identity}){
+  source=join(root,'pan472-owned-v1');const run=(action,...args)=>execFileSync(process.execPath,['scripts/run-pan515-trade-state.mjs',action,'--root',source,'--owner','LOCAL_SYNTHETIC_OWNER',...args],{stdio:['ignore','pipe','pipe']});
+  run('prepare','--case','COMMON-TRADE-01');run('apply-common');history=rows();const cutoff='2026-06-30T23:59:59+02:00';const events=history.map(r=>JSON.parse(r.event)).filter(e=>Date.parse(e.effectiveAt)<=Date.parse(cutoff));assert.ok(events.every(e=>e.articleId==='ARTICLE-A'&&e.warehouseId==='WH-01'&&e.unit==='STK'));
+  expected={quantity:events.reduce((a,e)=>a+e.movementDelta,0),unit:events[0].unit,revision:events.at(-1).revision};assert.deepEqual(expected,{quantity:2,unit:'STK',revision:4});
+  const db=new DatabaseSync(join(source,'target.sqlite'),{readOnly:true});let binding;try{binding=db.prepare('SELECT binding FROM pan515_binding WHERE id=1').get().binding;}finally{db.close();}
+  writeFileSync(join(root,'workspace-stock-owner-v1.json'),JSON.stringify({schemaVersion:'pansphaira.workspace-stock/local-common-trade-read/v1',tenantId:identity.tenantId,instanceId:identity.instanceId,generation:identity.generation,bindingDigest:createHash('sha256').update(binding).digest('hex')}),{mode:0o600,flag:'wx'});
+ }});try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const stock=p.getByRole('button',{name:'Gebundene Bestandsanalyse — nur lesen',exact:true});await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});assert.equal(await stock.count(),1,'REGULAR_STOCK_BINDING_MISSING');
+  for(const width of [1440,390]){await p.setViewportSize({width,height:900});const [wire]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/workspace/analysis')&&r.request().method()==='POST'),stock.press('Enter')]);assert.equal(wire.status(),200);const v=await wire.json();assert.equal(v.binding.tenantId,f.identity.tenantId);assert.equal(v.source.snapshot.nativeRevision,expected.revision);const row=p.locator('tr[data-analysis-key="physical"] td');await row.first().waitFor();assert.equal(await row.nth(1).innerText(),String(expected.quantity));assert.equal(await row.nth(2).innerText(),expected.unit);const main=p.locator('main');assert.match(await main.innerText(),/articleId=ARTICLE-A/);assert.match(await main.innerText(),/warehouseId=WH-01/);assert.equal(await main.getByText('Native Quellrevision',{exact:true}).locator('xpath=following-sibling::dd[1]').innerText(),String(expected.revision));
+   await row.nth(2).scrollIntoViewIfNeeded();await capture562(p,'regular-stock-'+width,{source:'COMMON-TRADE-01',...expected});
+   const physical=v.rows.find(r=>r.key==='physical');assert.deepEqual({quantity:physical.value,unit:physical.unit,revision:v.source.snapshot.nativeRevision},expected);writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'stock-source-wire-'+width+'.json'),JSON.stringify({width,source:{caseId:'COMMON-TRADE-01',cutoff:v.source.snapshot.asOf,...expected},wire:{status:wire.status(),grain:v.source.grain,physical,revision:v.source.snapshot.nativeRevision},display:{quantity:await row.nth(1).innerText(),unit:await row.nth(2).innerText()}},null,2));await p.getByRole('button',{name:'Administration — geschützt',exact:true}).press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();}
+  const area=p.locator('.workspace-surfaces');const [catalog]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/catalog')),area.getByRole('button',{name:'Flächen und Quellen aktualisieren',exact:true}).click()]);assert.ok(!(await catalog.json()).routes.some(r=>r.kind==='ANALYSIS'));await area.getByText('Keine Analysequelle für die Zweitfläche freigegeben.',{exact:true}).waitFor();assert.deepEqual(rows(),history);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
 });
 test('P0 standalone analysis availability comes from the native catalog, not a zero metric or a KS pairing',async()=>{
  const f=await processBrowserFixture562();try{
@@ -31,7 +112,7 @@ test('P0 standalone analysis availability comes from the native catalog, not a z
    assert.equal(wire.status(),200);assert.equal(wire.request().method(),'POST');const {routes}=await wire.json();assert.ok(routes.some(r=>r.kind==='MONITOR'));assert.ok(!routes.some(r=>r.kind==='ANALYSIS'));
    const note=area.getByText('Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.',{exact:true});await note.waitFor();await note.scrollIntoViewIfNeeded();await capture562(p,'analysis-source-unknown-'+width,{source:'native-surface-catalog',analysisRoute:false});
   }
-  assert.equal(await p.locator('[id="surface.target"] option').count(),0);const b=p.getByRole('button',{name:'Administration — geschützt',exact:true});await b.press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.ok(f.requests.some(r=>r.path.endsWith('/administration/read')&&r.operation==='READ'));assert.ok(!f.requests.some(r=>r.path.endsWith('/workspace/analysis')||r.path.endsWith('/surfaces/accept')));assert.deepEqual(f.errors,[]);
+  assert.equal(await p.locator('[id="surface.target"] option').count(),0);const b=p.getByRole('button',{name:'Administration — geschützt',exact:true});await b.press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.ok(f.requests.some(r=>r.path.endsWith('/administration/read')&&r.operation==='READ'));assert.ok(!f.requests.some(r=>r.path.endsWith('/workspace/analysis')||r.path.endsWith('/surfaces/accept')));assert.deepEqual(f.errors,[]);assert.equal(await p.evaluate(async()=> (await fetch('/t/tenant-a/workspace/analysis',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status),404);
  }finally{await f.close();}
 });
 test('P0 catalog refresh commits only current complete reads; late success and failure cannot replace controls or focus',{timeout:45000},async()=>{
@@ -133,6 +214,14 @@ test('605 separate profile follows the public sign-in address, uses its own resu
    const link=page.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'});await link.focus();assert.equal(await link.evaluate(el=>el===document.activeElement),true);await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();assert.ok(box&&box.width>0&&box.x>=0&&box.x+box.width<=width);
    await page.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'605-profile-entry-'+width+'.png')});
   }
+  for(const page of [a,b]){
+   const routes=page.getByLabel('Native Referenz',{exact:true});await routes.locator('option').first().waitFor({state:'attached'});
+   assert.deepEqual(await routes.locator('option').evaluateAll(opts=>opts.map(opt=>JSON.parse(opt.value).kind)),['MONITOR']);
+   const pair=page.locator('.surface-browser-pairing'),offer=pair.getByRole('button',{name:'Kopplungscode für Dokument erzeugen',exact:true});
+   assert.equal(await offer.isDisabled(),true,'Monitor-only catalog must not invite a document offer');
+   assert.equal(await pair.getByText('Keine Dokumentreferenz ausgewählt.',{exact:false}).isVisible(),true);
+   assert.equal(await pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true}).isEditable(),true);
+  }
   // The receiver can check a code without a document; neither profile gets a pairing.
   const checkDenied=async(page,status,reason,message)=>{
    const pair=page.locator('.surface-browser-pairing'),input=pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true});
@@ -168,7 +257,7 @@ test('P0 cold bootstrap: distinguish missing authorized invoice source from logi
  }finally{await f.close();}
 });
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{
- const f=await processBrowserFixture562();let second;
+ const f=await processBrowserFixture562({restartable:true});let second;
  try{assert.equal(f.grants.length,1);await f.page.goto(f.tls.origin+entry);await f.page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();await capture562(f.page,'desktop-fresh-protected-entry');
   await f.page.setViewportSize({width:390,height:844});await capture562(f.page,'390-fresh-long-proof-label');await f.page.setViewportSize({width:1440,height:960});
   await login(f.page,f,f.grants[0].grant);assert.equal(await f.page.locator('input[name="proof"]').inputValue(),'');
@@ -177,7 +266,9 @@ test('A1 actual fresh supported native bootstrap process to protected browser dr
   assert.match(await f.page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
   await capture562(f.page,'desktop-confirmed-existing-draft');
   await f.page.reload();await f.page.locator('[data-backend="configuration"]').filter({hasText:'Gespeicherten Entwurf gelesen. Revision 1.'}).waitFor();assert.match(await f.page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
-  await f.context.close();await f.restart();assert.equal(f.grants.at(-1).purpose,'RESUME');
+  await f.context.close();await f.stop();
+  const sameOrigin=f.tls.origin,[lo,hi]=readFileSync('/proc/sys/net/ipv4/ip_local_port_range','utf8').trim().split(/\s+/).map(Number),port=Number(new URL(sameOrigin).port);
+  assert.ok(port<lo||port>hi,'restart origin must not re-enter automatic allocation between real processes');assert.deepEqual(f.exits,[{code:0,signal:null}]);await f.restart();assert.equal(f.tls.origin,sameOrigin);assert.equal(f.grants.at(-1).purpose,'RESUME');
   second=await f.newContext();const page=await second.newPage();page.setDefaultTimeout(8000);await login(page,f,f.grants.at(-1).grant);await page.getByRole('link',{name:'Einrichten — bestehende Administration',exact:true}).click();await page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   await page.getByRole('button',{name:'Agentenkonfiguration — Entwurf',exact:true}).click();await page.locator('[data-backend="configuration"]').filter({hasText:'Gespeicherten Entwurf gelesen. Revision 1.'}).waitFor();assert.match(await page.locator('[data-backend="configuration"]').innerText(),/Revision 1/);
   const actual=await page.evaluate(async()=>{const response=await fetch('/t/tenant-a/workspace/configuration',{credentials:'same-origin',cache:'no-store'});return{status:response.status,value:await response.json()};});assert.equal(actual.status,200);assert.equal(actual.value.revision,1);assert.equal(actual.value.draft.fields['model.reference'].value,'NONE');
@@ -246,6 +337,68 @@ test('P0 module navigation: regular workspace identifies the active administrati
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('AC05 pending knowledge import: the chosen connection disclosure keeps keyboard focus and operation after failure',{timeout:30000},async()=>{
+ const f=await processBrowserFixture562(),pending=Promise.withResolvers(),release=Promise.withResolvers();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  await p.route('**/workspace/knowledge/app.js',async route=>{pending.resolve();await release.promise;await route.abort('failed');});
+  await p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter');await p.getByText('Wissensexplorer wird geladen …',{exact:true}).waitFor();await pending.promise;
+  const details=p.locator('[id="shell.widgets"] > details.workspace-connection-details'),summary=details.locator('summary');assert.equal(await summary.innerText(),'Verbindung & Status');
+  await summary.press('Enter');assert.ok(await details.evaluate(e=>e.open&&document.activeElement===e.querySelector('summary')));
+  release.resolve();await p.getByText('Pluginansicht konnte nicht gerendert werden.',{exact:true}).waitFor();
+  assert.ok(await summary.evaluate(e=>document.activeElement===e),'module failure displaced the chosen connection disclosure');assert.equal(await summary.innerText(),'Verbindung prüfen');assert.ok(await details.evaluate(e=>e.open));
+  await p.keyboard.press('Enter');assert.equal(await details.evaluate(e=>e.open),false);await p.keyboard.press('Space');assert.ok(await details.evaluate(e=>e.open));assert.deepEqual(f.errors,[]);
+ }finally{release.resolve();await f.close();}
+});
+test('AC05 pending configuration import preserves the latest focus choice in the header',async()=>{
+ const f=await processBrowserFixture562(),gate=Promise.withResolvers();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);
+  await p.route('**/workspace/configuration-editor/app.js',async r=>{await gate.promise;await r.continue();},{times:1});
+  const loading=p.waitForRequest('**/workspace/configuration-editor/app.js');
+  await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await loading;
+  const admin=p.getByRole('button',{name:'Administration — geschützt',exact:true}),logout=p.getByRole('button',{name:'Abmelden',exact:true});
+  await admin.focus();assert.ok(await admin.evaluate(e=>document.activeElement===e));
+  await logout.focus();assert.ok(await logout.evaluate(e=>document.activeElement===e));gate.resolve();
+  await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.configuration"]').waitFor({state:'attached'});
+  assert.deepEqual(await logout.evaluate(e=>({connected:e.isConnected,enabled:!e.disabled,focused:document.activeElement.id})),{connected:true,enabled:true,focused:await logout.getAttribute('id')});
+ }finally{gate.resolve();await f.close();}
+});
+for(const width of [1440,390])test('AC05 regular workspace: failed knowledge view receives focus and browser Back restores administration at '+width,async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await p.setViewportSize({width,height:900});await login(p,f,f.grants[0].grant);
+  // Hold only the real initial view import until the user has chosen the next module.
+  const gate=Promise.withResolvers();await p.route('**/workspace/configuration-editor/app.js',async r=>{await gate.promise;await r.continue();},{times:1});
+  const loading=p.waitForRequest('**/workspace/configuration-editor/app.js');
+  try{await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await loading;
+   await p.getByRole('button',{name:'Administration — geschützt',exact:true}).focus();
+  }finally{gate.resolve();}
+  await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.configuration"]').waitFor({state:'attached'});
+  const admin=p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]');
+  await p.keyboard.press('Enter');await admin.waitFor();
+  const path='/t/tenant-a/workspace/knowledge/app.js';await p.route('**'+path,r=>r.abort('failed'));
+  const failure=p.waitForEvent('requestfailed',r=>new URL(r.url()).pathname===path);
+  await p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter');await failure;
+  const error=p.getByText('Pluginansicht konnte nicht gerendert werden.',{exact:true});await error.waitFor();
+  const focusInError=await error.evaluate(e=>e===document.activeElement||document.activeElement===e.closest('main'));
+  await error.scrollIntoViewIfNeeded();await capture562(p,'failed-knowledge-focus-'+width,{route:'/workspace/knowledge',focusInError});
+  const read=p.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/administration/read'&&r.request().method()==='POST');await p.goBack();assert.equal((await read).status(),200);await admin.waitFor();
+  assert.equal(await p.locator('[id="workspace.section-name"]').innerText(),'Administration');await p.waitForFunction(()=>document.activeElement===document.querySelector('main'));assert.equal(await error.count(),0);
+  assert.ok(focusInError,'keyboard focus must reach the visible failed view');assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('regular knowledge admits only the selected synthetic worked example edition and prepares without effects',async()=>{
+ const {createHash}=await import('node:crypto');const path='packages/knowledge-solution/corpus/methods/margin-worked-example.md';
+ const profile=JSON.parse(readFileSync('packages/knowledge-solution/profiles/corpus-profile.json','utf8')),bytes=readFileSync(path),sha=createHash('sha256').update(bytes).digest('hex');
+ const entry=profile.files.find(f=>path.endsWith('/'+f.path));assert.equal(entry.expectedContentDigest,sha);assert.ok(entry.permittedUses.includes('CURATED_READ'));assert.equal(entry.licence,'CC0-1.0');
+ const selector='knowledge:margin-worked-example',endpoint='/t/tenant-a/workspace/knowledge/read';
+ const f=await processBrowserFixture562({prepareInstance({root,identity}){writeFileSync(join(root,'workspace-knowledge-owner-v1.json'),JSON.stringify({schemaVersion:'pansphaira.workspace-knowledge/local-curated-read/v1',tenantId:identity.tenantId,instanceId:identity.instanceId,generation:identity.generation,editionId:profile.editionId,readScope:selector}),{mode:0o600,flag:'wx'});}});
+ try{const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  for(const width of [1440,390]){await p.setViewportSize({width,height:900});const next=op=>p.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST'&&r.request().postDataJSON().operation===op);
+   const [r]=await Promise.all([next('READ'),p.getByRole('button',{name:'Wissen und Capability — nur lesen',exact:true}).press('Enter')]);assert.equal(r.status(),200);const v=await r.json();assert.deepEqual(v.entries.map(e=>e.selector),[selector],'REGULAR_EDITION_READ_SCOPE_MISSING');const e=v.entries[0];assert.equal(e.source.path,path);assert.equal(e.source.version,profile.editionId);assert.equal(e.source.sha256,sha);assert.equal(e.content,bytes.toString());
+   await p.locator('.knowledge-list button').press('Enter');const detail=p.locator('.knowledge-detail');await detail.getByText(profile.editionId,{exact:true}).waitFor();await detail.getByText(path,{exact:true}).waitFor();await detail.getByText(bytes.toString().trim(),{exact:true}).waitFor();await detail.scrollIntoViewIfNeeded();await capture562(p,'regular-edition-'+width,{edition:profile.editionId,selector,sha});
+   const [reply]=await Promise.all([next('PREFLIGHT'),p.getByRole('button',{name:'Effect-free Qualitäts-/HMI-Preflight prüfen',exact:true}).click()]);assert.equal(reply.status(),200);const result=await reply.json();assert.equal(result.preflight.qualityOutcome,'PROPOSED');assert.equal(result.preflight.hmiPreparation,'PREPARATION_ONLY');assert.deepEqual(result.preflight.requestedRights,[]);assert.deepEqual(result.preflight.writeTargets,[]);assert.equal(result.preflight.publicationPerformed,false);assert.equal(result.preflight.submissionPerformed,false);assert.equal(result.authority,'NONE');assert.equal(result.activation,'NOT_AUTHORIZED');assert.equal(result.lifecycleState,'DESCRIBED_INACTIVE');assert.equal(result.effectsProduced,false);const proposal=p.locator('[data-knowledge-preflight="PROPOSED"]');await proposal.waitFor();await proposal.scrollIntoViewIfNeeded();await capture562(p,'regular-edition-proposal-'+width,{scope:selector,authority:result.authority,activation:result.activation});writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'knowledge-wire-'+width+'.json'),JSON.stringify({width,selector,source:e.source,text:e.content,outcome:result.preflight.qualityOutcome,hmiPreparation:result.preflight.hmiPreparation,authority:result.authority,activation:result.activation,submitted:result.preflight.submissionPerformed,published:result.preflight.publicationPerformed},null,2));
+   await p.getByRole('button',{name:'Administration — geschützt',exact:true}).press('Enter');await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();}assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('P0 regular knowledge consumer reads an empty source without authority; a native denial stays in its module',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
@@ -264,7 +417,7 @@ test('P0 regular knowledge consumer reads an empty source without authority; a n
  }finally{await f.close();}
 });
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
- const f=await processBrowserFixture562();
+ const f=await processBrowserFixture562({restartable:true});
  try{await login(f.page,f,f.grants[0].grant);await f.page.getByRole('link',{name:'Demo auswählen — bestehender synthetischer Setup-Pfad',exact:true}).click();await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   const {buildPocGuidedDemoSetupPlanV1,expectedPocGuidedDemoTemplatesV1}=await import('../../dist/packages/contracts/src/index.js');
   const plan=buildPocGuidedDemoSetupPlanV1(JSON.parse(readFileSync(new URL('../../examples/poc-release/showcase-v1.json',import.meta.url),'utf8')),expectedPocGuidedDemoTemplatesV1(),{templateId:'quick-tour'});

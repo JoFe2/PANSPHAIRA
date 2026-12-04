@@ -58,7 +58,7 @@ test('699 visible: independent read sends one extra closed observe DTO on the ex
   assert.equal(observe.invocationId,started.invocationId);
   assert.ok(g.reads.some(v=>v?.schemaVersion==='pansphaira.workspace-invocation/read/v1'),'the existing read/v1 request stays unchanged');
   g.release();
-  const zoneLocator=f.page.locator(zone);await zoneLocator.waitFor({state:'attached'});
+  const zoneLocator=f.page.locator(zone);await f.page.waitForFunction(({zone,id})=>document.querySelector(zone)?.dataset.invocationId===id,{zone,id:started.invocationId});
   const zoneText=await zoneLocator.textContent();
   assert.ok(zoneText.includes(started.invocationId),'the honest status names the original invocation ID');
   assert.ok(zoneText.includes('nichts gespeichert')&&zoneText.includes('NICHT_ZERTIFIZIERT'),'the honest status states plainly: nothing was saved, no physical certification');

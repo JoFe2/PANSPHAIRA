@@ -14,6 +14,11 @@ export interface BrowserShellRenderFrameV1<Target> {
 }
 export interface BrowserShellFactoryV1<Target> {
   readonly kind: RenderableKind;
+  // Trusted compiled behavior, never executable descriptor/URL metadata.
+  readonly objectRoute?: {readonly defaultObject:string;readonly taskLabel?:string;readonly readPath?:(id:string,revision:number|null)=>string};
+  readonly headerDescription?:string;
+  readonly currentObject?:()=>{readonly objectId:string;readonly revision:number}|null;
+  readonly available?:()=>boolean;
   readonly render: (frame: BrowserShellRenderFrameV1<Target>) => void | (() => void) | Promise<void | (() => void)>;
 }
 export interface BrowserShellFaultV1 {
@@ -33,6 +38,7 @@ export function createBrowserShellRegistryV1<Target>(options: {
   type Lifetime = { pluginId: string; controller: AbortController; dispose?: () => void };
   const lifetimes = new Map<string, Lifetime>();
   let closed = false;
+  function available(f:BrowserShellFactoryV1<Target>){try{return f.available?.()??true;}catch{return false;}}
   function ensureOpen() { if (closed) throw new Error("SHELL_REGISTRY_CLOSED"); }
   function fault(pluginId: string, outcome: BrowserShellFaultV1["outcome"], reason: string) {
     try { options.reportFault(Object.freeze({ pluginId, outcome, reason })); } catch { /* The diagnostic renderer has no shell-control authority. */ }
@@ -87,6 +93,17 @@ export function createBrowserShellRegistryV1<Target>(options: {
       return Object.freeze([...plugins.values()].flatMap(plugin => plugin.contributions.filter(c => c.kind === "ROUTE")
         .map(c => Object.freeze({ pluginId: plugin.id, routeId: c.id, path: c.path, label: c.label, state: status(plugin.id).outcome }))));
     },
+    routeSlots(path:string|undefined,kind:RenderableKind){
+      for(const p of plugins.values()){
+        const route=p.contributions.find(c=>c.kind==='ROUTE'&&c.path===path);
+        if(route&&status(p.id).outcome==='REGISTERED')return p.contributions.flatMap(c=>{
+          if(c.kind!==kind||c.routeId!==route.id)return [];
+          const f=factories.get(c.factoryId)!;
+          return !available(f)?[]:[{id:c.id,pluginId:p.id,routeId:route.id,label:route.label,objectRoute:f.objectRoute,headerDescription:f.headerDescription}];
+        });
+      }
+      return [];
+    },
     async render(contributionId: string, target: Target) {
       ensureOpen();
       const plugin = [...plugins.values()].find(p => p.contributions.some(c => c.id === contributionId));
@@ -94,7 +111,7 @@ export function createBrowserShellRegistryV1<Target>(options: {
       if (!plugin || !contribution || contribution.kind === "ROUTE") return { outcome: "DENIED" as const, reason: "UNKNOWN_RENDERABLE_ID" };
       const admitted = status(plugin.id); if (admitted.outcome !== browserWorkspaceStringValuesV1[21]) return admitted;
       const factory = factories.get(contribution.factoryId);
-      if (!factory) return { outcome: "DENIED" as const, reason: "FACTORY_NOT_OWNED" };
+      if (!factory || !available(factory)) return { outcome: "DENIED" as const, reason: "FACTORY_NOT_OWNED" };
       const cell = contribution.kind === "VIEW" ? contribution.slot : contribution.id;
       const old = lifetimes.get(cell); if (old) { lifetimes.delete(cell); dispose(old); }
       const lifetime: Lifetime = { pluginId: plugin.id, controller: new AbortController() };
@@ -105,7 +122,7 @@ export function createBrowserShellRegistryV1<Target>(options: {
         if (closed || lifetime.controller.signal.aborted || lifetimes.get(cell) !== lifetime) {
           dispose(lifetime); return { outcome: "STALE_RENDER" as const };
         }
-        return { outcome: "RENDERED" as const, contributionId, grantedRights: Object.freeze([]) };
+        return { outcome: "RENDERED" as const, contributionId, sourceObject: contribution.kind==='VIEW'?factory.currentObject?.()??null:null, grantedRights: Object.freeze([]) };
       } catch {
         if (closed || lifetime.controller.signal.aborted || lifetimes.get(cell) !== lifetime) {
           dispose(lifetime); return { outcome: "STALE_RENDER" as const };

@@ -51,3 +51,53 @@ Original Notebook reference anchors light header/sidebar/cards, spacing, readabl
 npm run pan562:test is the complete closed fixed entry; trusted Node/npm parent and owned TMPDIR/RUNNER_TEMP are required. Caller selection, Node test markers/startup injection and skip/shard arguments deny before build/test. Real Chromium/TLS/certutil is mandatory, no skip/fake API browser PASS. Existing original scanners/validators/fixture/1792 legacy runnable manifest remain unchanged. Additive exact input registration belongs to existing527/541 owners; no new pipeline.
 
 No model, costs, audio, private external source, production credentials/business mutations, worker credentials as consent, KS writes/held-owner restart or wholeportfolio completion. Already delivered547/v4 and550/v5 are reused providers, not rebuilt/reclosed as new delivery. Remaining real565575548 route/cost/usage/capped-consent remains NOT_RUN, not a global hold.
+
+### Optional local synthetic stock (PAN549, source evidence only)
+
+The regular launcher takes no additional terminal or browser parameters. With no
+`workspace-stock-owner-v1.json` in its existing owner-private instance root,
+there is no analysis attachment, even if a database is present. To opt in for
+one existing `COMMON-TRADE-01` source, the operator places a regular, single-link
+0600 file in that 0700 root before starting (or restarting) the workspace:
+
+```json
+{"schemaVersion":"pansphaira.workspace-stock/local-common-trade-read/v1","tenantId":"<workspace tenant>","instanceId":"<workspace instance>","generation":1,"bindingDigest":"<64 lowercase hex characters>"}
+```
+
+Use the exact tenant, instance and numeric generation of the protected runtime
+identity. The only possible source is the already provisioned owner-private
+`pan472-owned-v1` directory immediately below the same instance root. Take the
+binding digest from the intended native source: SHA-256 of the UTF-8 bytes of
+the stored canonical `pan515_binding.binding` for row `id=1` in its `target.sqlite`
+(no appended newline). Do not use the digest of the database file. The adapter
+checks that binding against its native STOCK projection before attaching and
+checks for binding drift on reads. A malformed, unsafe or mismatching manifest
+fails startup before listen; it is not interpreted as an absent source. Remove
+the manifest and restart to detach. Bootstrap never provisions or populates stock.
+
+Sign in, enter the workspace, choose **Gebundene Bestandsanalyse — nur lesen**.
+The existing view shows ARTICLE-A / WH-01 at its explicit historical cutoff
+(2026-06-30T23:59:59+02:00), not necessarily the latest event. This grants no
+writer, KS, usage-insights, or secondary-surface source attachment. Runtime
+read authentication and native projection validation are unchanged.
+
+### Optional public synthetic knowledge example (PAN547, read-only)
+
+Before normal start, the instance owner may place a single-link regular file
+`workspace-knowledge-owner-v1.json` (0600) directly in the owner-private instance
+root (0700). Omit it for an empty knowledge view; remove it and restart to detach.
+A previous edition, foreign identity, different selector or extra field fails
+startup before the listener. There is no file-path, URL, grant or import option.
+
+```json
+{"schemaVersion":"pansphaira.workspace-knowledge/local-curated-read/v1","tenantId":"<exact tenant>","instanceId":"<exact instance>","generation":1,"editionId":"edition:margin-knowledge-2026-09-21","readScope":"knowledge:margin-worked-example"}
+```
+
+Match the exact runtime generation. Only `methods/margin-worked-example.md` from
+the published knowledge-solution edition is exposed: a CC0 synthetic example
+with `CURATED_READ`, not the complete library. The adapter checks both profile
+and raw file digests. The original verified HMI generation is used for effect-free
+preflight; its fixture entries are not returned as knowledge sources on this path.
+Sign in, resume the workspace, open **Wissen und Capability — nur lesen**,
+select the example, inspect source, edition and digest, then run the preflight.
+`PROPOSED` means preparation only: no submission, publication, activation or rights.

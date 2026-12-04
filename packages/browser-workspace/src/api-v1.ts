@@ -4,7 +4,7 @@ import type { BrowserErvReadV1 } from "../../contracts/src/browser-erv-read-v1.j
 export interface WorkspaceViewApiV1 {
   readonly context: () => BrowserContextV1;
   readonly read: () => Promise<BrowserContextReadV1>;
-  readonly rememberInvoice: (value: BrowserErvReadV1) => void;
+  readonly rememberInvoice: (value: BrowserErvReadV1,signal:AbortSignal) => void;
   readonly invoice: () => BrowserErvReadV1 | null;
   readonly openInvoicePanel: () => void;
 }

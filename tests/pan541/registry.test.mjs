@@ -4,6 +4,43 @@ import assert from "node:assert/strict";
 let module;
 try { module = await import("../../dist/packages/browser-shell/src/registry-v1.js"); }
 catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
+test('AC02: a registered module supplies its own panel, and losing the route retires the selection', async () => {
+  const {routePanelV1} = await import('../../dist/packages/browser-workspace/src/plugin-diagnostics-v1.js');
+  const registry = module.createBrowserShellRegistryV1({factories:new Map([
+    ['sample.view',{kind:'VIEW',render(){}}], ['sample.panel',{kind:'PANEL',render(){}}]
+  ]), reportFault(){}});
+  try {
+    const sample = descriptor('pan.example','sample.view');
+    sample.contributions.push({id:'pan.example.context',kind:'PANEL',slot:'shell.panels',routeId:'pan.example.route',path:null,factoryId:'sample.panel',label:'Beispiel'});
+    assert.equal(registry.register(sample).outcome,'REGISTERED');
+    assert.equal(routePanelV1(registry,'/workspace/example'),'pan.example.context');
+    assert.equal(registry.unregister('pan.example'),true);
+    assert.equal(routePanelV1(registry,'/workspace/example'),null);
+    assert.equal(registry.register({...sample,enabled:false}).outcome,'DISABLED');
+    assert.equal(routePanelV1(registry,'/workspace/example'),null);
+  } finally { registry.close(); }
+});
+
+test('AC02: another admitted route owns its verified object, action and conditional panel without ERV',async()=>{
+ let record=null,calls=0,broken=false;const path='/workspace/inspection',object={objectId:'inspect:7',revision:4};
+ const r=module.createBrowserShellRegistryV1({factories:new Map([
+  ['inspection.view',{kind:'VIEW',objectRoute:{defaultObject:object.objectId},currentObject:()=>record,render(){record=object;}}],
+  ['inspection.panel',{kind:'PANEL',available:()=>{if(broken)throw Error('source withdrawn');return !!record;},render(){calls++;}}],
+  ['inspection.action',{kind:'ACTION',available:()=>!!record,render(){calls++;}}]
+ ]),reportFault(){}});const plugin=descriptor('pan.inspection','inspection.view');for(const [kind,slot] of [['PANEL','shell.panels'],['ACTION','shell.actions']])plugin.contributions.push({id:'pan.inspection.'+kind.toLowerCase(),kind,slot,routeId:'pan.inspection.route',factoryId:'inspection.'+kind.toLowerCase(),path:null,label:'Prüfbeitrag'});
+ assert.equal(r.register(plugin).outcome,'REGISTERED');assert.equal(typeof r.routeSlots,'function','missing registered route object/action lookup');
+ assert.equal(r.routeSlots(path,'VIEW')[0].objectRoute.defaultObject,object.objectId);assert.deepEqual(r.routeSlots(path,'ACTION'),[]);assert.equal((await r.render('pan.inspection.action',{})).outcome,'DENIED');
+ const read=await r.render('pan.inspection.view',{});assert.deepEqual(read.sourceObject,object);for(const kind of ['ACTION','PANEL']){const [c]=r.routeSlots(path,kind);assert.equal((await r.render(c.id,{})).outcome,'RENDERED');}assert.equal(calls,2);assert.deepEqual(r.routeSlots('/workspace/other','ACTION'),[]);
+ broken=true;assert.deepEqual(r.routeSlots(path,'PANEL'),[]);assert.equal((await r.render('pan.inspection.panel',{})).outcome,'DENIED');assert.equal(calls,2);
+ r.unregister(plugin.id);assert.deepEqual(r.routeSlots(path,'VIEW'),[]);assert.equal((await r.render('pan.inspection.action',{})).outcome,'DENIED');r.register({...plugin,enabled:false});assert.deepEqual(r.routeSlots(path,'ACTION'),[]);assert.equal((await r.render('pan.inspection.action',{})).outcome,'DISABLED');r.close();
+});
+
+test('owned ERV panel opener does not hide or open a successor panel after a route switch',async()=>{
+ const {createErvWorkspaceApiV1}=await import('../../dist/packages/browser-workspace/src/plugin-erv-v1.js');assert.equal(typeof createErvWorkspaceApiV1,'function','missing ERV-owned readback/panel policy');
+ let c={tenantId:'tenant-a',objectId:'invoice-a'},release,called=0;const api=createErvWorkspaceApiV1(()=>c,async()=>{called++;return {outcome:'DENIED'};},()=>new Promise(resolve=>{release=resolve;}),()=>{called++;});
+ const pending=api.openInvoicePanel();c={tenantId:'tenant-a',objectId:null};release();await pending;assert.equal(called,0);
+});
+
 const descriptor = (id, factoryId) => ({
   schemaVersion: "pansphaira.browser-plugin/v1", id, version: "1.0.0", shellVersion: "1.0.0", enabled: true,
   trustBoundary: "TRUSTED_IN_PROCESS_CODE_OWNED_FACTORIES",
@@ -78,6 +115,16 @@ test("PUI-01-AC04 stale rejected render after module change is discarded instead
   assert.equal((await old).outcome, "STALE_RENDER");
   assert.deepEqual(faults, []);
   registry.close(); assert.equal(disposed, 1);
+});
+
+test('regular workspace composition pairs the admitted native view with its code-owned factory only',async()=>{
+  const {composeWorkspaceViewsV1}=await import('../../dist/packages/browser-workspace/src/plugin-diagnostics-v1.js');
+  const api={base:'/t/tenant-a',context:()=>{throw Error('registration must not read backend context');},selected:()=>null};
+  for(const enabled of [false,true]){const factories=new Map();const descriptors=composeWorkspaceViewsV1(enabled,api,factories);
+    assert.deepEqual(descriptors.map(p=>p.id),enabled?['pan.analysis']:[]);
+    assert.deepEqual([...factories.keys()],descriptors.flatMap(p=>p.contributions.filter(c=>c.kind==='VIEW').map(c=>c.factoryId)));
+    for(const f of factories.values())assert.equal(f.kind,'VIEW');
+  }
 });
 
 // Producer-only regression for the existing PAN549 -> KS303 v39 composition.
