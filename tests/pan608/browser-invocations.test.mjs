@@ -29,6 +29,17 @@ async function showCurrentContextDetailsUI(page){const d=page.locator('[id="work
 
 async function showCurrentViewDetailsUI(page){const d=page.locator('[id="workspace.module-editor-details"]');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
 
+test('699 confirmed card locator: keyboard focus, hidden target and changed context never replay',async()=>{
+ const f=await fixture();try{const writes=[];f.page.on('request',r=>{if(/\/(execute|admit|confirm)$/.test(new URL(r.url()).pathname))writes.push(new URL(r.url()).pathname);});
+  await selectCard(f);await run(f);await f.page.locator(inv+'[data-state="PREVIEW_RENDERED"]').waitFor();
+  const locate=f.page.getByRole('button',{name:'Bestätigte Vorschaukarte finden'}),card=f.page.locator(view+' [data-instance="native-review"]');assert.equal(await locate.isVisible(),false);
+  await f.page.getByRole('button',{name:'Auftrag unabhängig lesen',exact:true}).click();await locate.waitFor();assert.equal(await locate.getAttribute('data-pan-anchor'),'anchor:pan.erv.module-card');assert.notEqual(await card.evaluate(e=>e===document.activeElement),true);
+  await locate.press('Enter');assert.ok(await card.evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint((r.left+r.right)/2,Math.max(0,r.top)+Math.min(r.height,innerHeight-Math.max(0,r.top))/2);return e===document.activeElement&&e.matches(':focus-visible')&&getComputedStyle(e).outlineStyle!=='none'&&e.contains(hit);}));
+  mkdirSync(process.env.PAN546_BROWSER_EVIDENCE,{recursive:true});await f.page.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,'699-confirmed-card-focus.png')});
+  await f.page.locator('[id="workspace.module-editor-details"] > summary').click();await locate.press('Enter');assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/native-review.*nicht sichtbar/);assert.equal(await locate.evaluate(e=>e===document.activeElement),true);
+  await showCurrentViewDetailsUI(f.page);const next=await f.page.locator('[id="invocation.card"] option').evaluateAll(opts=>opts.map(o=>o.value).find(v=>v&&v!=='native-review'));await selectCard(f,next);assert.equal(await locate.isVisible(),false);assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/nicht mehr aktuell/);assert.equal(f.readPersisted().revision,0);assert.deepEqual(writes.map(p=>p.split('/').pop()),['admit','execute']);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 // #699 visible slice: after a real preview, one extra closed observe DTO read
 // rides the unchanged protected read route and an honest readonly status zone
 // shows the truthful owner phase. Missing observe DTO/zone was the behavior RED.
