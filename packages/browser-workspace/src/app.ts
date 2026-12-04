@@ -119,10 +119,7 @@ async function start() {
   const contextSelection = workspaceFlags().ownerContextSelection === "true"
     ? createWorkspaceContextSelectionV1({ root: element("shell.context-selection"), base, context: owner.context, signal: lifetime.signal }) : null;
   if(workspaceFlags().ownerAdministration==='true'&&workspaceFlags().ownerAgentRuns!=='true'&&contextSelection)void import(base+'/workspace/administration/app.js').then(async module=>{if(!lifetime.signal.aborted){await module.mountWorkspaceAdministrationManualPanelV1({
-    ...(workspaceFlags().ownerSurfacesV2==='true'?{openMonitor(){
-      const input=byId('surface.monitor-intent');if(!surfacesV2||!input)return false;
-      mobileArea('TASK',false);input.focus();return document.activeElement===input;
-    }}:{}),container:element("workspace.assistant-host"),context:contextSelection,signal:lifetime.signal});if(!lifetime.signal.aborted)assistantMode.disabled=!byId('shell.agent-panel');syncWorkspaceNavigation();}}).catch(()=>{if(!lifetime.signal.aborted)notice('Gemeinsames Manuellpanel nicht verfügbar; Einrichtung, Fachnavigation und Abmelden bleiben unabhängig.');});
+    ...(workspaceFlags().ownerSurfacesV2==='true'?{showMonitorArea:()=>!!surfacesV2&&(mobileArea('TASK',false),true)}:{}),container:element("workspace.assistant-host"),context:contextSelection,signal:lifetime.signal});if(!lifetime.signal.aborted)assistantMode.disabled=!byId('shell.agent-panel');syncWorkspaceNavigation();}}).catch(()=>{if(!lifetime.signal.aborted)notice('Gemeinsames Manuellpanel nicht verfügbar; Einrichtung, Fachnavigation und Abmelden bleiben unabhängig.');});
   let moduleViewEditor: ReturnType<typeof createWorkspaceModuleViewEditorV1> | null = null;
   let workspaceArea='TASK';
   function composeReferenceModules(){composeWorkspaceNavigationV1(nav);}
