@@ -53,7 +53,16 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  },{signal:o.signal});
  const history=document.createElement('select'),historyLabel=text('label','Gesendeten Auftrag auswählen');history.id='surface.original';historyLabel.setAttribute('for',history.id);controls.insertBefore(historyLabel,retry);controls.insertBefore(history,retry);retry.disabled=true;
  let readEpoch=0;
- function selectOriginals(){const ids=[...originals.keys()];history.replaceChildren(...ids.map(id=>{const option=text('option',id)as HTMLOptionElement;option.value=id;return option;}));history.value=ids.at(-1)??'';retry.disabled=!history.value;readEpoch++;}
+ // Reuse only the current authorized target list; never persist window names in command history.
+ function labelOriginals(){
+  const peers=[...targets.options];for(const option of history.options){const c=originals.get(option.value),target=peers.find(t=>t.value===c?.targetSurfaceId&&JSON.parse(t.dataset.surface!).connectionEpoch===c.targetConnectionEpoch);
+   if(!target){option.textContent=option.value;continue;}
+   // Start with a distinguishable part of the visible surface ID even on narrow screens with duplicate names.
+   const start='surface:'.length;let end=start+4;while(end<target.value.length&&peers.some(t=>t!==target&&t.value.startsWith(target.value.slice(0,end))))end++;
+   option.textContent=target.value.slice(start,end)+' · '+target.textContent+' · '+option.value;
+  }
+ }
+ function selectOriginals(){const ids=[...originals.keys()];history.replaceChildren(...ids.map(id=>{const option=text('option',id)as HTMLOptionElement;option.value=id;return option;}));labelOriginals();history.value=ids.at(-1)??'';retry.disabled=!history.value;readEpoch++;}
  function trackOriginal(id:string,c:Readonly<Record<string,unknown>>){originals.set(id,c);if(originals.size>8)originals.delete(originals.keys().next().value!);selectOriginals();remember();}
  function clearDelivery(){delete section.dataset.delivery;delete section.dataset.commandId;delete section.dataset.nativeDenial;delete section.dataset.nativeStatus;}
  function readSelected(){
@@ -109,7 +118,7 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    const confirmed=c.routes.map(validateWorkspaceSurfaceRouteV2),selected=targets.value,chosen=routes.value?validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)):null;
    const targetOptions=rows.filter(s=>s.surfaceId!==surface!.surfaceId&&s.available).map(s=>{const name=labelRead.labels.find(n=>n.surfaceId===s.surfaceId&&n.connectionEpoch===s.connectionEpoch)?.label;const opt=text('option',(name?name+' · ':'')+s.surfaceId+' · Verbindung '+s.connectionEpoch+(s.pinned?' · gepinnt':'')+(s.dirty?' · Entwurf':''))as HTMLOptionElement;opt.value=s.surfaceId;opt.dataset.surface=JSON.stringify(s);opt.selected=s.surfaceId===selected;return opt;});
    const routeOptions=confirmed.map(r=>{const opt=text('option',r.kind+' · '+r.objectId+' · Datenrevision '+r.dataRevision)as HTMLOptionElement;opt.value=JSON.stringify(r);opt.selected=chosen?.routeId===r.routeId&&chosen.objectId===r.objectId;return opt;});
-   targets.replaceChildren(...targetOptions);routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
+   targets.replaceChildren(...targetOptions);labelOriginals();routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
    analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':document.body.dataset.ownerAnalysisReader==='true'?'Keine Analysequelle für die Zweitfläche freigegeben.':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
    if(section.dataset.state==='SURFACE_CATALOG_DENIED')say('Flächen und Quellen nativ bestätigt.','SURFACE_READY');return true;
   }catch{if(current()){analysisAvailability.textContent='';send.disabled=true;say('Flächen-/Quellenkatalog nicht bestätigt.','SURFACE_CATALOG_DENIED');}return false;}
