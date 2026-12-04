@@ -10141,7 +10141,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "ed4a025d558d092f87f3109debd576b2fecd9046e106c3efd01be2b3f33cb287"
+          "sha256": "47053df171ba1062b2838d685c4a58f97eb3a1e4dc8b28d518bf8648e330d0df"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
@@ -10636,7 +10636,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.ts",
           "role": "SOURCE",
-          "sha256": "b4fff7efed0a67eb3a20b97b05871ea8fd1ebd21205c3b6be0780e943a33d8ad"
+          "sha256": "3f46ee1dd7505ecb2990e5d099a78ce8744956d134ea3c65957fd8dc0b1e8fc2"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
@@ -10736,7 +10736,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "0f23d14f7cca7e2fdc417295a872f18e4f69167df87da13e308a53bd6cb440bc"
+          "sha256": "967620c8de5a98d557ee096e57d3aa7f561f2b80c0d3f0294b22015293db1779"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11544,7 +11544,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "41b7123a1b43ac6bced28c6be6e25ac045f268266434eb64cf81aba3b9aa9d1b"
+          "sha256": "35470566cd77e5b533168cabe4c4a29a2759e5c157ef7fb025ef6d8f9f96310e"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",
