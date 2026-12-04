@@ -1,6 +1,18 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+// Renderer-only regression. No login, issued grant, seeded source or transport.
+// The two-profile process test below independently checks the actual route catalogue.
+test('605 pairing help explains a catalogue without documents without requiring a source on the receiver',async()=>{
+ const {chromium}=await import(process.env.PAN527_BROWSER_MODULE),{build}=await import('esbuild');
+ const {outputFiles}=await build({entryPoints:['packages/browser-workspace/src/workspace-browser-pairing-v1.ts'],bundle:true,format:'iife',globalName:'PairPanel',write:false});
+ const browser=await chromium.launch();try{
+  const page=await browser.newPage();await page.addScriptTag({content:outputFiles[0].text});
+  await page.evaluate(()=>{window.PairPanel.createWorkspaceBrowserPairingV1({container:document.body,signal:new AbortController().signal,ready:()=>true,surfaceId:()=>undefined,selected:()=>({kind:'MONITOR'}),request:()=>{throw Error('NO_TRANSPORT');}});});
+  const help=page.locator('[id="browser-pair.offer-help"]');assert.ok(await help.isVisible());assert.match(await help.innerText(),/Ist dort kein Dokument aufgeführt, kann dieses Profil keinen Code erzeugen/);
+  assert.ok(await page.getByRole('button',{name:'Kopplungscode für Dokument erzeugen'}).isDisabled());assert.ok(await page.getByLabel('Code aus dem anderen Browserprofil',{exact:true}).isEditable());
+ }finally{await browser.close();}
+});
 test('595 AC04 select the earlier monitor by its own target window after reload',{timeout:45000},async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page,area=p.locator('.workspace-surfaces'),button=name=>area.getByRole('button',{name,exact:true});await p.setViewportSize({width:390,height:844});await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
@@ -233,6 +245,7 @@ test('605 separate profile follows the public sign-in address, uses its own resu
    const pair=page.locator('.surface-browser-pairing'),offer=pair.getByRole('button',{name:'Kopplungscode für Dokument erzeugen',exact:true});
    assert.equal(await offer.isDisabled(),true,'Monitor-only catalog must not invite a document offer');
    assert.equal(await pair.getByText('Keine Dokumentreferenz ausgewählt.',{exact:false}).isVisible(),true);
+   assert.equal(await pair.getByText('Ist dort kein Dokument aufgeführt, kann dieses Profil keinen Code erzeugen.',{exact:false}).isVisible(),true);
    assert.equal(await pair.getByLabel('Code aus dem anderen Browserprofil',{exact:true}).isEditable(),true);
   }
   // The receiver can check a code without a document; neither profile gets a pairing.
