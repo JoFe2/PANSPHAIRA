@@ -3,10 +3,10 @@ import {tmpdir}from'node:os';import{join}from'node:path';import{fork,execFileSyn
 import {nativeFixture527}from'../pan527/helpers.mjs';
 import {createSocket} from 'node:dgram';
 import {randomInt} from 'node:crypto';
-// A real FIRST/RESUME pair must release and rebind TCP itself. Keep its origin
+// Both FIRST and RESUME must bind TCP themselves. Keep their fixture origin
 // outside Linux's automatic TCP allocation range. A loopback UDP lease on the
-// same number excludes other cooperating restart fixtures without proxying TLS.
-async function leaseRestartOrigin(){
+// same number excludes other cooperating browser fixtures without proxying TLS.
+async function leaseBrowserOrigin(){
  const [low,high]=readFileSync('/proc/sys/net/ipv4/ip_local_port_range','utf8').trim().split(/\s+/).map(Number);
  const floor=Math.max(16000,Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start','utf8').trim()));
  if(!Number.isInteger(low)||!Number.isInteger(high)||low<1||high<low||high>65535||!Number.isInteger(floor))throw Error('BOOTSTRAP_RESTART_PORT_POLICY_INVALID');
@@ -20,7 +20,7 @@ async function leaseRestartOrigin(){
  }
  throw Error('BOOTSTRAP_RESTART_PORT_POOL_BUSY');
 }
-export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,restartable=false,prepareInstance}={}){
+export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,prepareInstance}={}){
  if(!process.env.PAN527_BROWSER_MODULE||!process.env.PAN527_CERTUTIL||!process.env.PAN562_BROWSER_EVIDENCE)throw Error('ACTUAL_OWNED_BOOTSTRAP_BROWSER_REQUIRED_NO_SKIP');
  const tls=await nativeFixture527();let child,browser,context,lease;const root=join(tls.root,'fresh-process-bootstrap'),sourceRoot=new URL('../../',import.meta.url),identityPath=join(root,'runtime-identity.json');let identity;const grants=[],errors=[],requests=[],stdout=[],stderr=[],exits=[];
  async function start(resume=false){
@@ -42,10 +42,10 @@ export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=18
   try{await lease?.close();}finally{await tls.close();}if(errors.length)throw new AggregateError(errors,'BOOTSTRAP_FIXTURE_CLEANUP');
  }
  try{
-  await new Promise(resolve=>tls.gateway.server.close(resolve));mkdirSync(root,{mode:0o700});
+  const releasedGatewayPort=tls.port;await new Promise(resolve=>tls.gateway.server.close(resolve));mkdirSync(root,{mode:0o700});
   identity={...tls.tenants[0].identity,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:sourceRoot,encoding:'utf8'}).trim(),sourceTree:execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:sourceRoot,encoding:'utf8'}).trim()};writeFileSync(identityPath,JSON.stringify(identity)+'\n',{mode:0o600,flag:'wx'});
-  if(restartable){lease=await leaseRestartOrigin();tls.port=lease.port;tls.origin='https://127.0.0.1:'+lease.port;tls.options.origin=tls.origin;}
-  if(prepareInstance)await prepareInstance({root,identity});
+  lease=await leaseBrowserOrigin();tls.port=lease.port;tls.origin='https://127.0.0.1:'+lease.port;tls.options.origin=tls.origin;
+  if(prepareInstance)await prepareInstance({root,identity,releasedGatewayPort});
   await start();const home=join(root,'isolated-browser-home'),nss=join(home,'.pki/nssdb');mkdirSync(nss,{recursive:true,mode:0o700});
   execFileSync(process.env.PAN527_CERTUTIL,['-N','--empty-password','-d','sql:'+nss],{stdio:'ignore'});execFileSync(process.env.PAN527_CERTUTIL,['-A','-d','sql:'+nss,'-n','PAN562 isolated bootstrap CA','-t','CT,C,C','-i',tls.options.tls.certPath],{stdio:'ignore'});
   const{chromium}=await import(process.env.PAN527_BROWSER_MODULE);browser=await chromium.launch({headless:true,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});
