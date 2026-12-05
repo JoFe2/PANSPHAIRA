@@ -4930,7 +4930,7 @@
         {
           "path": "docs/architecture/canonical-json-profile-inventory.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "e1433a0ad5f071da60d4f99c36cdd7357bdc7a1a0b3590f607031af361652ee2"
+          "sha256": "6ad453441b1d9ab2d66f97f43a48740f3a64d072ba90134abd12cd79fb5c863d"
         },
         {
           "path": "docs/architecture/native-reference-rights-contract-v1.md",
@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "1f437c58008851f6d0e7d55df0069f2548e386e761e875d62662400cb1664c2a"
+          "sha256": "b96f0ff390192b4e414b713aedb02f5063893379f89b3a7e0da6c7d26320af3c"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "e7994e6313268b2d50462ca19241a5038b4d37540998957407d90f809d308db2"
+          "sha256": "d0c39756ebe24cd7c2f525938aaef48669d79ba22840ec82b1ca82ebe5b9fcd1"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "dffa994401fa30a165fce77b3e80edd2360d9bc16b55bb6f61bf452f19d809dc"
+          "sha256": "f012a3c36b174b74e350acda9f46b5b03fdb176654cc329e37125188bd42a144"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -5917,7 +5917,7 @@
         {
           "path": "package.json",
           "role": "TOOLCHAIN",
-          "sha256": "14b474c3f4d27e10e0e4ae3d6a2e434324a0a764147814c115f80fb1b532b082"
+          "sha256": "d0ae29c0f8dacc40c75c534a8428c870dc366c18b59c21189970acfcf9958f18"
         },
         {
           "path": "package-lock.json",
@@ -11612,6 +11612,11 @@
           "sha256": "d53f5112798bcc60e029263810197f969b08a3c7f8e1190e61c541858f1187ec"
         },
         {
+          "path": "src/pan548/native-context-projection-v2.mjs",
+          "role": "SOURCE",
+          "sha256": "7d6cfd67d59435429cfffda6192d513a251df37246ddec7e0e12e625676693d2"
+        },
+        {
           "path": "src/pan548/native-readonly-event-projection-v1.mjs",
           "role": "SECURITY",
           "sha256": "c1bba6528dc304b833a2789fe0a538e313ddcd0a7446523c123aaa3cefeb62d8"
@@ -11932,12 +11937,12 @@
         {
           "path": "tests/pan607/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "d4b01110edfa693f2006c0af83b8098a104d6a0c09471888b54c4e4430a05c31"
+          "sha256": "2cabc58a95c4392c0d9dfc9488e009564495fc5790d17bf7947b3e7641c93b02"
         },
         {
           "path": "tests/pan607/native-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "4d6fa355ddda363648f8941739d9678d754f957a76488927478edc56edfdf00f"
+          "sha256": "3cc040402fda62544104b500af4569b3b08ff2a01b63b72831b79d07ae9b4c4d"
         },
         {
           "path": "tests/pan607/native-process-probe.mjs",
@@ -11952,7 +11957,7 @@
         {
           "path": "tests/pan607/ks321-local-preview.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7d31981b7dee5628004b7586afc1fb093be4e6ca3d06bf92f823e75b30d8f262"
+          "sha256": "eeb62647cbc8f61554bcd772fd8e93b08c11ef20f85581089247161d78872fb3"
         },
         {
           "path": "dependencies/ks321-local-recipient-v1/pair-lock.json",
@@ -11977,7 +11982,42 @@
         {
           "path": "docs/architecture/ks321-local-preview-recipient.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "34b60d51115c85715c8615bc7a7cf55a3ceca8b9c58f82fafc4dfc2508c1da5e"
+          "sha256": "efbb1d4d88cbab7a63c10c61519c61bfc4400c6d465ce3c1e8835bef380f28a4"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/LICENSE",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "835083c307550077500f6817fa1d3ecbcb5f559d41029ff34f2ccacf5c3bbe07"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/NOTICE",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "d450ed03544412c411173e098a89976228d98f9a76634b0ec09e19134382ef74"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v2.mjs",
+          "role": "SOURCE",
+          "sha256": "7c9f7c7069ac2e0e22b14984ef251fb2bd2b4f5364315454e98fe0305bc6913b"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/assistant-foundation/core-contracts.mjs",
+          "role": "SOURCE",
+          "sha256": "79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/canonical-json.js",
+          "role": "SOURCE",
+          "sha256": "e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec"
+        },
+        {
+          "path": "dependencies/ks321-local-recipient-v2/pair-lock.json",
+          "role": "CONTRACT",
+          "sha256": "37d3753454879c3286c8ebdfb860a475ed28bdd9933aea6025c2083cbbcef533"
         }
       ],
       "ownedTests": [

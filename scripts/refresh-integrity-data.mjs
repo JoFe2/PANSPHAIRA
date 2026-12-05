@@ -3862,6 +3862,14 @@ pan607Inputs.push(
   ["dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs", "SOURCE"],
   ["docs/architecture/ks321-local-preview-recipient.md", "DERIVED_EVIDENCE"],
 );
+pan607NativeInputs.push(["src/pan548/native-context-projection-v2.mjs","SOURCE"]);
+pan607Inputs.push(["dependencies/ks321-local-recipient-v2/LICENSE", "DERIVED_EVIDENCE"],
+  ["dependencies/ks321-local-recipient-v2/NOTICE", "DERIVED_EVIDENCE"],
+  ["dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs", "SOURCE"],
+  ["dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v2.mjs", "SOURCE"],
+  ["dependencies/ks321-local-recipient-v2/assistant-foundation/core-contracts.mjs", "SOURCE"],
+  ["dependencies/ks321-local-recipient-v2/canonical-json.js", "SOURCE"],
+  ["dependencies/ks321-local-recipient-v2/pair-lock.json", "CONTRACT"]);
 for(const[inputPath,role]of pan607NativeInputs)if(!task548.inputs.some(i=>i.path===inputPath))task548.inputs.push({path:inputPath,role,sha256:digest(inputPath)});
 for(const n of[task548,surface597,dag.nodes.find(n=>n.id==='pan541-shared-browser-shell-v1'),dag.nodes.find(n=>n.id==='pan527-origin-session-v1')])if(!n.ownedTests.includes('npm run pan607:test'))n.ownedTests.push('npm run pan607:test');
 let context607=dag.nodes.find(n=>n.id==='pan607-native-context-checkpoint-projection-v1');if(!context607){context607={id:'pan607-native-context-checkpoint-projection-v1',dependsOn:['pan548-authentic-context-selection-v1','pan597-native-browser-surfaces-v2','pan608-model-free-invocations-v1'],inputs:[],ownedTests:[],invariants:['Same native PAN548 task/session state, revisions, boot/lease/budget/cancel and durable signed projection/outbox; no second task/policy truth or target redispatch.','Native PAN546 issued-candidate and PAN597 actual source/target generation/result readers resolve sealed original intent/argument/scope/result evidence; caller labels, foreign proof or joint caller byte/hash changes grant no authority.','Immutable authoritative no-send/UNKNOWN stream sequences, snapshots/payload/prompt actual UTF8 bytes and separate model-free PREPARED/INCLUDED_IN_PROMPT/RESULT_CHECKED; real575/612 Main-model consent remains NOT_RUN.','Privacy/audience/purpose/retention/epoch/non-resurrection and targeted object/location/access readsets; unrelated card size does not invalidate Main, no raw text/audio/private/production/KS or business/save/send rights.'],riskClass:'HIGH',globalInvalidation:false};dag.nodes.push(context607);}

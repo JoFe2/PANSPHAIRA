@@ -34,3 +34,27 @@ test('one actual own preview → owner-bound local inbox → reopen, with live a
   for(const handle of [b,await open()])for(const op of ['import','read'])assert.throws(()=>handle[op](h),/REVOKED/);
  }finally{await other.close();await x.close();}
 });
+
+test('v2 native preview: imported/reopened/duplicate single proof metrics, no redispatch, revoke',async()=>{
+ const pan2=await import('../../src/pan548/native-context-projection-v2.mjs');
+ const x=await fixture(pan2.createNativeWorkspaceContextProjectionV1),projection=x.projection;
+ try {
+  const r=x.preview(), snapshot=x.snapshot(), ownerSequence=snapshot.events.find(e=>e.taskId===r.invocationId&&e.kind==='INTENT_COMPLETED').seq;
+  const args={optIn:true,projection,reader:x.f.reader,ownerSequence};
+  const open=()=>pan2.openNativeKs321PreviewV2(args),h=x.tab.headers;
+  const a=await open(); assert.throws(()=>a.metrics(h));
+  assert.deepEqual(a.import(h),{status:'IMPORTED',count:1});
+  const b=await open(),e=b.read(h); assert.equal(e.payload.action.taskId,r.invocationId);
+  assert.deepEqual(b.import(h),{status:'DUPLICATE',count:1});
+  const expected={schemaVersion:'ks321.single-preview-metrics/v2',eventId:e.eventId,confirmedResults:1,unknownOutcomes:0,duration:{status:'UNKNOWN',value:null,unit:'MILLISECOND',reason:'START_NOT_RECORDED'}};
+  assert.deepEqual(b.metrics(h),expected);assert.deepEqual((await open()).metrics(h),expected);
+  assert.throws(()=>b.metrics({}));assert.deepEqual(x.snapshot().events,snapshot.events);
+  const other=await pan2.openNativeKs321PreviewV2({...args,ownerSequence:ownerSequence+1});
+  assert.throws(()=>other.metrics(h));assert.deepEqual(b.metrics(h),expected);
+  assert.throws(()=>b.metrics(x.f.issue('synthetic:another-reader','reader')));
+  assert.deepEqual(x.snapshot().events,snapshot.events);
+  console.log('v2 native source',e.eventId,'IMPORTED → reopen → DUPLICATE count=1 →',JSON.stringify(expected));
+  x.projection.revoke(h,{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'});
+  for(const handle of [b,await open()])assert.throws(()=>handle.metrics(h),/REVOKED/);
+ } finally {await x.close();}
+});
