@@ -9191,6 +9191,11 @@
       ],
       "inputs": [
         {
+          "path": "packages/browser-workspace/src/workspace-navigation-presentation-v1.ts",
+          "role": "SOURCE",
+          "sha256": "697ded10179918cbdf72f2b3fc51849c38d43697bdd4a3ac6edb70f4cc147d43"
+        },
+        {
           "path": "contracts/hosted-origin-session/candidates/origin-session-development-v1.json",
           "role": "DERIVED_EVIDENCE",
           "sha256": "3a6d8eb1e9eb3e494bcc2ef15da0581d84b428f431b17b77bc27952c453ce200"
@@ -10142,11 +10147,6 @@
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
           "sha256": "0a3bb8fc5fd708cd0bbc4a6d1b4e3692bf5887eec5df0c2860c5bcdc89deea09"
-        },
-        {
-          "path": "packages/browser-workspace/src/workspace-navigation-presentation-v1.ts",
-          "role": "SOURCE",
-          "sha256": "697ded10179918cbdf72f2b3fc51849c38d43697bdd4a3ac6edb70f4cc147d43"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
