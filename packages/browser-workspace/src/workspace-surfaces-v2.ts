@@ -12,11 +12,12 @@ function namedWorkSessions(parent:HTMLElement,signal:AbortSignal,request:(body:{
  const field=(title:string,node:HTMLElement)=>{const label=text('label',title);node.setAttribute('aria-label',title);label.append(node);return label;};
  const button=(label:string,action:()=>void)=>{const b=text('button',label) as HTMLButtonElement;b.type='button';b.addEventListener('click',action,{signal});return b;};
  const create=button('Sitzung anlegen',()=>void load(true)),refresh=button('Liste aktualisieren',()=>void load(false)),run=button('Einrichtungsstatus einmal lesen',()=>void inspect(true));
- group.append(text('legend','Meine Arbeitssitzungen'),text('p','Wähle selbst, welche Sitzung dieses Fenster zeigt. Pro Sitzung ist ein Leseauftrag möglich. Er steuert kein Fenster.'),field('Neue Arbeitssitzung',name),create,field('Arbeitssitzung in diesem Fenster',picker),refresh,run,status);parent.querySelector('h2')!.after(group);
+ const selectedId=text('p','');selectedId.dataset.selectedWorkId='';selectedId.id='work-session-selected-id';selectedId.hidden=true;picker.setAttribute('aria-describedby',selectedId.id);
+ group.append(text('legend','Meine Arbeitssitzungen'),text('p','Wähle selbst, welche Sitzung dieses Fenster zeigt. Pro Sitzung ist ein Leseauftrag möglich. Er steuert kein Fenster.'),field('Neue Arbeitssitzung',name),create,field('Arbeitssitzung in diesem Fenster',picker),selectedId,refresh,run,status);parent.querySelector('h2')!.after(group);
  const key='pan.work-session:'+location.pathname;let generation=0;const workId=(id:unknown):id is string=>typeof id==='string'&&/^work:[a-f0-9]{32}$/.test(id);
  function hint(){try{return sessionStorage.getItem(key)??'';}catch{return '';}}
  function save(){try{sessionStorage.setItem(key,picker.value);}catch{/* explicit choice still works */}}
- function pending(){status.textContent='Aktuellen Stand lesen …';run.disabled=true;return ++generation;}
+ function pending(){selectedId.textContent='';selectedId.hidden=true;status.textContent='Aktuellen Stand lesen …';run.disabled=true;return ++generation;}
  function current(n:number){return generation===n&&!signal.aborted&&group.isConnected;}
  async function load(make:boolean){const n=pending();create.disabled=true;picker.disabled=true;refresh.disabled=true;try{
   const value=await request(make?{op:'create',name:name.value}:{op:'list'}) as {id?:string;sessions:{id:string;name:string}[]};if(!current(n))return;
@@ -26,7 +27,7 @@ function namedWorkSessions(parent:HTMLElement,signal:AbortSignal,request:(body:{
  }catch{if(current(n)){picker.replaceChildren();status.textContent='Sitzungen nicht bestätigt. Liste erneut lesen.';}}finally{if(!signal.aborted){create.disabled=false;picker.disabled=false;refresh.disabled=false;}}}
  async function inspect(start:boolean){const id=picker.value,n=pending();if(!workId(id)){status.textContent='Keine Arbeitssitzung ausgewählt.';return;}try{
   const res=await request({op:start?'run':'read',id}) as {id:string;task:null|{commandId:string;state:string;revision:number;result:{stages:{label:string;status:string}[]}}};if(!current(n))return;
-  if(res.id!==id)throw Error();const t=res.task;if(t===null){status.textContent='Noch kein Auftrag in dieser Sitzung.';run.disabled=false;return;}
+  if(res.id!==id)throw Error();selectedId.textContent='Kennung dieser Arbeitssitzung: '+id;selectedId.hidden=false;const t=res.task;if(t===null){status.textContent='Noch kein Auftrag in dieser Sitzung.';run.disabled=false;return;}
   if(!/^workread:[a-f0-9]{32}$/.test(t.commandId)||t.state!=='COMPLETED'||!Array.isArray(t.result.stages))throw Error();status.textContent=t.commandId+' · '+t.state+' · Taskrevision '+t.revision+' · Damals gelesener Einrichtungsstatus: '+t.result.stages.map(s=>s.label+' — '+s.status).join('; ');
  }catch{if(current(n))status.textContent='Auftragsstand nicht bestätigt. Liste aktualisieren, kein automatischer Neustart.';}}
  picker.addEventListener('change',()=>{save();void inspect(false);},{signal});run.disabled=true;void load(false);
