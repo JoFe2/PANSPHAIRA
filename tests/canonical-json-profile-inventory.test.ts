@@ -1062,6 +1062,14 @@ Object.freeze({
   "toSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
   "reason": "Record the navigation presentation source on the existing protected workspace asset owner. Preserve the shell input bound, all predecessor migrations and immutable base obligations."
 }),
+    Object.freeze({
+  "migrationId": "KS331-SINGLE-PREVIEW/INTEGRITY-GENERATOR/V116",
+  "path": "scripts/refresh-integrity-data.mjs",
+  "profileVersion": 116,
+  "fromSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
+  "toSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
+  "reason": "Register the separately pinned v2 preview recipient with its existing owners. Preserve the v1 source obligations and exclude the new pair from the legacy runnable payload."
+}),
   ]);
 
 const REQUIRED_DIMENSIONS = ["valid", "invalid", "unicode", "number"] as const;
@@ -1074,17 +1082,17 @@ const CLASSIFICATIONS = new Set(["implementation", "alias", "wrapper"]);
  * sites) are historical hints only — the fresh mechanical scan supersedes them.
  */
 const EXPECTED_COUNTS = {
-  "filesScanned": 1319,
+  "filesScanned": 1320,
   "declarationSites": 37,
   "declarationFiles": 37,
-  "importSites": 354,
-  "importFiles": 353,
+  "importSites": 355,
+  "importFiles": 354,
   "reexportSites": 7,
   "similarShapeSites": 30,
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2882,"uniquePaths":2882,"duplicatePaths":0} as const;
+const EXPECTED_LEDGER = {"entries":2890,"uniquePaths":2890,"duplicatePaths":0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 
@@ -1874,7 +1882,7 @@ test("all admitted pinned profiles keep their immutable digest or exact version 
 test("integrity generator migration chain preserves immutable admitted and reviewed obligations", () => {
   const base = loadBaseObligations();
   const migrations = PROFILE_VERSION_MIGRATIONS.filter(({ path: file }) => file === "scripts/refresh-integrity-data.mjs");
-  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115]);
+  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]);
   const baseDigest = base.pinnedProfiles.find(({ path: file }) => file === migrations[0]?.path)?.sha256;
   assert.equal(baseDigest, base.byteObligations.find(({ path: file }) => file === migrations[0]?.path)?.sha256);
   let previousDigest = baseDigest;

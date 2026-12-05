@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "d31d0f9e2e96b934c4ebc97886610ca5f4a2252519b148c7133a77ffd956d22d"
+        "sha256": "c00cd28231253e5b3962a3651292e99a3fae44ad7b38a5e079061957447cdfcd"
       }
     ]
   },
@@ -1019,6 +1019,14 @@
       "fromSha256": "48cf18f7da186a5a3135d4eccaaeb42a2f11f855dc82d19b584f405f274728f1",
       "toSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
       "reason": "Record the navigation presentation source on the existing protected workspace asset owner. Preserve the shell input bound, all predecessor migrations and immutable base obligations."
+    },
+    {
+      "migrationId": "KS331-SINGLE-PREVIEW/INTEGRITY-GENERATOR/V116",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 116,
+      "fromSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
+      "toSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
+      "reason": "Register the separately pinned v2 preview recipient with its existing owners. Preserve the v1 source obligations and exclude the new pair from the legacy runnable payload."
     }
   ],
   "scanScope": {
@@ -1061,15 +1069,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1319,
+    "filesScanned": 1320,
     "declarationSites": 37,
     "declarationFiles": 37,
-    "importSites": 354,
-    "importFiles": 353,
+    "importSites": 355,
+    "importFiles": 354,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2882,
-    "ledgerUniquePaths": 2882
+    "ledgerEntries": 2890,
+    "ledgerUniquePaths": 2890
   },
   "profiles": [
     {
@@ -1142,7 +1150,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60"
+      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1594,8 +1602,8 @@
     },
     {
       "owner": "pan548",
-      "importSites": 11,
-      "importFiles": 11
+      "importSites": 12,
+      "importFiles": 12
     },
     {
       "owner": "pan549",
@@ -1953,7 +1961,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
+      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
       "basis": "profile-version-migration"
     },
     {

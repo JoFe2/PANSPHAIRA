@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "pan697.ks321-local-pair/v2",
+  "ksCommit": "f6c1818d85e94052a7c822b853970aa924314fb4",
+  "files": {
+    "src/pan548/native-context-projection-v2.mjs": "7d6cfd67d59435429cfffda6192d513a251df37246ddec7e0e12e625676693d2",
+    "src/pan541/native-erv-read-adapter.mjs": "5f609eb9a7831fa4c5e1a3075fd277172e0fc9749a7c2a62fa87e7fad501a6f3",
+    "dependencies/ks321-local-recipient-v2/canonical-json.js": "e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec",
+    "dependencies/ks321-local-recipient-v2/assistant-foundation/core-contracts.mjs": "79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68",
+    "dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs": "ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3",
+    "dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v2.mjs": "7c9f7c7069ac2e0e22b14984ef251fb2bd2b4f5364315454e98fe0305bc6913b"
+  }
+}

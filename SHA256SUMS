@@ -280,6 +280,13 @@ ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3  ./dependencies
 79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68  ./dependencies/ks321-local-recipient-v1/assistant-foundation/core-contracts.mjs
 e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec  ./dependencies/ks321-local-recipient-v1/canonical-json.js
 c01039faca1122f1b9342bedda3673365e9ff014e0eb58466e507d099c39f788  ./dependencies/ks321-local-recipient-v1/pair-lock.json
+835083c307550077500f6817fa1d3ecbcb5f559d41029ff34f2ccacf5c3bbe07  ./dependencies/ks321-local-recipient-v2/LICENSE
+d450ed03544412c411173e098a89976228d98f9a76634b0ec09e19134382ef74  ./dependencies/ks321-local-recipient-v2/NOTICE
+ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3  ./dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs
+7c9f7c7069ac2e0e22b14984ef251fb2bd2b4f5364315454e98fe0305bc6913b  ./dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v2.mjs
+79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68  ./dependencies/ks321-local-recipient-v2/assistant-foundation/core-contracts.mjs
+e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec  ./dependencies/ks321-local-recipient-v2/canonical-json.js
+37d3753454879c3286c8ebdfb860a475ed28bdd9933aea6025c2083cbbcef533  ./dependencies/ks321-local-recipient-v2/pair-lock.json
 dfb73fed5127d54ba5eb835ef75536152e34598dab69e221c8cf0512813a3d3c  ./docker/local-knowledge-wiki/.dockerignore
 abe4af0162112825db412f2ecebee7d71293b8c509287bc84ec9218fc4372a61  ./docker/local-knowledge-wiki/Dockerfile
 f0796c0224731b5f27b9533e2abad7e6191b57290e9b296ef94ee5f4b58ed7c5  ./docker/local-knowledge-wiki/README.md
@@ -354,7 +361,7 @@ e0a9107c308047d680bacb2b5026b3b4a7554d4c0395e915992cd19f7986a2e6  ./docs/archite
 af5513e76cfb62613ad8a2878e1efb2c0d996b1a97201059ddbcea2faf31c141  ./docs/architecture/broker-tool-feedback-v1.md
 6da726901345d601eb88838498a9ba3e7a77f2d20f1906c2e30652a207db8c9c  ./docs/architecture/browser-profile-v1.md
 b3c01e5fe0a7d71e73587f7ca97e9c3980340ecb241bda22fb7add3870ab3b01  ./docs/architecture/browser-shell-plugin-v1.md
-e1433a0ad5f071da60d4f99c36cdd7357bdc7a1a0b3590f607031af361652ee2  ./docs/architecture/canonical-json-profile-inventory.md
+e40b72fce2d8402ca6f7c56b048c22759148fd27f188b1b6647a04dc00863205  ./docs/architecture/canonical-json-profile-inventory.md
 65629f8e98d827eb40782090b741661a271f30e83c3d400ad339b6141a85177c  ./docs/architecture/cks-10-analytics-bridge-decision-v1.md
 88471960fcb36fa6432a049fec23f10ee4252379351f1c5f7102ac207a6aad3f  ./docs/architecture/cks-11-function-extraction-v1.md
 6f96c5b26a2b982aee479ba093f3c8c0afaecf3619df55fdf0a4c18ae633cc4b  ./docs/architecture/cks-11-governance-decision-v1.md
@@ -378,7 +385,7 @@ a44c3c8bdc2cfd7e1c0e48023bb59256ac56934328aded19fac79442bedf507b  ./docs/archite
 87dc1e6e62775438f24903d56d3878ff8ac60a2d321d39764833b5a340407b41  ./docs/architecture/erv-workflow-native-evidence-v1.md
 c1dddfea754c30f1a647fdb0d3fed8dec52fcf97a950ba6c4167c2a3c483a85e  ./docs/architecture/existing-configuration-change-recovery-redacted-transfer-v1.md
 d33a55dabb163748587da37d6028afd18ee041fbea773d2217bffb9835c6435e  ./docs/architecture/ks238-order-source-handoff-v1.md
-34b60d51115c85715c8615bc7a7cf55a3ceca8b9c58f82fafc4dfc2508c1da5e  ./docs/architecture/ks321-local-preview-recipient.md
+efbb1d4d88cbab7a63c10c61519c61bfc4400c6d465ce3c1e8835bef380f28a4  ./docs/architecture/ks321-local-preview-recipient.md
 d16ee7dea6ba9f183f596c65f1acf68816b5e56ef5f113d59844740d13c0b258  ./docs/architecture/model-free-configuration-conversation-form-v1.md
 08e7fd1c4769287f375e95143c00bed507454a1c3378f3ad1d9967b502b5c914  ./docs/architecture/model-free-durable-native-ui-tasks-v1.md
 ba5ff1d9b4f3dac3099da917c9408bdfe5c100b7670254cfc5ea99bbe95d9dd4  ./docs/architecture/model-free-native-invocations-v1.md
@@ -792,7 +799,7 @@ f8e4e1021f8e3f5d5f5cea29630dac3de6a73123a04bb18fcc46a44e1968d125  ./fixtures/pan
 4f3124ca6b6b6dc15ccbe1491f7ea4ba772ac4b0f4e9daa8f8b1e9ac414c7784  ./fixtures/pan594/locked-ajv2020-dev-readback-policy-v2.json
 8843a66df3a7c99e4c0f0640c687ad2c587f405214001991aedeaa99421fedaa  ./fixtures/pan594/native-observation-projection-schema-v1.json
 921fd8c135928a0206d129a219d544dbf4969644aa9a6869c6770075743ec850  ./package-lock.json
-14b474c3f4d27e10e0e4ae3d6a2e434324a0a764147814c115f80fb1b532b082  ./package.json
+d0ae29c0f8dacc40c75c534a8428c870dc366c18b59c21189970acfcf9958f18  ./package.json
 e1073a5c5f79329c3181057079fdc879eb84e7b690c179488f925ea98953a5e8  ./packages/browser-shell/src/context-owner-v1.ts
 10b5c2465b811d6e503ada17d7531cac3dae8b37b72473d391bd889d89a09029  ./packages/browser-shell/src/deep-link-v1.ts
 81b959f82e92d38487609f95e481b7b0ab1d3233a57f594298c24c9711540a95  ./packages/browser-shell/src/extended-context-owner-v1.ts
@@ -1220,7 +1227,7 @@ fdce43a3eabf1d57c1d9ce2e78d3ec9bc061f7151feb222d3537e393989084eb  ./scripts/buil
 0d324ce33e9c32254d6b229a13b879609fbaecc9150149627f3b41bf31aef489  ./scripts/build-offline-release.py
 4bcb7e4e4936989a23523d4b0d28b0b43f3bb2ac45184e2a768d68bd687f0faa  ./scripts/build-pan541-browser.mjs
 06138a5dce89b0b191eac0c494f4675eca0311de593e8063575820e16e40c953  ./scripts/build-producer-analytics-manifest.mjs
-4468a2b9310978188e17da16ffb64d31253c475ba8a2ef7ce619f6aac78c60ff  ./scripts/build-public-release.sh
+87dfb384f8ed48bdc88fdad8b1fb44b047464b26185dd6d62cc13d3c53f5eb27  ./scripts/build-public-release.sh
 292ca7497e40869234c196eec327317cad01104e9c246f72ea9389e62931a51a  ./scripts/build-rks-01-pilot-corpora.mjs
 b7cb4e1f43374e0b586d56825460f03d18e93498d072a3eeb719fa0cadc0eb36  ./scripts/capture-cscl-11-source-locators.mjs
 e861dae3f7159536cc8c6bc389b4c93dc5b9c9d456f0cc876ec8b8831bf9c992  ./scripts/capture-rks-01-sources.mjs
@@ -1258,7 +1265,7 @@ b66b496c7add5a584875c02b7bde587509795c406d0924111a6bc18975595084  ./scripts/pan3
 2d29fa72201c9c00e3c241436cdb789d2084cff00384a4c8336d1664dd7b7a0f  ./scripts/pan576-kernel-guard.c
 0972fe5381f3e4ed72b436666582739e5ebbfc1569d0bb1e3ad78e0ac1d9f977  ./scripts/read-pan525-qualified-pair-v1.mjs
 56038ba48834d272de4ba933bdb00e4c98a6a6eba8b68af88d00d77a8f6485dc  ./scripts/read-pan526-portable-local-runtime-v1.mjs
-f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60  ./scripts/refresh-integrity-data.mjs
+972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b  ./scripts/refresh-integrity-data.mjs
 399005627efb742fedab5b280d140897bdc0b1a62f99e49c64ed6ce09ddabd59  ./scripts/refresh-pan543-integrity.mjs
 8cef62545a40571ea167393b82695292e1d0c94dd21a4bd1d6759ae3a18017e8  ./scripts/render-asf-public-readback.mjs
 297a975b6588c9cd334a730fd8cde328420bb870936f4ff1aab103aa53e955fa  ./scripts/render-ccp-m1-evidence.mjs
@@ -1505,6 +1512,7 @@ be22d1b52b39369ec94d43b8802716bcf73e492c9d0e4a2e01b0a828a424f1a8  ./src/pan548/n
 b56517e738bcd17e6c28779b26622a363747734b5ecc11302b7a9658c7f337ab  ./src/pan548/native-context-checkpoints-v1.mjs
 bee7912a8add70d06ee98113ae28af6f03a8039279abdc0c446684a4c32fb1b9  ./src/pan548/native-context-journal-v1.mjs
 d53f5112798bcc60e029263810197f969b08a3c7f8e1190e61c541858f1187ec  ./src/pan548/native-context-projection-v1.mjs
+7d6cfd67d59435429cfffda6192d513a251df37246ddec7e0e12e625676693d2  ./src/pan548/native-context-projection-v2.mjs
 3b84d31a61eb85764b6646ce0d2fa3238e20938c09ea6bdbdaebd8423346e3f1  ./src/pan548/native-context-selection.mjs
 a51102b3d20273d225bfee7f472396dd957ae2667c3089efa63d65377072a3bf  ./src/pan548/native-invocation-executor-v1.mjs
 e8c0936bc55cfb11fe766533ca4ce8d6f26a4571066ddb9770ffc585165c767b  ./src/pan548/native-mail-local-v1.mjs
@@ -1591,7 +1599,7 @@ d7460b81e2855d881f6f1a2836ce0a16eb3235497289d097cb122c2e15cf988c  ./tests/builde
 2861051684d67a61ad62e484a2178cacf300af620bf369541909e8e6e5398028  ./tests/builder-integration-plan.test.ts
 4c2de11b24976709c3571306546d5c458a25bc86f62177a2c361cd5645c9e759  ./tests/builder-quality-evidence.test.ts
 8875de9745ef77b5ea182208d68aa0c47905e288b3fd5b865d4018c4b5c04b06  ./tests/builder-reuse-conformance.test.mjs
-d32bc9ce5d51e1185922020494ec2e3b7a196590fd654b2839bd4ed074216b1e  ./tests/canonical-json-profile-inventory.test.ts
+c00cd28231253e5b3962a3651292e99a3fae44ad7b38a5e079061957447cdfcd  ./tests/canonical-json-profile-inventory.test.ts
 929ab3a426ed99e3aaadf00b0a8ffe6866503bdaadebbd348995a871b63f2ed2  ./tests/canonical-json-runtime-parity.test.mjs
 3276f78d38bd88ad67b0f3c0468865b72784fd255aed778c6d5cf1ee8fdd4f5a  ./tests/capability-catalogue.test.ts
 2697dc2108511a992917837d0eebf0c52beb34298c74eb9b9b1e24abd6141281  ./tests/ccp-admission-gate.test.ts
@@ -2485,7 +2493,7 @@ e13f9ff3355a4ac79e0844d15f25b8d4bfa42dcd5794ebc96456c11c59114803  ./tests/pan547
 2773aba4d302c8c1ece891df46706eb8ed553f5c06b541403379545f75bac80c  ./tests/pan548/native-context.test.mjs
 cf15d3a99223807224a533fee64f218f08ab818fe1151a527120820542a6de41  ./tests/pan548/native-expiry.test.mjs
 6c5587a49a0c2711dcd19e1ce51b232f16dc64bb1530f493459b1463484fcf1f  ./tests/pan548/native-reentrant.test.mjs
-88b769d4b2eeac7c1c17766d8dba91c28e5837153bdb42b7b69990ff7fdcdd89  ./tests/pan548/registration.test.mjs
+8fde7551f885312ef745c110fb88151131c31e20d110f9c6fd08e54fcb3ab3d7  ./tests/pan548/registration.test.mjs
 b4be51e1263d49b2d2bdf42cce5e0b7bfd1c4322492d1cde8bf0cd8a9c5aca25  ./tests/pan549/browser-analysis.test.mjs
 4857bd4b4d3eef45a37d280826a1eb5620093904d6729cf30c386a50afe6b0bd  ./tests/pan549/browser-fixture.mjs
 f749962c028af3cc73f780e3c9bb9b8b6f7de4e53cb88d985648e0f7b2118689  ./tests/pan549/browser-lifecycle-analysis.test.mjs
@@ -2605,13 +2613,13 @@ b5b456459efc369457a99951af8bd9f9a2f5e55cd9dfd5842b0d2c9d15fd0d25  ./tests/pan604
 d59df68393ea97307a221a781757e406f88878722b6362387d1fff258f1b62e3  ./tests/pan604/readonly-event-source.test.mjs
 2d83159d3a4e9f75773620fa87d2e6c9d83cffd44159da65b272f9f6776b8eb9  ./tests/pan604/registration.test.mjs
 cfa43bdd14778dbcff012e9dd7be641b4c8f84eee16fc2fb4df7fb7d6f77a342  ./tests/pan607/browser-context-projection.test.mjs
-7d31981b7dee5628004b7586afc1fb093be4e6ca3d06bf92f823e75b30d8f262  ./tests/pan607/ks321-local-preview.test.mjs
+eeb62647cbc8f61554bcd772fd8e93b08c11ef20f85581089247161d78872fb3  ./tests/pan607/ks321-local-preview.test.mjs
 61c60835ed95639e41acf25d5936dbaadb1a2f1bc14e143e33301510ad065f4b  ./tests/pan607/native-checkpoints.test.mjs
 8f3ec18acbdab02ae53bec9e04ab912936056a7cb8f2165bc844dbb24f913447  ./tests/pan607/native-context-projection.test.mjs
-4d6fa355ddda363648f8941739d9678d754f957a76488927478edc56edfdf00f  ./tests/pan607/native-fixture.mjs
+3cc040402fda62544104b500af4569b3b08ff2a01b63b72831b79d07ae9b4c4d  ./tests/pan607/native-fixture.mjs
 0ba406ec7a5db26d8ba3036ed761c7dab3c950738af2a772aa569e50f31741ca  ./tests/pan607/native-process-probe.mjs
 dacdd67ae63880fe0da7c0949a0daaeaf81000ce251a32057b08cc382fe4a87a  ./tests/pan607/native-process-restart.test.mjs
-d4b01110edfa693f2006c0af83b8098a104d6a0c09471888b54c4e4430a05c31  ./tests/pan607/registration.test.mjs
+2cabc58a95c4392c0d9dfc9488e009564495fc5790d17bf7947b3e7641c93b02  ./tests/pan607/registration.test.mjs
 fb9e32955ba1e029e5112520089ffaa8846c898a6479971bb83a654c227478d4  ./tests/pan608/action-observation.test.mjs
 e386ce47b119ba149a736935c78d85b13fd551b829992851cfbfa9ee8fe8036d  ./tests/pan608/browser-invocations.test.mjs
 e3019c0f01507fc13538b303526420d17bbe2fb718d29bbdb69ae567b7458d89  ./tests/pan608/final-text-grammar.test.mjs
@@ -2734,7 +2742,7 @@ f86763bdd1a23123a244541d87254c46a512fb5941ac15859ec0923add825838  ./tsconfig.jso
 b81903d977822ca156e09d48ddf824dcb17de2552d76cf566aaa9ac5f2bfc58f  ./verification/awi-03-knowledge-envelope-evidence-v1.json
 40b6a9bbe263b9cd67ef034dec0eb87c350aa1587904e385a2acb1072b3e0bc3  ./verification/bi-002-crm-read-connector-evidence-v1.json
 93f42b3e9e78b32cc1e1193e3f7a7ef59ca7ccd2e4116bd184d22d504987d46a  ./verification/bi-003-erp-read-connector-evidence-v1.json
-a7f75e69f2b2f26ae4acf66e02b9edb802ba8cbd24245f2c36f8f6e6dd9072e7  ./verification/canonical-json-profile-inventory-v1.json
+306feab53fcf4090723cb8252f06804b2bff245df7d1cfa5dac85d98a8d4bf72  ./verification/canonical-json-profile-inventory-v1.json
 1e25b300491c6eeabe7f4a88c3358b59651dbd0e474ff1e8ce4a11fa18c52da3  ./verification/cks-03-public-manifests-v1.json
 81ab161fc2f4cd38ca0cc0f40d8c289f5d37b036fd4aef7a31e16ef47bf72e05  ./verification/cks-04-baseline-manifest-template-v1.json
 5e83eb24a343b7d29c0c0e99f54c26855b645b99f63df03acfd598d75222928c  ./verification/cks-04-no-finetune-baseline-evidence-v1.json
@@ -2878,5 +2886,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-0394c4f478790d247faee439b2f14537f554d48a0ac67a4e42ba61fcd555e2d4  ./verification/verification-dag-v2.json
+94f73fdb0d6cd5a694b3371d48f5258f5dae2b2ece4a301bfcf2d7dce3163497  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
