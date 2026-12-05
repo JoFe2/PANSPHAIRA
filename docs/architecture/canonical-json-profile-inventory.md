@@ -624,9 +624,9 @@ or change to the immutable base obligations.
 - `docs/architecture/ks321-local-preview-recipient.md`
 - `tests/pan607/ks321-local-preview.test.mjs`
 
-## Generator V115: versioned single-preview recipient
+## Generator V116: versioned single-preview recipient
 
-The separately pinned PAN548 v2 module adds one canonical import. The updated
-mechanical scan finds 1319 files and 355 import sites in 354 files. The
-ledger contains 2889 distinct paths; the legacy release manifest and historical
+After the published navigation-generator V115, the separately pinned PAN548 v2 module adds one canonical import. The updated
+mechanical scan finds 1320 files and 355 import sites in 354 files. The
+ledger contains 2890 distinct paths; the legacy release manifest and historical
 base obligations remain unchanged.

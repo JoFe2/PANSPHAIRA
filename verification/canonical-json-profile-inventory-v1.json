@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "d0c39756ebe24cd7c2f525938aaef48669d79ba22840ec82b1ca82ebe5b9fcd1"
+        "sha256": "c00cd28231253e5b3962a3651292e99a3fae44ad7b38a5e079061957447cdfcd"
       }
     ]
   },
@@ -1013,11 +1013,19 @@
       "reason": "Preserve the six reviewed local preview recipient inputs on the existing PAN607 owner during integrity regeneration. No product, permission or ledger inventory change."
     },
     {
-      "migrationId": "KS331-SINGLE-PREVIEW/INTEGRITY-GENERATOR/V115",
+      "migrationId": "PAN540-WORKSPACE-NAVIGATION/INTEGRITY-GENERATOR/V115",
       "path": "scripts/refresh-integrity-data.mjs",
       "profileVersion": 115,
       "fromSha256": "48cf18f7da186a5a3135d4eccaaeb42a2f11f855dc82d19b584f405f274728f1",
-      "toSha256": "516c9c34ae1d25465375843f8091f658d6298ab19cb9172c2b1c30622965d1db",
+      "toSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
+      "reason": "Record the navigation presentation source on the existing protected workspace asset owner. Preserve the shell input bound, all predecessor migrations and immutable base obligations."
+    },
+    {
+      "migrationId": "KS331-SINGLE-PREVIEW/INTEGRITY-GENERATOR/V116",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 116,
+      "fromSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
+      "toSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
       "reason": "Register the separately pinned v2 preview recipient with its existing owners. Preserve the v1 source obligations and exclude the new pair from the legacy runnable payload."
     }
   ],
@@ -1061,15 +1069,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1319,
+    "filesScanned": 1320,
     "declarationSites": 37,
     "declarationFiles": 37,
     "importSites": 355,
     "importFiles": 354,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2889,
-    "ledgerUniquePaths": 2889
+    "ledgerEntries": 2890,
+    "ledgerUniquePaths": 2890
   },
   "profiles": [
     {
@@ -1142,7 +1150,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "516c9c34ae1d25465375843f8091f658d6298ab19cb9172c2b1c30622965d1db"
+      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1953,7 +1961,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "516c9c34ae1d25465375843f8091f658d6298ab19cb9172c2b1c30622965d1db",
+      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
       "basis": "profile-version-migration"
     },
     {

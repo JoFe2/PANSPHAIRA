@@ -4930,7 +4930,7 @@
         {
           "path": "docs/architecture/canonical-json-profile-inventory.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "6ad453441b1d9ab2d66f97f43a48740f3a64d072ba90134abd12cd79fb5c863d"
+          "sha256": "e40b72fce2d8402ca6f7c56b048c22759148fd27f188b1b6647a04dc00863205"
         },
         {
           "path": "docs/architecture/native-reference-rights-contract-v1.md",
@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "b96f0ff390192b4e414b713aedb02f5063893379f89b3a7e0da6c7d26320af3c"
+          "sha256": "87dfb384f8ed48bdc88fdad8b1fb44b047464b26185dd6d62cc13d3c53f5eb27"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "d0c39756ebe24cd7c2f525938aaef48669d79ba22840ec82b1ca82ebe5b9fcd1"
+          "sha256": "c00cd28231253e5b3962a3651292e99a3fae44ad7b38a5e079061957447cdfcd"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "f012a3c36b174b74e350acda9f46b5b03fdb176654cc329e37125188bd42a144"
+          "sha256": "306feab53fcf4090723cb8252f06804b2bff245df7d1cfa5dac85d98a8d4bf72"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -9191,6 +9191,11 @@
       ],
       "inputs": [
         {
+          "path": "packages/browser-workspace/src/workspace-navigation-presentation-v1.ts",
+          "role": "SOURCE",
+          "sha256": "697ded10179918cbdf72f2b3fc51849c38d43697bdd4a3ac6edb70f4cc147d43"
+        },
+        {
           "path": "contracts/hosted-origin-session/candidates/origin-session-development-v1.json",
           "role": "DERIVED_EVIDENCE",
           "sha256": "3a6d8eb1e9eb3e494bcc2ef15da0581d84b428f431b17b77bc27952c453ce200"
@@ -10131,7 +10136,7 @@
         {
           "path": "packages/browser-shell/src/registry-v1.ts",
           "role": "SOURCE",
-          "sha256": "db55d8cac20d10ab46e3e51fab6405d99d58870281ab53e0b253ceab2571de18"
+          "sha256": "d686af04d2d202fdd713aeb1ec4c5e82f4052a0c3f76280a4d34fe713146f85b"
         },
         {
           "path": "packages/browser-workspace/src/api-v1.ts",
@@ -10141,7 +10146,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "cb6f08fb2bff15191269bb2730e0e8c6435beaeb95b7fca3c304dd1722fcd736"
+          "sha256": "0a3bb8fc5fd708cd0bbc4a6d1b4e3692bf5887eec5df0c2860c5bcdc89deea09"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
@@ -10246,7 +10251,7 @@
         {
           "path": "tests/pan541/registry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "05dc12b32eba3786b6e8890356d27418c5f5789ce56f156e45a770aa744d94ee"
+          "sha256": "cb6047a2b194d2b97c39181a52e1743be54f4d66b5cdf93f1089bfa7524ad07d"
         },
         {
           "path": "tests/pan541/test-runner.test.mjs",
@@ -10266,7 +10271,7 @@
         {
           "path": "packages/browser-workspace/src/profile-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "a0202116b748c60f78cff1fa6e6d4b008b89e740ce50f02ba59e1ad1cd7b8d3d"
+          "sha256": "7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b"
         },
         {
           "path": "packages/contracts/src/browser-profile-v1.ts",
@@ -10461,7 +10466,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "554c91f3715101fd906e60d737c2b21a0cb2c0fd2761f0dc48374650cebcd4e9"
+          "sha256": "568562afc1296b5833989c831c434f1f188d4d0b6f5924fabfbecbd0a6c28aef"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
