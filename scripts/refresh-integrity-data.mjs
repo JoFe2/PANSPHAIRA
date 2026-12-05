@@ -2646,6 +2646,7 @@ const pan541Inputs = [
     "packages/browser-workspace/src/app.ts",
     "SOURCE"
   ],
+  ["packages/browser-workspace/src/workspace-navigation-presentation-v1.ts", "SOURCE"],
   [
     "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
     "SOURCE"

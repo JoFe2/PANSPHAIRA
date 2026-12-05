@@ -1,4 +1,4 @@
-import {composeWorkspaceNavigationV1,workspaceNavigationPresentationV1} from '../../browser-shell/src/registry-v1.js';
+import {composeWorkspaceNavigationV1,workspaceNavigationPresentationV1} from './workspace-navigation-presentation-v1.js';
 import {browserWorkspaceStringValuesV1} from "../../contracts/src/browser-shell-plugin-v1.js";
 import { createBrowserContextOwnerV1, type BrowserContextV1 } from "../../browser-shell/src/context-owner-v1.js";
 import { createBrowserShellRegistryV1, type BrowserShellFactoryV1 } from "../../browser-shell/src/registry-v1.js";

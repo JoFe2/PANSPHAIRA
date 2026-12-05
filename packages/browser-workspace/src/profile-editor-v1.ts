@@ -141,7 +141,8 @@ export async function createWorkspaceProfileEditorV1(options: { root: HTMLElemen
 }
 
 import {WORKSPACE_LAYOUT_CATALOG_V1,WORKSPACE_PRESENTATION_WIDTHS_V1,WORKSPACE_DESIGN_PROFILES_V1,defaultWorkspaceAppearanceV1,workspaceAppearancePresetV1,workspaceDesignProfileV1,validateWorkspaceAppearanceV1,validateWorkspaceAppearanceReadV1,type WorkspaceAppearanceV1,type WorkspaceAppearanceReadV1,type WorkspaceDesignIdV1} from '../../contracts/src/browser-profile-v1.js';
-import {workspaceCardsV1,setWorkspaceNavigationCompositionV1} from '../../browser-shell/src/registry-v1.js';
+import {workspaceCardsV1} from '../../browser-shell/src/registry-v1.js';
+import {setWorkspaceNavigationCompositionV1} from './workspace-navigation-presentation-v1.js';
 import {WORKSPACE_PROFILE_MODULES_V1,WORKSPACE_PROFILE_CARDS_V1,WORKSPACE_REQUIRED_PROFILE_SLOTS_V1,workspaceCompositionEntryV1,workspaceCompositionRequiredV1,type BrowserProfileItemV1,type WorkspaceCompositionEntryV1} from '../../contracts/src/browser-profile-v1.js';
 type Options={readonly base:string;readonly sessionId:string;readonly signal:AbortSignal;readonly main:HTMLElement;readonly nav:HTMLElement;readonly assistantHost:HTMLElement;readonly context:()=>{tenantId:string;objectId:string|null;revision:number};readonly routes:()=>readonly {pluginId:string;path:string|null;label:string;state:string}[];readonly openEditor:()=>boolean;readonly openInfo:()=>void;readonly denied:()=>void;readonly primaryArea:(area:'TASK'|'ASSISTANT')=>void;readonly changed:()=>void};
 const same=(a:WorkspaceAppearanceV1,b:WorkspaceAppearanceV1)=>JSON.stringify(a)===JSON.stringify(b);
