@@ -4900,7 +4900,7 @@
         {
           "path": "demo/install.sh",
           "role": "SECURITY",
-          "sha256": "e0fda12162b49b72ab7cedb6a39a64d9f038bae26f6909b8e14069c4d0c92d7a"
+          "sha256": "3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922"
         },
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",

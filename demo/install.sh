@@ -345,8 +345,7 @@ fi
 journal_phase_complete "$readback_digest"
 journal_event acceptance_evaluated completed "READY_VERIFIED_SINGLE_RUN"
 journal_finish READY_VERIFIED "$readback_digest"
-ended_mono="$(journal_mono_ms)"
-duration_ms="$((ended_mono - CM_RUN_STARTED_MONO_MS))"
+duration_ms="$(( $(journal_mono_ms) - CM_RUN_STARTED_MONO_MS ))"
 
 printf '\nPanSphaira demo is READY_VERIFIED for this selected run in %dms.\n' "$duration_ms"
 printf 'This verifies only the selected local demo run; publication remains a separate owner-controlled action.\n'
