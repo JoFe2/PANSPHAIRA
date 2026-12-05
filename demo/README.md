@@ -1,5 +1,19 @@
 # PanSphaira local demo installer
 
+### Installer journal and acceptance timing
+
+Each run probes its clock once and keeps the same source. First choice is Linux
+`/proc/uptime` (boot time, including suspend, reported in 10 ms increments).
+Otherwise the scripts try an actual `python3 -I -S` call to `time.monotonic_ns()`
+(Python 3.7+, 3.10+ on macOS for a shared clock across subprocesses). Python
+is optional, not installed by the demo. Values are truncated to milliseconds;
+clock resolution and scheduling overhead limit accuracy. Suspend behavior can
+differ between sources. Compare only readings within one run. Without a usable
+source the run fails; it never measures durations with UTC or switches epochs.
+UTC fields are labels and can go backward. The repository-only test
+`demo/tests/journal-clock.sh` exercises the fallback with a backward UTC step.
+It is not included in the exported demo and does not qualify a platform or installer.
+
 The demo is the bounded implementation example for
 [The PanSphaira Canon](../docs/CANON.md). Use
 [Architecture](../docs/ARCHITECTURE.md) and

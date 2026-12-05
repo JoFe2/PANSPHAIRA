@@ -30,7 +30,9 @@ run_dir="$evidence/runs/$scenario-$(printf '%02d' "$attempt")"
 }
 install -d -m 700 "$run_dir"
 started_utc="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-started_mono="$(awk '{printf "%d", $1 * 1000}' /proc/uptime)"
+source "$root/demo/lib/journal.sh"
+journal_clock_init
+started_mono="$(journal_mono_ms)"
 status=FAIL
 error=''
 
@@ -38,7 +40,7 @@ finish() {
   local code="$?" ended_utc ended_mono elapsed
   trap - EXIT
   ended_utc="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-  ended_mono="$(awk '{printf "%d", $1 * 1000}' /proc/uptime)"
+  ended_mono="$(journal_mono_ms)"
   elapsed="$((ended_mono - started_mono))"
   if [ "$code" -ne 0 ]; then
     error="COMMAND_FAILED_EXIT_$code"

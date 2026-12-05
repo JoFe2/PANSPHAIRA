@@ -7,7 +7,23 @@ journal_utc() {
 }
 
 journal_mono_ms() {
-  awk '{printf "%d", $1 * 1000}' /proc/uptime
+  case "$CM_MONO_SOURCE" in
+    proc) LC_ALL=C awk 'NR == 1 && $1 ~ /^[0-9]+[.][0-9][0-9]$/ {printf "%.0f\n", $1 * 1000; ok=1} END {exit !ok}' /proc/uptime ;;
+    python) python3 -I -S -c 'import sys, time
+if sys.platform == "darwin" and sys.version_info < (3, 10):
+    sys.exit(1)  # Older macOS Python clocks need not agree across processes.
+print(time.monotonic_ns() // 1000000)' ;;
+    *) return 1 ;;
+  esac
+}
+
+# Pin the epoch for this run, even if a source later disappears.
+journal_clock_init() {
+  for CM_MONO_SOURCE in proc python; do
+    journal_mono_ms >/dev/null 2>&1 && return 0
+  done
+  printf >&2 'No usable monotonic clock (/proc/uptime or python3 time.monotonic_ns).\n'
+  return 1
 }
 
 journal_sha_text() {
@@ -20,6 +36,7 @@ journal_file_sha() {
 
 journal_init() {
   local now
+  journal_clock_init || return 1
   now="$(date -u +%Y%m%dT%H%M%S)"
   CM_RUN_ID="${now}Z-$$"
   CM_RUN_STARTED_UTC="$(journal_utc)"
@@ -69,7 +86,7 @@ journal_attempts() {
 journal_write_receipt() {
   local phase="$1" status="$2" output_digest="$3" ended_utc ended_mono duration attempts receipt tmp
   ended_utc="$(journal_utc)"
-  ended_mono="$(journal_mono_ms)"
+  ended_mono="$(journal_mono_ms)" || return 1
   duration="$((ended_mono - CM_PHASE_STARTED_MONO_MS))"
   attempts="$(journal_attempts "$phase")"
   receipt="$CM_RECEIPTS/$phase.json"
@@ -129,7 +146,7 @@ journal_error() {
   trap - ERR
   set +e
   now_utc="$(journal_utc)"
-  now_mono="$(journal_mono_ms)"
+  now_mono="$(journal_mono_ms)" || exit "$exit_code"
   tmp_output="$(journal_sha_text "failed:$exit_code:$line")"
   command_digest="$(journal_sha_text "$command")"
   journal_write_receipt "$CM_PHASE" failed "$tmp_output"
@@ -151,7 +168,7 @@ journal_error() {
 journal_finish() {
   local status="$1" readback_digest="$2" ended_utc ended_mono elapsed tmp
   ended_utc="$(journal_utc)"
-  ended_mono="$(journal_mono_ms)"
+  ended_mono="$(journal_mono_ms)" || return 1
   elapsed="$((ended_mono - CM_RUN_STARTED_MONO_MS))"
   tmp="$(mktemp "$CM_RUN_DIR/.summary.XXXXXX")"
   jq -n \
