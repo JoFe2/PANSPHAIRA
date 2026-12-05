@@ -86,3 +86,4 @@ Presentation only: no new action, state or grant is styled in. */
 .workspace-agent .workspace-agent-task-operations p:last-child { margin-bottom:0; }
 .workspace-agent .workspace-agent-task-operations small { display:block; color:#7387a1; }
 .workspace-agent .workspace-agent-task-operations:focus-visible { outline:3px solid #2b7de0; outline-offset:3px; }
+.agent-session-intent{display:grid;gap:.45rem;margin-block:.6rem;min-inline-size:0}.agent-session-intent label{display:grid;gap:.2rem}.agent-session-intent [hidden]{display:none}.agent-session-intent input:not([type=radio]){width:100%;min-width:0;box-sizing:border-box}.agent-session-intent fieldset{min-inline-size:0}.agent-session-intent fieldset label{grid-template-columns:auto minmax(0,1fr);column-gap:.45rem;margin-block:.6rem;overflow-wrap:anywhere}.agent-session-intent fieldset code{grid-column:2;white-space:normal;overflow-wrap:anywhere}.agent-session-intent p{overflow-wrap:anywhere}

@@ -56,6 +56,28 @@ test('AC01/05 own reader leading-source identity and principal/role peer binding
  const x=await fixture();try{const {createNativeErvReadAdapterV1}=await import('../../src/pan541/native-erv-read-adapter.mjs');const other=createNativeSurfaceProjectionReaderV2({sessions:x.f.sessions,nativeReader:createNativeErvReadAdapterV1({tenantId:'tenant-a',root:x.f.native.root}),analysisReader:null,readMonitor:()=>{throw Error('NOT_CALLED');}});assert.throws(()=>createNativeWorkspaceSurfacesV2({sessions:x.f.sessions,contextSelection:x.f.context,tasks:x.tasks,reader:other}),/OWNER_DENIED/);const foreign=x.f.tab(x.f.issue('synthetic:foreign-reader','reader'));const r=x.owner.register(foreign.headers,register);assert.throws(()=>x.owner.accept(x.source.headers,{...x.command(),targetSurfaceId:r.surfaceId,targetConnectionEpoch:r.connectionEpoch,targetContextEpoch:r.contextEpoch,targetRevisionDigest:r.revisionDigest,targetLocalGeneration:r.localGeneration}),/SCOPE_DENIED/);assert.throws(()=>x.owner.register(x.source.headers,{...register,role:'reviewer'}),/INPUT_DENIED/);}finally{await x.close();}
 });
 
+test('595 work IDs select one authenticated bounded task, never a name, login or render target',async()=>{
+ const x=await fixture();try{
+  const work=(headers,body)=>x.owner[{create:'state',run:'accept',read:'read',list:'list'}[body.op]](headers,{schemaVersion:'pansphaira.work-session/v1',...body}),h=x.source.headers,g=x.target.headers;
+  const a=work(h,{op:'create',name:'Werkstatt'}),b=work(g,{op:'create',name:'Werkstatt'});assert.notEqual(a.id,b.id);assert.equal(b.sessions.length,2);
+  assert.throws(()=>work(h,{op:'run',id:'Werkstatt'}),/ID_DENIED/);assert.throws(()=>work(h,{op:'run',id:a.id,targetSurfaceId:x.target.surface.surfaceId}),/INPUT_DENIED/);
+  const foreign=x.f.tab(x.f.issue('synthetic:other-work-owner','reader')),fr=x.owner.register(foreign.headers,register),other={...foreign.headers,'x-pan597-surface':fr.surfaceId,'x-pan597-proof':fr.surfaceProof};
+  assert.deepEqual(work(other,{op:'list'}).sessions,[]);for(const op of ['read','run'])assert.throws(()=>work(other,{op,id:a.id}),/WORK_SCOPE_DENIED/);
+  const done=work(h,{op:'run',id:a.id});assert.deepEqual(done,work(g,{op:'read',id:a.id}));assert.throws(()=>work(g,{op:'run',id:a.id}),/WORK_START_DENIED/);assert.equal(work(h,{op:'read',id:b.id}).task,null);assert.throws(()=>x.tasks.original(other,done.task.commandId),/SCOPE_DENIED/);
+  const original=x.tasks.original(h,done.task.commandId);assert.equal(original.command.workSessionId,a.id);assert.equal(original.command.kind,'READ_SETUP_STATUS_ONCE');assert.deepEqual(original.command.source.routeId,'pan.setup.monitor.v2');assert.equal(original.readback.result.resultRevision,x.reader.read(h,original.command.source,x.f.context.surfaceBindingV2(h)).resultRevision);
+ }finally{await x.close();}
+});
+test('595 named intent checks fresh uniqueness, exact owner and one-time boundary in the original task transaction',async()=>{
+ const x=await fixture();try{
+  const h=x.source.headers,g=x.target.headers,create=(headers,name)=>x.owner.state(headers,{schemaVersion:'pansphaira.work-session/v1',op:'create',name}).id;
+  const id=create(h,'Prüfung'),run=(headers,key,name,selection)=>x.owner.accept(headers,{schemaVersion:'pansphaira.work-session/named-run/v1',op:'run',id:key,name,selection});
+  const other=x.f.tab(x.f.issue('synthetic:other-work-owner','reader')),fr=x.owner.register(other.headers,register),foreign={...other.headers,'x-pan597-surface':fr.surfaceId,'x-pan597-proof':fr.surfaceProof};create(foreign,'Prüfung');
+  assert.throws(()=>run(foreign,id,'Prüfung','EXPLICIT_ID'),/SCOPE_DENIED/);assert.throws(()=>run(h,id,'Unbekannt','UNIQUE'),/NAME_DENIED/);
+  // An initially unique name becomes ambiguous between the browser's list read and submit.
+  const twin=create(g,'Prüfung');assert.throws(()=>run(h,id,'Prüfung','UNIQUE'),/AMBIGUOUS/);for(const key of [id,twin])assert.equal(x.owner.read(h,{schemaVersion:'pansphaira.work-session/v1',op:'read',id:key}).task,null);
+  const result=run(h,id,'Prüfung','EXPLICIT_ID');assert.equal(x.tasks.original(g,result.task.commandId).command.workSessionId,id);assert.throws(()=>run(h,id,'Prüfung','EXPLICIT_ID'),/START_DENIED/);
+ }finally{await x.close();}
+});
 // Jo240897: deliberately separate labels/v1 metadata; unchanged closed display v2.
 const labels240897=(operation,label)=>({schemaVersion:'pansphaira.workspace-surface/labels-command/v1',operation,...(label===undefined?{}:{label})});
 test('JO240897 native labels/v1 self metadata persists across reconnect without widening display v2 or granting authority',async()=>{

@@ -26,6 +26,7 @@ export function createNativeWorkspaceSurfacesV2(options){
   command_id TEXT PRIMARY KEY REFERENCES workspace_ui_tasks_v2(command_id),source_id TEXT NOT NULL,target_id TEXT NOT NULL,
   status TEXT NOT NULL,boot_epoch INTEGER NOT NULL,original_command TEXT NOT NULL,projection_json TEXT,read_token TEXT,commit_token TEXT,result_json TEXT
  ) STRICT;
+ CREATE TABLE IF NOT EXISTS workspace_work_sessions_v1(id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, command_id TEXT UNIQUE REFERENCES workspace_ui_tasks_v2(command_id)) STRICT;
  CREATE TABLE IF NOT EXISTS workspace_surface_events_v2(seq INTEGER PRIMARY KEY AUTOINCREMENT,surface_id TEXT NOT NULL,command_id TEXT NOT NULL,phase TEXT NOT NULL);
  `);
  // Add self-label metadata to this SAME native surface table; never another registry.
@@ -51,6 +52,38 @@ export function createNativeWorkspaceSurfacesV2(options){
  const readback=(headers,row)=>result(headers,row);
  function missingDelivery(headers,commandId){const original=tasks.original(headers,commandId);transaction(()=>{t.principal(headers);db.prepare("UPDATE workspace_ui_tasks_v2 SET state='OUTCOME_UNCONFIRMED',revision=revision+1 WHERE command_id=? AND state='ACCEPTED'").run(commandId);});return {schemaVersion:'pansphaira.workspace-surface/delivery-readback/v2',commandId,status:'OUTCOME_UNCONFIRMED',originalCommand:original.command,requestDigest:original.requestDigest,task:tasks.read(headers,commandId),render:null,...noEffects};}
  const browserPairs=createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch:t.bootEpoch,actor,livePeer,reader,binding:sessions.binding});
+  // Session ID selects work, never a peer, login or authority. One local read per ID.
+  function work(headers,value,expected,named=false){
+   const op=value&&Object.getOwnPropertyDescriptor(value,'op')?.value,keys=op==='create'?['op','name']:op==='list'?['op']:['op','id'];
+   const c=uiTaskClosedV2(value,['schemaVersion',...keys,...(named?['name','selection']:[])]);if(op!==expected)throw Error('SURFACE_WORK_OPERATION_DENIED');
+   if(op==='create'&&(typeof c.name!=='string'||!c.name.trim()||c.name.length>48||/[\p{C}\p{Zl}\p{Zp}]/u.test(c.name)))throw Error('SURFACE_WORK_NAME_DENIED');
+   return transaction(()=>{
+    const a=actor(headers),list=()=>db.prepare('SELECT id,name FROM workspace_work_sessions_v1 WHERE owner=? ORDER BY rowid').all(a.digest);
+    if(op==='list')return {sessions:list()};
+    if(op==='create'){
+     if(list().length>=32)throw Error('SURFACE_WORK_CAPACITY_DENIED');
+     const key='work:'+randomBytes(16).toString('hex');db.prepare('INSERT INTO workspace_work_sessions_v1 VALUES(?,?,?,NULL)').run(key,a.digest,c.name.trim());return {id:key,sessions:list()};
+    }
+    const row=db.prepare('SELECT * FROM workspace_work_sessions_v1 WHERE id=? AND owner=?').get(id(c.id,'work'),a.digest);if(!row)throw Error('SURFACE_WORK_SCOPE_DENIED');
+    if(named){
+     if(c.name!==row.name||!['UNIQUE','EXPLICIT_ID'].includes(c.selection))throw Error('SURFACE_WORK_NAME_DENIED');
+     if(c.selection==='UNIQUE'&&list().filter(s=>s.name===row.name).length!==1)throw Error('SURFACE_WORK_AMBIGUOUS');
+    }
+    let commandId=row.command_id;
+    if(op==='run'){
+     if(commandId||db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n>=128)throw Error('SURFACE_WORK_START_DENIED');
+     const source={routeId:'pan.setup.monitor.v2',objectId:'pan.setup.monitor',expectedRevision:a.binding.revisions.hostRevision};
+     const observed=reader.read(headers,source,a.binding);actor(headers);
+     commandId='workread:'+randomBytes(16).toString('hex');const command={kind:'READ_SETUP_STATUS_ONCE',commandId,workSessionId:row.id,source};
+     const result={dataRevision:observed.dataRevision,resultRevision:observed.resultRevision,stages:observed.data.stages.map(({label,status})=>({label,status}))};
+     db.prepare("INSERT INTO workspace_ui_tasks_v2 VALUES(?,?,?,?,'COMPLETED',1,?)").run(commandId,uiTaskDigestV2(command),canonicalJson(command),a.digest,canonicalJson(result));
+     db.prepare('UPDATE workspace_work_sessions_v1 SET command_id=? WHERE id=? AND owner=?').run(commandId,row.id,a.digest);
+    }
+    const original=commandId?tasks.original(headers,commandId):null;if(original&&original.command.workSessionId!==row.id)throw Error('SURFACE_WORK_BINDING_DENIED');
+    return {id:row.id,name:row.name,task:original?.readback??null};
+   });
+  }
+ const workInput=v=>v&&Object.getOwnPropertyDescriptor(v,'schemaVersion')?.value==='pansphaira.work-session/v1';
  const owner=Object.freeze({
   // Separate closed labels/v1 contract: self label is display metadata, never a route/proof/role.
   labelsV1(headers,value){
@@ -76,12 +109,12 @@ export function createNativeWorkspaceSurfacesV2(options){
    return {schemaVersion:'pansphaira.workspace-surface/register-readback/v2',...publicSurface(surfaceRow(surfaceId)),surfaceProof:proof,binding:a.binding,...noEffects};
   },
   catalog(headers,value){uiTaskClosedV2(value,['schemaVersion']);if(value.schemaVersion!=='pansphaira.workspace-surface/catalog/v2')throw Error('SURFACE_INPUT_DENIED');const a=actor(headers);return {schemaVersion:'pansphaira.workspace-surface/catalog-readback/v2',binding:a.binding,routes:reader.catalog(headers,a.binding),...noEffects};},
-  list(headers,value){uiTaskClosedV2(value,['schemaVersion']);if(value.schemaVersion!=='pansphaira.workspace-surface/list/v2')throw Error('SURFACE_INPUT_DENIED');const a=actor(headers),rows=db.prepare('SELECT * FROM workspace_surfaces_v2 WHERE principal_digest=? AND session_id=?').all(a.digest,a.binding.sessionId);return {schemaVersion:'pansphaira.workspace-surface/list-readback/v2',surfaces:rows.map(publicSurface),...noEffects};},
-  state(headers,value){
+  list(headers,value){if(workInput(value))return work(headers,value,'list');uiTaskClosedV2(value,['schemaVersion']);if(value.schemaVersion!=='pansphaira.workspace-surface/list/v2')throw Error('SURFACE_INPUT_DENIED');const a=actor(headers),rows=db.prepare('SELECT * FROM workspace_surfaces_v2 WHERE principal_digest=? AND session_id=?').all(a.digest,a.binding.sessionId);return {schemaVersion:'pansphaira.workspace-surface/list-readback/v2',surfaces:rows.map(publicSurface),...noEffects};},
+  state(headers,value){if(workInput(value))return work(headers,value,'create');
    const c=uiTaskClosedV2(value,['schemaVersion','connectionEpoch','expectedGeneration','localGeneration','pinned','dirty']);if(c.schemaVersion!=='pansphaira.workspace-surface/state/v2'||typeof c.pinned!=='boolean'||typeof c.dirty!=='boolean')throw Error('SURFACE_INPUT_DENIED');integer(c.localGeneration,1);const a=actor(headers);if(c.connectionEpoch!==a.row.connection_epoch||c.expectedGeneration!==a.row.local_generation||c.localGeneration!==a.row.local_generation+1)throw Error('SURFACE_LOCAL_GENERATION_STALE');
    transaction(()=>{const fresh=actor(headers);if(fresh.row.local_generation!==c.expectedGeneration)throw Error('SURFACE_LOCAL_GENERATION_STALE');db.prepare('UPDATE workspace_surfaces_v2 SET local_generation=?,pinned=?,dirty=?,context_epoch=?,revision_digest=?,route_json=NULL WHERE surface_id=?').run(c.localGeneration,+c.pinned,+c.dirty,fresh.binding.contextEpoch,uiTaskDigestV2(fresh.binding.revisions),a.row.surface_id);});return {schemaVersion:'pansphaira.workspace-surface/state-readback/v2',...publicSurface(surfaceRow(a.row.surface_id)),...noEffects};
   },
-  accept(headers,value){
+  accept(headers,value){if(value&&Object.getOwnPropertyDescriptor(value,'schemaVersion')?.value==='pansphaira.work-session/named-run/v1')return work(headers,value,'run',true);if(workInput(value))return work(headers,value,'run');
    const keys=['schemaVersion','commandId','sourceSurfaceId','sourceConnectionEpoch','sourceContextEpoch','sourceRevisionDigest','targetSurfaceId','targetConnectionEpoch','targetContextEpoch','targetRevisionDigest','targetLocalGeneration','routeId','objectId','expectedRevision','expiresAtMs'];const c=uiTaskClosedV2(value,keys);if(c.schemaVersion!=='pansphaira.workspace-surface/display-command/v2')throw Error('SURFACE_INPUT_DENIED');id(c.commandId,'display');id(c.sourceSurfaceId,'surface');id(c.targetSurfaceId,'surface');for(const v of [c.sourceRevisionDigest,c.targetRevisionDigest])if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))throw Error('SURFACE_REVISION_DIGEST_DENIED');for(const k of ['sourceConnectionEpoch','sourceContextEpoch','targetConnectionEpoch','targetContextEpoch','targetLocalGeneration','expectedRevision','expiresAtMs'])integer(c[k]);
    const a=actor(headers);if(c.sourceSurfaceId!==a.row.surface_id||c.sourceSurfaceId===c.targetSurfaceId)throw Error('SURFACE_TARGET_DENIED');const bytes=canonicalJson(c),digest=uiTaskDigestV2(c),prior=t.readRow(c.commandId);
    if(prior){if(prior.principal_digest!==a.digest||prior.request_digest!==digest||prior.original_command!==bytes)throw Error('SURFACE_COMMAND_ID_BYTES_CONFLICT');const row=delivery(c.commandId);return row?readback(headers,row):missingDelivery(headers,c.commandId);}
@@ -108,7 +141,7 @@ export function createNativeWorkspaceSurfacesV2(options){
    const render={schemaVersion:'pansphaira.workspace-surface/render-receipt/v2',surfaceId:a.row.surface_id,connectionEpoch:a.row.connection_epoch,localGeneration:a.row.local_generation,contextEpoch:a.row.context_epoch,routeId:projection.routeId,objectId:projection.objectId,dataRevision:projection.dataRevision,resultRevision:projection.resultRevision,projectionDigest:projection.projectionDigest,clientReportedDomCommit:true,nativeReadVerified:true,physicalPixelSightCertified:false};
    transaction(()=>{actor(headers);guard(headers,row,{committing:true});if(delivery(c.commandId).status!=='DATA_LOADED'||t.readRow(c.commandId).state!=='ACCEPTED')throw Error('SURFACE_RENDER_ACK_DENIED');db.prepare("UPDATE workspace_surface_outbox_v2 SET status='RENDERED',result_json=? WHERE command_id=?").run(canonicalJson(render),c.commandId);db.prepare("UPDATE workspace_ui_tasks_v2 SET state='COMPLETED',revision=revision+1,result_json=? WHERE command_id=? AND state='ACCEPTED'").run(canonicalJson(render),c.commandId);const proof=t.contextJournal.issueTargetProof(headers,c.commandId,'PAN597_DOCUMENT_RENDERED',{issuer:'PAN597_NATIVE_SURFACE_OWNER',...render});t.contextJournal.record(headers,c.commandId,'TARGET_RENDERED',proof.proofId);t.contextJournal.record(headers,c.commandId,'INTENT_COMPLETED',proof.proofId);event(a.row.surface_id,c.commandId,'RENDERED');});return readback(headers,delivery(c.commandId));
   },
-  read(headers,value){const c=uiTaskClosedV2(value,['schemaVersion','commandId']);if(c.schemaVersion!=='pansphaira.workspace-surface/read/v2')throw Error('SURFACE_INPUT_DENIED');actor(headers);tasks.read(headers,c.commandId);const row=delivery(c.commandId);if(!row)return missingDelivery(headers,c.commandId);return readback(headers,row);},
+  read(headers,value){if(workInput(value))return work(headers,value,'read');const c=uiTaskClosedV2(value,['schemaVersion','commandId']);if(c.schemaVersion!=='pansphaira.workspace-surface/read/v2')throw Error('SURFACE_INPUT_DENIED');actor(headers);tasks.read(headers,c.commandId);const row=delivery(c.commandId);if(!row)return missingDelivery(headers,c.commandId);return readback(headers,row);},
   revoke(headers,value){const c=uiTaskClosedV2(value,['schemaVersion']);if(c.schemaVersion!=='pansphaira.workspace-surface/revoke/v2')throw Error('SURFACE_INPUT_DENIED');const a=actor(headers);transaction(()=>{actor(headers);db.prepare('UPDATE workspace_surfaces_v2 SET revoked=1,local_generation=local_generation+1 WHERE surface_id=?').run(a.row.surface_id);db.prepare("UPDATE workspace_surface_outbox_v2 SET status='REVOKED' WHERE (target_id=? OR source_id=?) AND status<>'RENDERED'").run(a.row.surface_id,a.row.surface_id);db.prepare("UPDATE workspace_ui_tasks_v2 SET state='REVOKED',revision=revision+1 WHERE command_id IN(SELECT command_id FROM workspace_surface_outbox_v2 WHERE (target_id=? OR source_id=?) AND status='REVOKED') AND state<>'COMPLETED'").run(a.row.surface_id,a.row.surface_id);});return {schemaVersion:'pansphaira.workspace-surface/revoke-readback/v2',outcome:'REVOKED',...noEffects};},
   close(){if(closed)return;closed=true;browserPairs.close();owned.delete(owner); },
  });

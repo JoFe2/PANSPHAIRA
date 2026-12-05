@@ -55,7 +55,10 @@ export function createWorkspaceContextSelectionV1(options: {
     invalidate(); pending("Aktueller Kontext nicht bestätigt. Alte Auswahl verworfen; kein Retry. Fachnavigation/Abmelden bleiben verfügbar.", true);
     root.dataset.state = "CONTEXT_UNAVAILABLE";
   }
-  async function request(suffix: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  // Construct fresh transport headers at each existing native call site.
+  const jsonTabHeaders = () => ({'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof!,'x-pan548-tab-id':tabId!});
+  const staleDraftContext = Symbol();
+  async function request(suffix: string, body?: unknown, signal?: AbortSignal, draftRead = false): Promise<unknown> {
     open();
     const headers: Record<string, string> = { "x-pan548-session": initial.sessionId };
     if (proof !== null && tabId !== null) { headers["x-pan548-tab"] = proof; headers["x-pan548-tab-id"] = tabId; }
@@ -63,6 +66,7 @@ export function createWorkspaceContextSelectionV1(options: {
     const requestSignal = AbortSignal.any([options.signal, ...(signal ? [signal] : []), AbortSignal.timeout(5000)]);
     const response = await fetch(base + "/workspace/context-selection" + suffix, { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], headers,
       ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }), signal: requestSignal });
+    if (draftRead && response.status === 409 && (await response.json())?.error === "CONTEXT_REVISION_STALE") throw staleDraftContext;
     if (response.status !== 200) throw new Error("CONTEXT_SERVER_RESPONSE_DENIED");
     return response.json() as Promise<unknown>;
   }
@@ -86,8 +90,8 @@ export function createWorkspaceContextSelectionV1(options: {
   function serialized<T>(operation: () => Promise<T>): Promise<T> {
     const result = queue.then(operation); queue = result.catch(() => {}); return result;
   }
-  async function verify(c: WorkspaceContextReadbackV1, signal?: AbortSignal) {
-    const value = validateWorkspaceContextReadbackV1(await request("/verify", { schemaVersion: browserWorkspaceStringValuesV1[78], tabId: c.binding.tabId, contextHandle: c.contextHandle }, signal));
+  async function verify(c: WorkspaceContextReadbackV1, signal?: AbortSignal, draftRead = false) {
+    const value = validateWorkspaceContextReadbackV1(await request("/verify", { schemaVersion: browserWorkspaceStringValuesV1[78], tabId: c.binding.tabId, contextHandle: c.contextHandle }, signal, draftRead));
     check(value); verifyWorkspaceContextBindingV1(value, c.binding);
     if (JSON.stringify(value) !== JSON.stringify(c)) throw new Error("CONTEXT_VERIFICATION_DRIFT");
   }
@@ -149,24 +153,24 @@ export function createWorkspaceContextSelectionV1(options: {
     epoch() { return epoch; }, retire,
     async mailLocalTransportV1(operation:'source'|'confirm-source'|'prepare'|'draft'|'current'|'confirm-draft'|'confirm-delete'|'delete',payload:Readonly<Record<string,unknown>>,signal:AbortSignal):Promise<unknown>{
       open();await boot(options.signal);open();const captured=current?.context;if(!proof||!tabId||!captured||!['source','confirm-source','prepare','draft','current','confirm-draft','confirm-delete','delete'].includes(operation))throw Error('MAILLOCAL_NATIVE_CONTEXT_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('MAILLOCAL_SERVER_DENIED_403');await verify(captured,signal);open();if(current?.context.contextHandle!==captured.contextHandle)throw Error('MAILLOCAL_NATIVE_CONTEXT_STALE');
-      const headers:Record<string,string>={'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof,'x-pan548-tab-id':tabId,...(mailLocalCsrf?{'x-pan527-csrf':mailLocalCsrf}:{})};const context={schemaVersion:'pansphaira.workspace-context/verify/v1',tabId:captured.binding.tabId,contextHandle:captured.contextHandle};const response=await fetch(base+'/workspace/mail-local/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers,body:JSON.stringify({...payload,context}),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('MAILLOCAL_SERVER_DENIED_'+response.status);const value=await response.json() as Record<string,unknown>;if(operation==='source'||operation==='current'){if(typeof value.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(value.mutationCsrf))mailLocalCsrf=value.mutationCsrf;else mailLocalCsrf=null;delete value.mutationCsrf;}return value;
+      const headers:Record<string,string>={...jsonTabHeaders(),...(mailLocalCsrf?{'x-pan527-csrf':mailLocalCsrf}:{})};const context={schemaVersion:'pansphaira.workspace-context/verify/v1',tabId:captured.binding.tabId,contextHandle:captured.contextHandle};const response=await fetch(base+'/workspace/mail-local/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers,body:JSON.stringify({...payload,context}),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('MAILLOCAL_SERVER_DENIED_'+response.status);const value=await response.json() as Record<string,unknown>;if(operation==='source'||operation==='current'){if(typeof value.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(value.mutationCsrf))mailLocalCsrf=value.mutationCsrf;else mailLocalCsrf=null;delete value.mutationCsrf;}return value;
     },
     async readonlyEventsTransportV1(operation:'snapshot'|'delta',payload:unknown,signal:AbortSignal):Promise<unknown>{
       open();await boot(options.signal);open();if(!proof||!tabId||!current||!['snapshot','delta'].includes(operation))throw Error('EVENT_UI_NATIVE_CONTEXT_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('EVENT_UI_SCOPE_REVOKED');
-      const response=await fetch(base+'/workspace/readonly-events/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof,'x-pan548-tab-id':tabId},body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error(response.status===401||response.status===403?'EVENT_UI_SCOPE_REVOKED':response.status===409?'EVENT_UI_RESYNC_REQUIRED':'EVENT_UI_SOURCE_DISCONNECTED');return response.json();
+      const response=await fetch(base+'/workspace/readonly-events/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{...jsonTabHeaders()},body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error(response.status===401||response.status===403?'EVENT_UI_SCOPE_REVOKED':response.status===409?'EVENT_UI_RESYNC_REQUIRED':'EVENT_UI_SOURCE_DISCONNECTED');return response.json();
     },
     async contextProjectionTransportV1(operation:string,payload:unknown):Promise<unknown>{
       if(!['snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('CONTEXT_PROJECTION_BROWSER_SCOPE_DENIED');
-      const send=async(op:string,value:unknown)=>{const headers:Record<string,string>={'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof!,'x-pan548-tab-id':tabId!,...(contextProjectionCsrf?{'x-pan527-csrf':contextProjectionCsrf}:{})};const body=op==='request'?(typeof value==='string'?value:(()=>{throw Error('CONTEXT_PROJECTION_RAW_REQUEST_BYTES_REQUIRED');})()):JSON.stringify(value);const response=await fetch(base+'/workspace/context-projection/'+op,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body,signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('CONTEXT_PROJECTION_SERVER_DENIED_'+response.status);const result=await response.json() as Record<string,unknown>;if(op==='snapshot'&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;return result;};
+      const send=async(op:string,value:unknown)=>{const headers:Record<string,string>={...jsonTabHeaders(),...(contextProjectionCsrf?{'x-pan527-csrf':contextProjectionCsrf}:{})};const body=op==='request'?(typeof value==='string'?value:(()=>{throw Error('CONTEXT_PROJECTION_RAW_REQUEST_BYTES_REQUIRED');})()):JSON.stringify(value);const response=await fetch(base+'/workspace/context-projection/'+op,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body,signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('CONTEXT_PROJECTION_SERVER_DENIED_'+response.status);const result=await response.json() as Record<string,unknown>;if(op==='snapshot'&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;return result;};
       if(!['snapshot','proof','audit','read'].includes(operation)&&!contextProjectionCsrf){await send('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'});if(!contextProjectionCsrf)throw Error('CONTEXT_PROJECTION_REVIEWER_CSRF_REQUIRED');}return send(operation,payload);
     },
     async surfaceTransportV2(operation:string,payload:unknown,capability?:Readonly<{surfaceId:string;surfaceProof:string}>):Promise<unknown>{
       if(!['register','list','catalog','state','accept','events','load','before-dom','ack','read','revoke','browser-pair-v1','labels-v1','display-session-v1'].includes(operation))throw Error('SURFACE_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('SURFACE_BROWSER_SCOPE_DENIED');
-      const headers:Record<string,string>={'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof,'x-pan548-tab-id':tabId,...(capability?{'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof}:{})};const response=await fetch(base+'/workspace/surfaces/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200){const denial=await response.json().catch(()=>null) as {error?:unknown}|null;if(denial&&typeof denial.error==='string'&&/^(?:SURFACE|DISPLAY)_[A-Z0-9_]{1,80}$/.test(denial.error)&&response.status>=400&&response.status<500)throw Object.assign(Error(denial.error),{nativeSurfaceDenied:true,nativeStatus:response.status,nativeCode:denial.error});throw Error('SURFACE_SERVER_DENIED_'+response.status);}return response.json();
+      const headers:Record<string,string>={...jsonTabHeaders(),...(capability?{'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof}:{})};const response=await fetch(base+'/workspace/surfaces/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200){const denial=await response.json().catch(()=>null) as {error?:unknown}|null;if(denial&&typeof denial.error==='string'&&/^(?:SURFACE|DISPLAY)_[A-Z0-9_]{1,80}$/.test(denial.error)&&response.status>=400&&response.status<500)throw Object.assign(Error(denial.error),{nativeSurfaceDenied:true,nativeStatus:response.status,nativeCode:denial.error});throw Error('SURFACE_SERVER_DENIED_'+response.status);}return response.json();
     },
     async invocationTransportV1(operation:string,payload:unknown,capability:Readonly<{surfaceId:string;surfaceProof:string}>):Promise<unknown>{
       if(!['resolve','admit','execute','read'].includes(operation))throw Error('INVOCATION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('INVOCATION_BROWSER_SCOPE_DENIED');
-      const headers:Record<string,string>={'content-type':'application/json','x-pan548-session':initial.sessionId,'x-pan548-tab':proof,'x-pan548-tab-id':tabId,'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof};const response=await fetch(base+'/workspace/invocations/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('INVOCATION_SERVER_DENIED_'+response.status);return response.json();
+      const headers:Record<string,string>={...jsonTabHeaders(),'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof};const response=await fetch(base+'/workspace/invocations/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('INVOCATION_SERVER_DENIED_'+response.status);return response.json();
     },
     adoptSurfaceContextV2(routeId:string,objectId:string){epoch++;invalidate();pending('Versionierter Surfacekontext: '+routeId+' · '+objectId+'. V1-Aufträge sind verworfen; keine Ausführungsfreigabe.',true);surfaceModeV2=true;root.dataset.state='CURRENT_SURFACE_CONTEXT_V2';root.dataset.module=routeId;root.dataset.selection=objectId;},
     // Controlled shell-only local disposal for one native target claim. This
@@ -219,7 +223,7 @@ export function createWorkspaceContextSelectionV1(options: {
         let writeSent = false;
         try {
           if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
-          await verify(captured.context);
+          await verify(captured.context, undefined, operation === "CONFIGURATION_READ");
           if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
           const verification = { schemaVersion: browserWorkspaceStringValuesV1[78], tabId: captured.context.binding.tabId, contextHandle: captured.context.contextHandle };
           const headers: Record<string, string> = { "x-pan548-session": initial.sessionId, "x-pan548-tab": proof!, "x-pan548-tab-id": tabId!, "x-pan546-context": captured.context.contextHandle };
@@ -236,9 +240,10 @@ export function createWorkspaceContextSelectionV1(options: {
           // A successful CAS deliberately invalidates the prior view revision.
           // It is only a write receipt: the consumer must refresh and GET the
           // authoritative target separately, never replay CONFIRM automatically.
-          if (!writeSent) { await verify(captured.context); if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string }; }
+          if (!writeSent) { await verify(captured.context, undefined, operation === "CONFIGURATION_READ"); if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string }; }
           return { outcome: browserWorkspaceStringValuesV1[148], value, context: captured.context };
-        } catch {
+        } catch (error) {
+          if (error === staleDraftContext && live()) return { outcome: "MODULE_VIEW_DENIED", error: "CONTEXT_REVISION_STALE" };
           return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_RESPONSE_NOT_CONFIRMED" };
         }
       };
