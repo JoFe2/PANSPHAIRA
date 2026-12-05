@@ -53,9 +53,9 @@ export function createNativeWorkspaceSurfacesV2(options){
  function missingDelivery(headers,commandId){const original=tasks.original(headers,commandId);transaction(()=>{t.principal(headers);db.prepare("UPDATE workspace_ui_tasks_v2 SET state='OUTCOME_UNCONFIRMED',revision=revision+1 WHERE command_id=? AND state='ACCEPTED'").run(commandId);});return {schemaVersion:'pansphaira.workspace-surface/delivery-readback/v2',commandId,status:'OUTCOME_UNCONFIRMED',originalCommand:original.command,requestDigest:original.requestDigest,task:tasks.read(headers,commandId),render:null,...noEffects};}
  const browserPairs=createNativeBrowserPairHandshakeV1({db,transaction,bootEpoch:t.bootEpoch,actor,livePeer,reader,binding:sessions.binding});
   // Session ID selects work, never a peer, login or authority. One local read per ID.
-  function work(headers,value,expected){
+  function work(headers,value,expected,named=false){
    const op=value&&Object.getOwnPropertyDescriptor(value,'op')?.value,keys=op==='create'?['op','name']:op==='list'?['op']:['op','id'];
-   const c=uiTaskClosedV2(value,['schemaVersion',...keys]);if(op!==expected)throw Error('SURFACE_WORK_OPERATION_DENIED');
+   const c=uiTaskClosedV2(value,['schemaVersion',...keys,...(named?['name','selection']:[])]);if(op!==expected)throw Error('SURFACE_WORK_OPERATION_DENIED');
    if(op==='create'&&(typeof c.name!=='string'||!c.name.trim()||c.name.length>48||/[\p{C}\p{Zl}\p{Zp}]/u.test(c.name)))throw Error('SURFACE_WORK_NAME_DENIED');
    return transaction(()=>{
     const a=actor(headers),list=()=>db.prepare('SELECT id,name FROM workspace_work_sessions_v1 WHERE owner=? ORDER BY rowid').all(a.digest);
@@ -65,6 +65,10 @@ export function createNativeWorkspaceSurfacesV2(options){
      const key='work:'+randomBytes(16).toString('hex');db.prepare('INSERT INTO workspace_work_sessions_v1 VALUES(?,?,?,NULL)').run(key,a.digest,c.name.trim());return {id:key,sessions:list()};
     }
     const row=db.prepare('SELECT * FROM workspace_work_sessions_v1 WHERE id=? AND owner=?').get(id(c.id,'work'),a.digest);if(!row)throw Error('SURFACE_WORK_SCOPE_DENIED');
+    if(named){
+     if(c.name!==row.name||!['UNIQUE','EXPLICIT_ID'].includes(c.selection))throw Error('SURFACE_WORK_NAME_DENIED');
+     if(c.selection==='UNIQUE'&&list().filter(s=>s.name===row.name).length!==1)throw Error('SURFACE_WORK_AMBIGUOUS');
+    }
     let commandId=row.command_id;
     if(op==='run'){
      if(commandId||db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n>=128)throw Error('SURFACE_WORK_START_DENIED');
@@ -110,7 +114,7 @@ export function createNativeWorkspaceSurfacesV2(options){
    const c=uiTaskClosedV2(value,['schemaVersion','connectionEpoch','expectedGeneration','localGeneration','pinned','dirty']);if(c.schemaVersion!=='pansphaira.workspace-surface/state/v2'||typeof c.pinned!=='boolean'||typeof c.dirty!=='boolean')throw Error('SURFACE_INPUT_DENIED');integer(c.localGeneration,1);const a=actor(headers);if(c.connectionEpoch!==a.row.connection_epoch||c.expectedGeneration!==a.row.local_generation||c.localGeneration!==a.row.local_generation+1)throw Error('SURFACE_LOCAL_GENERATION_STALE');
    transaction(()=>{const fresh=actor(headers);if(fresh.row.local_generation!==c.expectedGeneration)throw Error('SURFACE_LOCAL_GENERATION_STALE');db.prepare('UPDATE workspace_surfaces_v2 SET local_generation=?,pinned=?,dirty=?,context_epoch=?,revision_digest=?,route_json=NULL WHERE surface_id=?').run(c.localGeneration,+c.pinned,+c.dirty,fresh.binding.contextEpoch,uiTaskDigestV2(fresh.binding.revisions),a.row.surface_id);});return {schemaVersion:'pansphaira.workspace-surface/state-readback/v2',...publicSurface(surfaceRow(a.row.surface_id)),...noEffects};
   },
-  accept(headers,value){if(workInput(value))return work(headers,value,'run');
+  accept(headers,value){if(value&&Object.getOwnPropertyDescriptor(value,'schemaVersion')?.value==='pansphaira.work-session/named-run/v1')return work(headers,value,'run',true);if(workInput(value))return work(headers,value,'run');
    const keys=['schemaVersion','commandId','sourceSurfaceId','sourceConnectionEpoch','sourceContextEpoch','sourceRevisionDigest','targetSurfaceId','targetConnectionEpoch','targetContextEpoch','targetRevisionDigest','targetLocalGeneration','routeId','objectId','expectedRevision','expiresAtMs'];const c=uiTaskClosedV2(value,keys);if(c.schemaVersion!=='pansphaira.workspace-surface/display-command/v2')throw Error('SURFACE_INPUT_DENIED');id(c.commandId,'display');id(c.sourceSurfaceId,'surface');id(c.targetSurfaceId,'surface');for(const v of [c.sourceRevisionDigest,c.targetRevisionDigest])if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))throw Error('SURFACE_REVISION_DIGEST_DENIED');for(const k of ['sourceConnectionEpoch','sourceContextEpoch','targetConnectionEpoch','targetContextEpoch','targetLocalGeneration','expectedRevision','expiresAtMs'])integer(c[k]);
    const a=actor(headers);if(c.sourceSurfaceId!==a.row.surface_id||c.sourceSurfaceId===c.targetSurfaceId)throw Error('SURFACE_TARGET_DENIED');const bytes=canonicalJson(c),digest=uiTaskDigestV2(c),prior=t.readRow(c.commandId);
    if(prior){if(prior.principal_digest!==a.digest||prior.request_digest!==digest||prior.original_command!==bytes)throw Error('SURFACE_COMMAND_ID_BYTES_CONFLICT');const row=delivery(c.commandId);return row?readback(headers,row):missingDelivery(headers,c.commandId);}

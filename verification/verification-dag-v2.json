@@ -10141,7 +10141,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "83cb1b3db553fae53682cb09e754bd24625a3c5dacc8545105cfec0a57a88dbc"
+          "sha256": "cb6f08fb2bff15191269bb2730e0e8c6435beaeb95b7fca3c304dd1722fcd736"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
@@ -10636,7 +10636,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.ts",
           "role": "SOURCE",
-          "sha256": "3f46ee1dd7505ecb2990e5d099a78ce8744956d134ea3c65957fd8dc0b1e8fc2"
+          "sha256": "711c01feb53598ae11a64288a667348d6b76dc51f1b5abb27968b69e67b27e8d"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
@@ -10736,7 +10736,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "abebe68f1d3f3747b2f362c00920353f44b553031251e34bfb41d233a9d646a7"
+          "sha256": "90e6bd5432f4a1563b15da6a28fd26bcade60cc6454fae67178e044cd263b442"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11539,7 +11539,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.css",
           "role": "SOURCE",
-          "sha256": "921476ec64b797c940ef3ec3fc94d7d0b58d2818c6ee8205ff08a73a532f3001"
+          "sha256": "ba227df803a7654fd9ac495e90a175ebd426e6664dc25660b46c50e5682f1b0d"
         },
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
@@ -11700,7 +11700,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "8c63cc4f7a4ba0cd3879762cda5000b61378f41834a455b5c09c22ee0c7cf281"
+          "sha256": "9b0d3f78367a3f4c93fc3e1f4cf5128d65b9c54bbe0bad09973fef43786d14ef"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
@@ -11715,7 +11715,7 @@
         {
           "path": "src/pan597/native-surfaces-v2.mjs",
           "role": "SOURCE",
-          "sha256": "ce3e73715aee0ee381b8c20c549d10db1fd459a9cfb1232001d3a59e02a683e6"
+          "sha256": "453e9b2c9e1394b4b25c7993c3e5716babf23e7cced09b44d0d3e7ec46f3dd8c"
         },
         {
           "path": "scripts/run-pan597-native-surface-tests.mjs",
@@ -11725,7 +11725,7 @@
         {
           "path": "tests/pan597/native-surfaces.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3366e42554917ecb50af29177442ddc4cf934e8daaa0c5d2287c83fbfcfdac83"
+          "sha256": "8e33eb1f594105c7f1d8a9d28e82c8df1c6dc705bdd41f6f15d8e143397a92a6"
         },
         {
           "path": "tests/pan597/browser-surfaces.test.mjs",
@@ -11745,7 +11745,7 @@
         {
           "path": "docs/architecture/native-authenticated-browser-surfaces-v2.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "f81ff4d71fa40ba19ae27fdb38282f612790fc7d674be9a67bf31cb24f8eb41f"
+          "sha256": "b811b64411548e5df92bc218771bd4e73c6eeae674aea5bf696a4a9d3fb444eb"
         },
         {
           "path": "src/pan597/native-display-session-v1.mjs",
