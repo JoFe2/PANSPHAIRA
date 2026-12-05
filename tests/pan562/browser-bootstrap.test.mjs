@@ -72,9 +72,21 @@ test('595 cold manual agent panel opens the separate monitor and rereads its one
   writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-panel-monitor-read.json'),JSON.stringify({commandId:original.commandId,routeId:original.routeId,acceptCount:acceptCount(),freshReadStatus:fresh.status(),delivery:row.status,taskState:row.task.state,taskRevision:row.task.revision,sourceRevision:row.render.dataRevision,executionAuthorityGranted:row.task.executionAuthorityGranted})+'\n');
  }finally{await f.close();}
 });
+test('595 named work sessions swap windows and reread one bounded setup task without redispatch',{timeout:45000},async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const area=p.locator('.workspace-surfaces');await area.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const picker=x=>x.getByLabel('Arbeitssitzung in diesem Fenster',{exact:true});await picker(p).waitFor({timeout:4000});
+  async function create(name){await p.getByLabel('Neue Arbeitssitzung').fill(name);await p.getByRole('button',{name:'Sitzung anlegen',exact:true}).click();await picker(p).locator('option:checked').filter({hasText:name}).waitFor({state:'attached'});return picker(p).inputValue();}
+  const alpha=await create('Buchhaltung'),beta=await create('Prüfung');assert.notEqual(alpha,beta);await picker(p).selectOption(alpha);
+  const [q]=await Promise.all([f.context.waitForEvent('page'),area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click()]);await picker(q).selectOption(beta);const windowId=async page=>{const c=await f.context.newCDPSession(page);try{return (await c.send('Browser.getWindowForTarget')).windowId;}finally{await c.detach();}};const windows=[await windowId(p),await windowId(q)];assert.notEqual(...windows);
+  const runs=[];f.context.on('request',req=>{if(req.url().endsWith('/surfaces/accept')&&req.postDataJSON().op==='run')runs.push(req.postDataJSON());});
+  const [started]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/accept')&&r.request().postDataJSON().op==='run'),p.getByRole('button',{name:'Einrichtungsstatus einmal lesen'}).click()]);const initial=await started.json();assert.equal(initial.id,alpha);assert.ok(initial.task.result.stages.length);const id=initial.task.commandId;const attached=x=>x.locator('[data-work-status]').filter({hasText:id+' · COMPLETED'});await attached(p).waitFor();await picker(p).selectOption(beta);await picker(q).selectOption(alpha);await attached(q).waitFor();assert.equal(await attached(p).count(),0);
+  const [fresh]=await Promise.all([q.waitForResponse(r=>r.url().endsWith('/surfaces/read')&&r.request().postDataJSON().op==='read'),q.reload()]);const result=await fresh.json();assert.equal(result.id,alpha);assert.equal(result.task.commandId,id);assert.equal(result.task.state,'COMPLETED');await attached(q).waitFor();assert.equal(await picker(q).inputValue(),alpha);assert.equal(await picker(p).inputValue(),beta);assert.deepEqual(result.task,initial.task);assert.deepEqual(runs,[{schemaVersion:'pansphaira.work-session/v1',op:'run',id:alpha}]);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);await attached(q).scrollIntoViewIfNeeded();await q.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-named-session.png')});await q.setViewportSize({width:390,height:844});await attached(q).scrollIntoViewIfNeeded();await q.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-named-session-390.png')});writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-named-readback.json'),JSON.stringify({windows,alpha,beta,runs,fresh:result},null,2));assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
 test('595 AC04 lost native monitor acceptance survives regular process restart and authenticated session renewal without redispatch', {timeout:45000}, async()=>{
- const f=await processBrowserFixture562({restartable:true});let cdp,releaseLoad;
+ const f=await processBrowserFixture562();let cdp,releaseLoad;
  try{
   const p=f.page,area=p.locator('.workspace-surfaces'),ops=[];
   f.context.on('request',req=>{const op=req.url().split('/workspace/surfaces/')[1];if(['accept','ack','read'].includes(op))ops.push({op,id:req.postDataJSON().commandId});});
@@ -123,10 +135,21 @@ test('595 manual target navigation takes precedence over a delayed real render a
   await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
  }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
 });
+test('FIRST starts while another TCP listener owns the released gateway port',async()=>{
+ const {createServer}=await import('node:net'),occupant=createServer();let f;
+ try{
+  f=await processBrowserFixture562({async prepareInstance({releasedGatewayPort}){
+   await new Promise((ok,no)=>occupant.once('error',no).listen(releasedGatewayPort,'127.0.0.1',ok));
+  }});
+  assert.notEqual(f.tls.port,occupant.address().port);assert.equal(f.grants.length,1);
+  assert.equal((await f.page.goto(f.tls.origin+entry)).status(),200);
+  assert.ok(occupant.listening);
+ }finally{try{await f?.close();}finally{if(occupant.listening)await new Promise(ok=>occupant.close(ok));}}
+});
 test('Restart lease survives the real stop; explicit TCP occupancy rejects native resume without disturbing the occupant',async()=>{
  const {createSocket}=await import('node:dgram'),{createServer}=await import('node:net');
  const bind=(s,port)=>new Promise((ok,no)=>s.once('error',no).bind(port,'127.0.0.1',ok));
- const f=await processBrowserFixture562({restartable:true});const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
+ const f=await processBrowserFixture562();const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
  try{await f.context.close();await f.stop();assert.ok(port>=Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start','utf8')));await assert.rejects(bind(other,port),{code:'EADDRINUSE'});
   await new Promise((ok,no)=>tcp.once('error',no).listen(port,'127.0.0.1',ok));await assert.rejects(f.restart(),/^Error: ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=RESUME phase=LISTEN reason=EADDRINUSE exit=2 signal=NONE$/);assert.equal(tcp.listening,true);assert.equal(f.grants.length,1);
  }finally{if(tcp.listening)await new Promise(ok=>tcp.close(ok));other.close();await f.close();}
@@ -308,7 +331,7 @@ test('P0 cold bootstrap: distinguish missing authorized invoice source from logi
  }finally{await f.close();}
 });
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{
- const f=await processBrowserFixture562({restartable:true});let second;
+ const f=await processBrowserFixture562();let second;
  try{assert.equal(f.grants.length,1);await f.page.goto(f.tls.origin+entry);await f.page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();await capture562(f.page,'desktop-fresh-protected-entry');
   await f.page.setViewportSize({width:390,height:844});await capture562(f.page,'390-fresh-long-proof-label');await f.page.setViewportSize({width:1440,height:960});
   await login(f.page,f,f.grants[0].grant);assert.equal(await f.page.locator('input[name="proof"]').inputValue(),'');
@@ -468,7 +491,7 @@ test('P0 regular knowledge consumer reads an empty source without authority; a n
  }finally{await f.close();}
 });
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
- const f=await processBrowserFixture562({restartable:true});
+ const f=await processBrowserFixture562();
  try{await login(f.page,f,f.grants[0].grant);await f.page.getByRole('link',{name:'Demo auswählen — bestehender synthetischer Setup-Pfad',exact:true}).click();await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   const {buildPocGuidedDemoSetupPlanV1,expectedPocGuidedDemoTemplatesV1}=await import('../../dist/packages/contracts/src/index.js');
   const plan=buildPocGuidedDemoSetupPlanV1(JSON.parse(readFileSync(new URL('../../examples/poc-release/showcase-v1.json',import.meta.url),'utf8')),expectedPocGuidedDemoTemplatesV1(),{templateId:'quick-tour'});

@@ -16,6 +16,14 @@ For background, see the [Canon](CANON.md), [Operating Field
 Guide](OPERATING-FIELD-GUIDE.md), [Architecture](ARCHITECTURE.md) and [Known
 Limitations](KNOWN-LIMITATIONS.md).
 
+**To open the protected browser workspace from Main**, follow the
+[owner-local source start](architecture/protected-browser-bootstrap-resume-v1.md#qualified-owner-local-entry).
+It requires an existing owner-controlled instance, its private runtime identity
+and TLS files, and a private owner proof for browser sign-in. There is no
+released workspace installer, and portable export and reimport remain blocked
+under [#530](https://github.com/JoFe2/PANSPHAIRA/issues/530). The installer
+and historical archive below are for the fictional CRM/ERP demo, not the workspace.
+
 ## Requirements
 
 Install Docker Engine with Docker Compose v2 and the local command-line tools
