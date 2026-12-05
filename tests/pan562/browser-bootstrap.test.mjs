@@ -1,6 +1,31 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('540 saved draft: stale verify gives manual recovery only; reload, administration and Back reread revision one',async()=>{
+ const f=await processBrowserFixture562();try{
+  const p=f.page, button=name=>p.getByRole('button',{name,exact:true}), panel=p.locator('[id="shell.agent-panel"]');
+  const route=path=>'/t/tenant-a/workspace/'+path;
+  const response=(path,method)=>p.waitForResponse(r=>new URL(r.url()).pathname===route(path)&&r.request().method()===method);
+  const current=module=>p.locator(`[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="${module}"]`).waitFor({state:'attached'});
+  const openPanel=()=>p.locator('[id="shell.navigation"] [data-reference-module="agent"]').click();
+  const read=()=>button('Vorhandenen Konfigurationsentwurf unabhängig nativ lesen').click();
+  const hint=panel.getByText('Die Ansicht ist veraltet. Ansicht neu laden, dann den gespeicherten Entwurf erneut lesen.',{exact:true});
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();await p.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  await button('Agentenkonfiguration — Entwurf').click();await current('pan.configuration');
+  await p.locator('#configuration-value').selectOption({label:'Begrenzte Unterstützung bei der Arbeit'});
+  const [write,baseline]=await Promise.all([response('configuration','POST'),response('configuration','GET'),button('Bestätigen und Entwurf speichern').click()]);
+  assert.equal(write.status(),200);assert.equal(baseline.status(),200);const saved=await baseline.json();assert.equal(saved.revision,1);assert.equal(saved.persisted,true);assert.equal(saved.activationAuthorized,false);assert.equal(saved.draft.fields['goal.purpose'].value,'employee.business.help');
+  await p.locator('[data-backend="configuration"][data-outcome="PERSISTED"]').waitFor();await openPanel();const index=f.requests.length;
+  const [verify]=await Promise.all([response('context-selection/verify','POST'),read()]);assert.equal(verify.status(),409);
+  await p.locator('[data-state="EXISTING_DRAFT_DENIED"]').waitFor();assert.ok(await hint.isVisible());assert.ok(!f.requests.slice(index).some(r=>r.path===route('configuration')));
+  await p.reload();await current('pan.configuration');const doc=await p.evaluateHandle(()=>document);
+  async function check(module){await current(module);await openPanel();const [r]=await Promise.all([response('configuration','GET'),read()]);assert.equal(r.status(),200);assert.deepEqual(await r.json(),saved);await p.locator('[data-state="EXISTING_DRAFT_READBACK"]').waitFor();assert.deepEqual(await panel.locator('[data-agent-draft] li').allTextContents(),saved.questions.map(q=>q.label));assert.ok(await p.evaluate(d=>d===document,doc));}
+  await check('pan.configuration');const [admin]=await Promise.all([response('administration/read','POST'),button('Administration — geschützt').click()]);assert.equal(admin.status(),200);assert.equal(admin.request().postDataJSON().operation,'READ');await check('pan.setup');await p.goBack();await check('pan.configuration');
+  // Isolated client negative: another 409 on the same verification must not imply staleness.
+  await p.route('**/workspace/context-selection/verify',r=>r.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'CONTEXT_ATTACHMENT_RETIRED'})}),{times:1});await read();await p.locator('[data-state="EXISTING_DRAFT_DENIED"]').waitFor();assert.ok(!await hint.isVisible());assert.ok(await panel.getByText('Vorhandener Entwurf oder aktuelle Bindung nicht bestätigt. Kein Ersatzstore und kein Erfolgsstatus.',{exact:true}).isVisible());
+  assert.equal(f.requests.filter(r=>r.method==='POST'&&r.path===route('configuration')).length,1);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 // Renderer-only regression. No login, issued grant, seeded source or transport.
 // The two-profile process test below independently checks the actual route catalogue.
 test('605 pairing help explains a catalogue without documents without requiring a source on the receiver',async()=>{
@@ -73,7 +98,7 @@ test('595 address the setup read from the assistant by exact personal session na
 });
 async function login(page,f,grant){await page.goto(f.tls.origin+entry);await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"], [data-bootstrap-status][data-state="INITIALIZED"]').waitFor();await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();await page.getByText('Geschützte Sitzung frisch geprüft.',{exact:false}).waitFor();}
 test('595 AC04 lost native monitor acceptance survives regular process restart and authenticated session renewal without redispatch', {timeout:45000}, async()=>{
- const f=await processBrowserFixture562({restartable:true});let cdp,releaseLoad;
+ const f=await processBrowserFixture562();let cdp,releaseLoad;
  try{
   const p=f.page,area=p.locator('.workspace-surfaces'),ops=[];
   f.context.on('request',req=>{const op=req.url().split('/workspace/surfaces/')[1];if(['accept','ack','read'].includes(op))ops.push({op,id:req.postDataJSON().commandId});});
@@ -122,10 +147,21 @@ test('595 manual target navigation takes precedence over a delayed real render a
   await p.reload();await a.getByLabel('Gesendeten Auftrag auswählen',{exact:true}).selectOption(originalCommand.commandId);const [read]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/surfaces/read')),a.getByRole('button',{name:'Ursprünglichen Befehl wiederlesen'}).click()]);const row=await read.json();assert.deepEqual(row.originalCommand,originalCommand);assert.equal(row.status,'RENDERED');assert.equal(row.task.state,'COMPLETED');assert.equal(row.render.surfaceId,originalCommand.targetSurfaceId);assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);
  }finally{if(paused)await cdp?.send('Fetch.continueRequest',{requestId:paused}).catch(()=>{});await cdp?.detach().catch(()=>{});await f.close();}
 });
+test('FIRST starts while another TCP listener owns the released gateway port',async()=>{
+ const {createServer}=await import('node:net'),occupant=createServer();let f;
+ try{
+  f=await processBrowserFixture562({async prepareInstance({releasedGatewayPort}){
+   await new Promise((ok,no)=>occupant.once('error',no).listen(releasedGatewayPort,'127.0.0.1',ok));
+  }});
+  assert.notEqual(f.tls.port,occupant.address().port);assert.equal(f.grants.length,1);
+  assert.equal((await f.page.goto(f.tls.origin+entry)).status(),200);
+  assert.ok(occupant.listening);
+ }finally{try{await f?.close();}finally{if(occupant.listening)await new Promise(ok=>occupant.close(ok));}}
+});
 test('Restart lease survives the real stop; explicit TCP occupancy rejects native resume without disturbing the occupant',async()=>{
  const {createSocket}=await import('node:dgram'),{createServer}=await import('node:net');
  const bind=(s,port)=>new Promise((ok,no)=>s.once('error',no).bind(port,'127.0.0.1',ok));
- const f=await processBrowserFixture562({restartable:true});const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
+ const f=await processBrowserFixture562();const port=f.tls.port,other=createSocket('udp4'),tcp=createServer();
  try{await f.context.close();await f.stop();assert.ok(port>=Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start','utf8')));await assert.rejects(bind(other,port),{code:'EADDRINUSE'});
   await new Promise((ok,no)=>tcp.once('error',no).listen(port,'127.0.0.1',ok));await assert.rejects(f.restart(),/^Error: ACTUAL_BOOTSTRAP_PROCESS_EXIT_BEFORE_READY mode=RESUME phase=LISTEN reason=EADDRINUSE exit=2 signal=NONE$/);assert.equal(tcp.listening,true);assert.equal(f.grants.length,1);
  }finally{if(tcp.listening)await new Promise(ok=>tcp.close(ok));other.close();await f.close();}
@@ -307,7 +343,7 @@ test('P0 cold bootstrap: distinguish missing authorized invoice source from logi
  }finally{await f.close();}
 });
 test('A1 actual fresh supported native bootstrap process to protected browser draft and native restart/resume without terminal business parameters',async()=>{
- const f=await processBrowserFixture562({restartable:true});let second;
+ const f=await processBrowserFixture562();let second;
  try{assert.equal(f.grants.length,1);await f.page.goto(f.tls.origin+entry);await f.page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();await capture562(f.page,'desktop-fresh-protected-entry');
   await f.page.setViewportSize({width:390,height:844});await capture562(f.page,'390-fresh-long-proof-label');await f.page.setViewportSize({width:1440,height:960});
   await login(f.page,f,f.grants[0].grant);assert.equal(await f.page.locator('input[name="proof"]').inputValue(),'');
@@ -467,7 +503,7 @@ test('P0 regular knowledge consumer reads an empty source without authority; a n
  }finally{await f.close();}
 });
 test('A1 browser demo choice uses actual existing administration proposal and persists confirmed setup through logout/restart',async()=>{
- const f=await processBrowserFixture562({restartable:true});
+ const f=await processBrowserFixture562();
  try{await login(f.page,f,f.grants[0].grant);await f.page.getByRole('link',{name:'Demo auswählen — bestehender synthetischer Setup-Pfad',exact:true}).click();await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
   const {buildPocGuidedDemoSetupPlanV1,expectedPocGuidedDemoTemplatesV1}=await import('../../dist/packages/contracts/src/index.js');
   const plan=buildPocGuidedDemoSetupPlanV1(JSON.parse(readFileSync(new URL('../../examples/poc-release/showcase-v1.json',import.meta.url),'utf8')),expectedPocGuidedDemoTemplatesV1(),{templateId:'quick-tour'});
