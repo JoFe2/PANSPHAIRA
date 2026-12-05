@@ -11529,7 +11529,7 @@
         {
           "path": "tests/pan548/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "88b769d4b2eeac7c1c17766d8dba91c28e5837153bdb42b7b69990ff7fdcdd89"
+          "sha256": "8fde7551f885312ef745c110fb88151131c31e20d110f9c6fd08e54fcb3ab3d7"
         },
         {
           "path": "docs/architecture/workspace-agent-panel-v1.md",
