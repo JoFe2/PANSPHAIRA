@@ -40,6 +40,26 @@ test('699 confirmed card locator: keyboard focus, hidden target and changed cont
   await showCurrentViewDetailsUI(f.page);const next=await f.page.locator('[id="invocation.card"] option').evaluateAll(opts=>opts.map(o=>o.value).find(v=>v&&v!=='native-review'));await selectCard(f,next);assert.equal(await locate.isVisible(),false);assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/nicht mehr aktuell/);assert.equal(f.readPersisted().revision,0);assert.deepEqual(writes.map(p=>p.split('/').pop()),['admit','execute']);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('699 regular reload reads the original confirmed preview as text without restoring or replaying it',async()=>{
+ const f=await fixture();try{
+  const business=f.business(),profile=f.readPersisted(),calls=[];f.page.on('request',r=>{const path=new URL(r.url()).pathname;if(r.method()==='POST'&&(path.includes('/workspace/invocations/')||path.endsWith('/module-view/preview')||path.endsWith('/module-view/confirm')))calls.push(path.split('/').pop());});
+  await selectCard(f);await run(f);await f.page.locator(inv+'[data-state="PREVIEW_RENDERED"]').waitFor();const field=f.page.getByLabel('Ursprüngliche native Auftrags-ID'),id=await field.inputValue(),locate=f.page.getByRole('button',{name:'Bestätigte Vorschaukarte finden'});
+  await field.press('Enter');await locate.waitFor();const count=calls.length;await f.page.reload();await f.page.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();await field.fill(id);await field.press('Enter');
+  await f.page.locator(zone+'[data-phase="RESULT_CONFIRMED"]').waitFor();assert.equal(await f.page.locator(zone).getAttribute('data-invocation-id'),id);assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/native-review.*nicht.*wiederhergestellt/);assert.equal(await locate.isVisible(),false);assert.equal(await field.evaluate(e=>document.activeElement===e),true);
+  const observation=f.page.locator(zone),endpoint='**/workspace/invocations/read';
+  await f.page.route(endpoint,route=>{assert.equal(route.request().postDataJSON().schemaVersion,'pansphaira.workspace-invocation/read/v1');return route.fulfill({status:503,body:'Unavailable'});},{times:1});
+  await field.press('Enter');await f.page.locator(inv+'[data-custody="READ_UNCONFIRMED"]').waitFor();
+  assert.match(await observation.innerText(),/Observationsablesung nicht unabhängig bestätigt/);assert.deepEqual(await observation.evaluate(e=>({...e.dataset})),{});
+  assert.match(await f.page.locator('.invocation-custody').innerText(),/Task oder Nutzung nicht unabhängig bestätigt/);assert.equal(await field.evaluate(e=>document.activeElement===e),true);assert.equal(await f.page.locator('.invocation-anchor-status').innerText(),'');
+  assert.deepEqual(calls.slice(count),['read','read','read']);await field.press('Enter');await f.page.locator(zone+'[data-phase="RESULT_CONFIRMED"]').waitFor();assert.equal(await observation.getAttribute('data-invocation-id'),id);assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/native-review/);
+  // One read at a time: changing the final text supersedes the pending generation without invalidating the latest independent observation.
+  const arrived=Promise.withResolvers();await f.page.route(endpoint,route=>arrived.resolve(route),{times:1});await field.press('Enter');const delayed=await arrived.promise;
+  const valid=await observation.evaluate(e=>[e.textContent,{...e.dataset}]);await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Noch nicht übergeben');await field.focus();await delayed.fulfill({status:503,body:'Unavailable'});
+  await f.page.locator('[id="invocation.read-id"] + button:enabled').waitFor();
+  assert.deepEqual(await observation.evaluate(e=>[e.textContent,{...e.dataset}]),valid);assert.equal(await field.evaluate(e=>document.activeElement===e),true);
+  assert.deepEqual(calls.slice(count),['read','read','read','read','read','read']);assert.deepEqual(f.readPersisted(),profile);assert.equal(f.business(),business);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 // #699 visible slice: after a real preview, one extra closed observe DTO read
 // rides the unchanged protected read route and an honest readonly status zone
 // shows the truthful owner phase. Missing observe DTO/zone was the behavior RED.
