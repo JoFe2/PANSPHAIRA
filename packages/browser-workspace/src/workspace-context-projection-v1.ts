@@ -50,7 +50,14 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
    }
    if(!live())return;fence.render(n,()=>{
    if(!history){scope=readerScope(s);for(const raw of s.events as unknown[]){const e=contextProjectionRecordV1(raw);if(e.kind==='PRIVACY_REDACTED')continue;const option=text('option',`#${e.seq} · ${e.kind}`) as HTMLOptionElement;option.value=String(e.seq);option.dataset.digest=String(e.eventDigest);sequences.append(option);}}
-   for(const raw of (history?s.taskStates:s.tasks) as unknown[]){const task=contextProjectionRecordV1(raw);rows.append(text('li',`${task.taskId} · ${task.state}`));}
+   // The minimized events bind a display command and acknowledgement, not its route.
+   const display=new Map<string,string>();
+   for(const raw of (history?s.steps:s.events) as unknown[]){const e=contextProjectionRecordV1(raw);
+    if(typeof e.taskId!=='string'||!e.taskId.startsWith('display:')||e.privacyEpoch!==s.privacyEpoch)continue;
+    if(e.kind==='TARGET_ACCEPTED')display.set(e.taskId,'Ziel hat angenommen');
+    if(e.kind==='TARGET_RENDERED')display.set(e.taskId,'Darstellung bestätigt (DOM-Rückmeldung)');
+   }
+   for(const raw of (history?s.taskStates:s.tasks) as unknown[]){const task=contextProjectionRecordV1(raw),ack=display.get(String(task.taskId));rows.append(text('li',`${task.taskId} · ${task.state}`+(ack?` · Anzeige: ${ack}`:'')));}
    if(!rows.childElementCount)rows.append(text('li','Keine aufgezeichneten Tasks.'));
    mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}`:'LIVE';});
   }catch{if(fence.current(n)&&live()){resetReader();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}: Zustand nicht rekonstruierbar. LIVE erneut laden.`:'Nicht verfügbar. LIVE erneut laden.';}}
