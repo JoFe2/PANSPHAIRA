@@ -611,6 +611,7 @@ repository_only_files = {
     "packages/browser-shell/src/context-owner-v1.ts",
     "packages/browser-shell/src/deep-link-v1.ts",
     "packages/browser-shell/src/registry-v1.ts",
+    "packages/browser-workspace/src/workspace-navigation-presentation-v1.ts",
     "packages/browser-workspace/src/api-v1.ts",
     "packages/browser-workspace/src/app.ts",
     "packages/browser-workspace/src/plugin-diagnostics-v1.ts",

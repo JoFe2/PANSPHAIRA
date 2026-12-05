@@ -1923,6 +1923,8 @@ dag.graphVersion = 84;
 
 // PAN527 optional hosted-origin/session source-only owner. Existing owners and gates stay unchanged.
 const pan527Inputs = [
+  // Protected workspace entry bundle served by PAN527; PAN541 is already its downstream consumer.
+  ["packages/browser-workspace/src/workspace-navigation-presentation-v1.ts", "SOURCE"],
   [
     "contracts/hosted-origin-session/candidates/origin-session-development-v1.json",
     "DERIVED_EVIDENCE"
