@@ -12,7 +12,7 @@ export function createRecorderFence(bus:BroadcastChannel,neutral:()=>void){
 // Contribution to the existing workspace/canvas/context owner, no second shell.
 export function createWorkspaceContextProjectionV1(o:{base:string;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal;rulesVertical?:boolean}){
  const root=document.createElement('section');root.className='workspace-context-projection';root.dataset.state='READY';root.setAttribute('aria-labelledby','context.projection.heading');const heading=text('h2','Operativer Kontext — lokaler Vertrag');heading.id='context.projection.heading';
- const explanation=text('p','Fixierter Snapshot aus bestehendem Taskowner, getrennte Zielbelege und drei geprüfte Phasen. Kein Modellprovider, Rohtext-/Audioexport, Fachwrite oder Sendrecht.'),summary=text('p','No-send aktiv. Noch kein fixierter Request.'),status=text('p','Aktuellen nativen Fachkontext öffnen.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const explanation=text('p','Fixierter Snapshot aus bestehendem Taskowner, getrennte Zielbelege und drei geprüfte Phasen. Kein Modellprovider, Rohtext-/Audioexport, Fachwrite oder Sendrecht.'),summary=text('p','No-send aktiv. Noch kein fixierter Request.'),status=text('p','Aktuellen nativen Fachkontext öffnen.');status.setAttribute('role','status');status.setAttribute('aria-label','Checkpoint-Status');status.setAttribute('aria-live','polite');
  const actions=document.createElement('div');actions.className='context-projection-actions';const button=(label:string)=>{const b=text('button',label)as HTMLButtonElement;b.type='button';actions.append(b);return b;};
  const prepare=button('Main-Vertragssnapshot fixieren'),rules=o.rulesVertical===true?button('Beide Kurzaktionen im lokalen Kontext fixieren'):null,include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),small=button('Minimierte Spezialistenprojektion lesen'),read=button('Abschluss und Delta unabhängig lesen'),proof=button('Zielbeleg unabhängig auflösen'),stop=button('Lokalen Checkpoint anhalten'),revoke=button('Kontextprojektion entziehen'),session=button('Neue lokale Vertragsession');
  const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions,status);o.container.append(root);
@@ -21,9 +21,11 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const recorder=document.createElement('section'), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul'), sequences=document.createElement('select');
  recorder.setAttribute('aria-label','Taskverlauf');mode.setAttribute('aria-live','polite');
  const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
- load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
- recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
- let scope='',loading=false,pendingHistory=0;
+ const play=text('button','Historie abspielen') as HTMLButtonElement,halt=text('button','Wiedergabe stoppen') as HTMLButtonElement,playStatus=text('span','');playStatus.setAttribute('role','status');playStatus.setAttribute('aria-label','Wiedergabestatus');
+ play.type=halt.type=load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
+ recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
+ let scope='',loading=false,pendingHistory=0,playback:symbol|null=null,timer:ReturnType<typeof setTimeout>|undefined;
+ function cancelPlayback(){playback=null;clearTimeout(timer);playStatus.textContent='';}
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
  const fence=createRecorderFence(bus,()=>{
   const pending=pendingHistory,selected=sequences.value;resetReader();
@@ -33,10 +35,10 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  });
  function closeReader(){fence.detach();bus.close();}
  const audience='SPECIALIST_PREVIEW';
- function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;sequences.disabled=seek.disabled;}
+ function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;play.disabled=seek.disabled||!scope||playback!==null;halt.disabled=playback===null;sequences.disabled=seek.disabled||playback!==null;}
  function clearSteps(){stepView.hidden=true;stepView.open=false;stepView.replaceChildren();}
  clearSteps();
- function resetReader(){fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();clearSteps();mode.textContent='Noch nicht geladen';readerFrame();}
+ function resetReader(){cancelPlayback();fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();clearSteps();mode.textContent='Noch nicht geladen';readerFrame();}
  const readerScope=(s:Record<string,unknown>)=>canonicalJson([s.source,s.principalDigest,s.privacyEpoch,s.providerEpoch]);
  async function readRecorder(history:boolean){
   if(load.disabled||history&&seek.disabled)return;
@@ -49,7 +51,14 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
    let previewLine='';const compatible=s.projectorVersion==='PAN548_NATIVE_CONTEXT_V1';
    if(history){
     const bytes=canonicalJson(s),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
-    if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.availability!=='AVAILABLE'||s.gap!==null||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected||contextProjectionRecordV1(s.steps.at(-1)).eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
+    if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected)throw Error('HISTORY_UNAVAILABLE');
+    if(s.availability==='UNAVAILABLE'&&s.streamHead===null&&s.steps.length===0&&Array.isArray(s.taskStates)&&s.taskStates.length===0&&s.gap!==null){
+     const gap=contextProjectionRecordV1(s.gap);
+     if(gap.reason==='EVENT_GAP'&&gap.requestedSeq===ownerSeq){
+      if(live()&&fence.current(n)){resetReader();mode.textContent=`HISTORIE · Sequenz ${ownerSeq}: Die Aufzeichnung ist unvollständig. Welche Ereignisse fehlen und warum, ist unbekannt. LIVE erneut laden.`;}return;
+     }
+    }
+    if(s.availability!=='AVAILABLE'||s.gap!==null||contextProjectionRecordV1(s.steps.at(-1)).eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
     const step=contextProjectionRecordV1(s.steps.at(-1));
     if(compatible&&typeof step.taskId==='string'&&step.taskId.startsWith('invocation:')){
      previewLine='Kartengröße der Vorschau: nicht aufgezeichnet';
@@ -97,7 +106,19 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  }
  // A timeline selection navigates history; it is not an edit to a dirty preview.
  sequences.addEventListener('input',event=>event.stopPropagation(),{signal:o.signal});
- load.addEventListener('click',()=>void readRecorder(false),{signal:o.signal});seek.addEventListener('click',()=>void readRecorder(true),{signal:o.signal});
+ play.addEventListener('click',()=>{
+  const id=Symbol();playback=id;playStatus.textContent='Wiedergabe läuft';
+  async function next(){
+   if(playback!==id||!live())return;
+   await readRecorder(true);
+   if(playback!==id||!live())return;
+   if(sequences.selectedIndex+1>=sequences.length){cancelPlayback();playStatus.textContent='Ende der Wiedergabe';readerFrame();return;}
+   timer=setTimeout(()=>{if(playback===id){sequences.selectedIndex++;void next();}},750);
+  }
+  void next();
+ },{signal:o.signal});
+ halt.addEventListener('click',()=>{cancelPlayback();fence.begin();if(pendingHistory)mode.textContent=`HISTORIE · Sequenz ${pendingHistory}: Lesen gestoppt`;pendingHistory=0;loading=false;playStatus.textContent='Wiedergabe gestoppt';readerFrame();},{signal:o.signal});
+ load.addEventListener('click',()=>{cancelPlayback();void readRecorder(false);},{signal:o.signal});seek.addEventListener('click',()=>{cancelPlayback();void readRecorder(true);},{signal:o.signal});
  function say(state:string,message:string){if(!live())return;phase=state;root.dataset.state=state;status.textContent=message;frame();}
  function frame(){if(!live())return;const current=o.context.current();prepare.disabled=busy||privacyRevoked||!current||prepared!==null&&requestPhase!=='RESULT_CHECKED';if(rules)rules.disabled=prepare.disabled;include.disabled=busy||!prepared||requestPhase!=='PREPARED';check.disabled=busy||!prepared||requestPhase!=='INCLUDED_IN_PROMPT';small.disabled=busy||privacyRevoked||!current;read.disabled=busy||privacyRevoked;proof.disabled=busy||privacyRevoked||!lastSnapshot;correct.disabled=busy||privacyRevoked||!current?.primaryObject;location.disabled=correct.disabled;stop.disabled=false;revoke.disabled=privacyRevoked;session.disabled=busy||!current;}
  function summarize(v:Record<string,unknown>){if(!live())return;const snapshot=typeof v.snapshotBytes==='string'?contextProjectionRecordV1(JSON.parse(v.snapshotBytes)):v,head=contextProjectionRecordV1(snapshot.streamHead),tasks=Array.isArray(snapshot.tasks)?snapshot.tasks.map(contextProjectionRecordV1):[];summary.textContent='Snapshot '+String(v.snapshotDigest??'')+' · Stream '+String(head.seq)+' · '+tasks.length+' Tasks · '+tasks.filter(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state))).length+' UNKNOWN/entzogen · No-send aktiv · kein Modelllauf.';root.dataset.snapshotDigest=String(v.snapshotDigest??'');root.dataset.streamHead=String(head.seq);}
