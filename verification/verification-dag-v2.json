@@ -11106,7 +11106,7 @@
         {
           "path": "tests/pan569/isolated-browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "91f3f566f0d925be74aa597167a42a84deb8f0436e1cb5ae8dce6a132ff1995f"
+          "sha256": "728cc4bbe385987c860cdbb02b6268ef7d205e5505715e894689136b3645b717"
         },
         {
           "path": "contracts/trade/pan616-erv-reference-v1.json",

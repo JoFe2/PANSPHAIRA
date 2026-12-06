@@ -2565,7 +2565,7 @@ f2db4360c5b044ca83967662f522cbc9a89172b6231b2af10c49aa9cec299bd3  ./tests/pan568
 2241216f47c953cb9b08faed3dc0c0b64c133d7ad40fd65778763640d95d71d4  ./tests/pan569/browser-safety.test.mjs
 ebbf5af9fcc79098e630cebc5f7c6c43095ebe915e1439b22c2ebb01bc9900df  ./tests/pan569/browser-transfer.test.mjs
 0d67bd53aecb758ea2f58a8bef643d2cdbd56797497b7594a00f9d12e8759a0d  ./tests/pan569/helpers.mjs
-91f3f566f0d925be74aa597167a42a84deb8f0436e1cb5ae8dce6a132ff1995f  ./tests/pan569/isolated-browser-fixture.mjs
+728cc4bbe385987c860cdbb02b6268ef7d205e5505715e894689136b3645b717  ./tests/pan569/isolated-browser-fixture.mjs
 7f52a01dd3e4f92ed9a0be929421de3de8e00082022c494bec9588f7a301f976  ./tests/pan569/native-transfer.test.mjs
 ed59f54438d1f9c3c9e6fbce4cd75de88c918bec0c0fd1482bfa45e3019f7f5a  ./tests/pan569/registration.test.mjs
 1a84c6a6a3d4507b7cddd6d106438c1b6c71e9083c7a76b70608bb2da81c3256  ./tests/pan569/transfer-contract.test.mjs
@@ -2886,5 +2886,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-1da7e10913b54d6fc3cce36a7a715a41a63e4449f3a62be7816ad7ea4fcb2d2e  ./verification/verification-dag-v2.json
+4b5b5a965368cc097b76a39ff753df3dacf41dea346adad8a39f23e91c7f9ff9  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
