@@ -10466,7 +10466,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "d67ed572c598f078b28f1430628dc9a859ceb9e033fa3bd3e9c6ca2134b440c4"
+          "sha256": "8026dea66e680db89a8783e8ae4cef83de91911e165d0fbfa072c9bd18d9255f"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
