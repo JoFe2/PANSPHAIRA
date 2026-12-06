@@ -10641,12 +10641,12 @@
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.ts",
           "role": "SOURCE",
-          "sha256": "711c01feb53598ae11a64288a667348d6b76dc51f1b5abb27968b69e67b27e8d"
+          "sha256": "b8c3d28eaca3a77299ed82c84248e44316da932be4488f31ff7003d18878e884"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
           "role": "SOURCE",
-          "sha256": "cbea3a9ee50be570c4aa82ce79639671a7ed6593f1e82880eafb267709283221"
+          "sha256": "d45191d6321301ecde981d81e27017ea49c2af03ac504bf6707f30477a0cbe32"
         },
         {
           "path": "src/pan550/native-administration.mjs",
@@ -10686,7 +10686,7 @@
         {
           "path": "tests/pan550/browser-approval.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "39343c55394767e45fc399f3a93087a98a14f2221561ed9d3e2134cb9f7c81cc"
+          "sha256": "d2dc1f6138047d0ec0f85592b2f1cf97ccc3ca4bd69d736df6d3eac884029abb"
         },
         {
           "path": "tests/pan550/registration.test.mjs",
@@ -11106,7 +11106,7 @@
         {
           "path": "tests/pan569/isolated-browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "91f3f566f0d925be74aa597167a42a84deb8f0436e1cb5ae8dce6a132ff1995f"
+          "sha256": "728cc4bbe385987c860cdbb02b6268ef7d205e5505715e894689136b3645b717"
         },
         {
           "path": "contracts/trade/pan616-erv-reference-v1.json",
@@ -11799,7 +11799,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.ts",
           "role": "SOURCE",
-          "sha256": "e81a7a32337d84e589c30ef7118b46ee467aa1e10b411dfdc64df8d306d44937"
+          "sha256": "f3a2b924087ecd4ecd09909e2c812a1a27968ef200dd13490a1818a64b2ce91c"
         },
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.css",
@@ -11824,7 +11824,7 @@
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "78729eb67276c5b13feb812c899f84307a5e3717485f19e2b844566e1989f8fc"
+          "sha256": "c1d71ff642716c16f6a2c8cbb374814ccba5ba8947c125146d44d1c93e03f299"
         },
         {
           "path": "tests/pan608/registration.test.mjs",

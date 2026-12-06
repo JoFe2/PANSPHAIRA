@@ -9,7 +9,7 @@ import {invocationResponseV1,invocationRecordV1,verifyWorkspaceInvocationResolut
 export function createWorkspaceInvocationsV1(o:{container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;editor:ReturnType<typeof createWorkspaceModuleViewEditorV1>;surfaces:ReturnType<typeof createWorkspaceSurfacesV2>;signal:AbortSignal}){
  // Ehrliche Phasenbeschriftung der geschlossenen observe-Projektion; unbekannte
  // Phasen bleiben ausdrücklich unbestätigt, nie als Wirkung umgelabelt.
-const observationPhasesV1:Record<string,string>={PROPOSED:'vorgemerkt, noch nicht übergeben',ADMITTED:'aufgenommen, Zielversuch noch nicht nachgewiesen',DISPATCHED:'übergeben, Zielversuch nachgewiesen',RESULT_CONFIRMED:'Ergebnis unabhängig bestätigt (Vorschau validiert, nur lokale DOM-Änderung)',UNKNOWN:'unbestätigt (UNKNOWN)',PRIVACY_RETIRED:'Privatsphäre-Epoche zurückgezogen'};
+const observationPhasesV1:Record<string,string>={PROPOSED:'vorgemerkt, noch nicht übergeben',ADMITTED:'aufgenommen, Zielversuch noch nicht nachgewiesen',DISPATCHED:'übergeben, Zielversuch nachgewiesen',RESULT_CONFIRMED:'Zielergebnis unabhängig gelesen',UNKNOWN:'unbestätigt (UNKNOWN)',PRIVACY_RETIRED:'Privatsphäre-Epoche zurückgezogen'};
 const root=document.createElement('section');root.className='workspace-invocations';root.dataset.state='INVOCATION_READY';root.setAttribute('aria-labelledby','invocation.heading');
  const heading=text('h2','Schnellauftrag — modellfrei');heading.id='invocation.heading';const description=text('p','Ganzer finaler Text, native Auswahl, bestätigte Fähigkeit. Nur Kartenvorschau oder native Dokumentanzeige; kein Autosave, Versand oder Modelllauf.'),form=document.createElement('form'),input=document.createElement('input'),card=document.createElement('select'),target=document.createElement('select'),status=text('p','Karte beziehungsweise Zielfläche ausdrücklich auswählen.'),taskId=document.createElement('input'),custodyStatus=text('p','Noch kein nativer Run-/Nutzungsreadback. Native Cancel-/Resumefähigkeit nicht verfügbar.');
  const observationZone=text('p','Noch keine unabhängige Observationsablesung; reines Lesen ohne Wirkung.');observationZone.className='invocation-observation';observationZone.setAttribute('role','status');observationZone.setAttribute('aria-live','polite');
@@ -85,7 +85,15 @@ const root=document.createElement('section');root.className='workspace-invocatio
      }
     }
     observationZone.dataset.invocationId=id;observationZone.dataset.phase=observedPhase;observationZone.dataset.rendered=String(observation.rendered===true);observationZone.dataset.registeredTarget=targetKind===''?'none':targetKind;
-    observationZone.textContent='Observation '+id+' · Phase '+(observationPhasesV1[observedPhase]??('unbestätigt ('+observedPhase+')'))+' · Zielversuch '+String(attemptValue)+' · Zieltyp '+(targetKind===''?'unbestimmt, reiner Textnachweis':targetKind)+' · Modell NICHT_GESTARTET · nichts gespeichert; geänderte Kartenansicht ist lokale DOM-Vorschau, physischer Pixelnachweis NICHT_ZERTIFIZIERT.';
+    let phaseText=observationPhasesV1[observedPhase];
+    if(observedPhase==='RESULT_CONFIRMED'){
+     const issuer=invocationRecordV1(observation.proof).issuerKind;
+     if(observation.resultPhase==='PREVIEW_VALIDATED'&&issuer==='PAN546_PREVIEW_VALIDATED')phaseText='Vorschau validiert; nur lokale DOM-Vorschau';
+     else if(observation.resultPhase==='DOCUMENT_ACCEPTED'&&issuer==='PAN597_DOCUMENT_RENDERED'&&observation.rendered===true)phaseText='Dokument dargestellt (DOM-Rückmeldung); kein fachlicher Schreibnachweis';
+     else if(observation.resultPhase==='DOCUMENT_ACCEPTED'&&issuer==='PAN597_DOCUMENT_ACCEPTED'&&observation.rendered===false)phaseText='Dokumentauftrag angenommen; Darstellung nicht bestätigt';
+     else throw Error('INVOCATION_OBSERVATION_STATUS_DENIED');
+    }
+    observationZone.textContent='Observation '+id+' · Phase '+phaseText+' · Zielversuch '+String(attemptValue)+' · Zieltyp '+(targetKind===''?'unbestimmt, reiner Textnachweis':targetKind)+' · Modell NICHT_GESTARTET · nichts gespeichert; physischer Pixelnachweis NICHT_ZERTIFIZIERT.';
    }catch{if(!matches())return;observationUnavailable();}
   })().catch(()=>{if(!matches())return;observationUnavailable();root.dataset.custody='READ_UNCONFIRMED';custodyStatus.textContent='Task oder Nutzung nicht unabhängig bestätigt. UNKNOWN bleibt offen; keine Reservierung freigegeben, keine native Wirkung wiederholt und kein Cancel/Resume erfunden.';say('OUTCOME_UNCONFIRMED','Originalmarker nicht unabhängig bestätigt; nicht blind wiederholen.');}).finally(()=>{if(live()){busy=false;frame();}});
  },{signal:o.signal});
