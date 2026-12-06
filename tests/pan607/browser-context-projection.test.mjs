@@ -80,6 +80,40 @@ for(const route of ['document','monitor'])test(`700 recorder shows route-neutral
   assert.deepEqual(posts,['snapshot','read','read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('700 AC04 reads neutral historical steps after the original document surface is gone',async()=>{
+ const f=await fixture();try{
+  const target=await showDocumentInSecondSurface(f);await target.close();
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  const response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
+  const [live]=await Promise.all([response('snapshot'),rec.getByRole('button',{name:'LIVE laden'}).click()]);
+  const selected=JSON.parse((await live.json()).snapshotBytes).events.find(e=>e.kind==='TARGET_RENDERED'&&e.taskId.startsWith('display:'));assert.ok(selected);
+  await rec.getByText('LIVE',{exact:true}).waitFor();const posts=[],before=f.business(),personal=f.readPersisted(),route=f.page.url();
+  f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  await seq.selectOption(String(selected.seq));const [past]=await Promise.all([response('read'),rec.getByRole('button',{name:'Historie lesen'}).click()]);
+  const h=JSON.parse((await past.json()).snapshotBytes);assert.equal(h.steps.at(-1).eventDigest,selected.eventDigest);await rec.getByText('HISTORIE · Sequenz '+selected.seq,{exact:true}).waitFor();
+  const summary=rec.getByText('Aufgezeichnete Schritte',{exact:true});assert.equal(await summary.count(),1,'history must offer an ordered list without the old document surface');assert.equal(await rec.locator('ol').isVisible(),true);
+  const steps=h.steps.filter(e=>e.taskId===selected.taskId&&e.privacyEpoch===h.privacyEpoch&&e.kind!=='PRIVACY_REDACTED');assert.ok(steps.length>=2);
+  assert.ok(h.taskStates.some(t=>t.taskId!==selected.taskId&&t.state==='COMPLETED'),'fixture includes the other completed order');
+  assert.ok(steps.every(e=>e.seq<=selected.seq));const last=steps.at(-1);assert.equal(last.seq,selected.seq);
+  assert.deepEqual(await rec.getByRole('listitem').allTextContents(),[`${selected.taskId} · ${last.state} · Anzeige: Darstellung bestätigt (DOM-Rückmeldung)`,...steps.map(e=>`#${e.seq} · ${e.kind} · ${e.state}`)],'all visible history rows belong to the selected order at the selected sequence');
+  assert.equal(await rec.locator('.surface-content, .erv-document-card').count(),0);assert.equal(f.page.url(),route);assert.equal(f.context.pages().length,1);
+  assert.deepEqual(posts,['/t/tenant-a/workspace/context-projection/read']);assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+  if(process.env.PAN607_BROWSER_EVIDENCE)await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-ac04-neutral-steps.png')});
+ }finally{await f.close();}
+});
+test('700 AC04 renders only neutral steps for an unrecognized projector version',async()=>{
+ const f=await fixture();try{
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'});await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();
+  const seq=rec.getByLabel('Aufgezeichnete Ownersequenz');await seq.selectOption(await seq.locator('option').last().getAttribute('value'));
+  const before=f.business(),personal=f.readPersisted(),posts=[];let calls=0,steps=[];
+  f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  // Compatibility control: keep the actual authorized owner events and selection; change only the projector version.
+  await f.page.route('**/context-projection/read',async route=>{calls++;const res=await forward549(f,route);assert.equal(res.status,200);assert.equal(res.tlsAuthorized,true);const v=JSON.parse(res.body),s=JSON.parse(v.snapshotBytes);s.projectorVersion='INCOMPATIBLE_TEST_PROJECTOR';const bytes=JSON.stringify(s);steps=s.steps.filter(e=>e.taskId===s.steps.at(-1).taskId&&e.privacyEpoch===s.privacyEpoch&&e.kind!=='PRIVACY_REDACTED');await route.fulfill({status:200,json:{...v,projectorVersion:s.projectorVersion,snapshotBytes:bytes,snapshotDigest:hash(bytes)}});});
+  await rec.getByRole('button',{name:'Historie lesen'}).click();await rec.getByText('HISTORIE · Sequenz '+await seq.inputValue(),{exact:true}).waitFor();
+  assert.ok(steps.length>=2);assert.equal(await rec.locator('ol').isVisible(),true);assert.deepEqual(await rec.getByRole('listitem').allTextContents(),steps.map(e=>`#${e.seq} · ${e.kind} · ${e.state}`));assert.equal(calls,1);assert.deepEqual(posts,['/t/tenant-a/workspace/context-projection/read']);assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('700 seek reads the recorded preview card sizes, never a later preview at an earlier sequence',async()=>{
  const f=await fixture();try{
   await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);

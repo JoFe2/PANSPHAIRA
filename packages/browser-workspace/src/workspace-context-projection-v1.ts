@@ -22,7 +22,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  recorder.setAttribute('aria-label','Taskverlauf');mode.setAttribute('aria-live','polite');
  const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
  load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
- recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,rows);root.append(recorder);
+ recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
  let scope='',loading=false,pendingHistory=0;
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
  const fence=createRecorderFence(bus,()=>{
@@ -34,22 +34,24 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  function closeReader(){fence.detach();bus.close();}
  const audience='SPECIALIST_PREVIEW';
  function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;sequences.disabled=seek.disabled;}
- function resetReader(){fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();mode.textContent='Noch nicht geladen';readerFrame();}
+ function clearSteps(){stepView.hidden=true;stepView.open=false;stepView.replaceChildren();}
+ clearSteps();
+ function resetReader(){fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();clearSteps();mode.textContent='Noch nicht geladen';readerFrame();}
  const readerScope=(s:Record<string,unknown>)=>canonicalJson([s.source,s.principalDigest,s.privacyEpoch,s.providerEpoch]);
  async function readRecorder(history:boolean){
   if(load.disabled||history&&seek.disabled)return;
   const n=fence.begin(),ownerSeq=Number(sequences.value),expected=sequences.selectedOptions[0]?.dataset.digest;
-  pendingHistory=history?ownerSeq:0;loading=true;rows.replaceChildren();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq} wird geladen …`:'LIVE wird geladen …';if(!history){sequences.replaceChildren();scope='';}readerFrame();
+  pendingHistory=history?ownerSeq:0;loading=true;rows.replaceChildren();clearSteps();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq} wird geladen …`:'LIVE wird geladen …';if(!history){sequences.replaceChildren();scope='';}readerFrame();
   try{
    const transport=(op:string,payload:unknown)=>o.context.contextProjectionTransportV1(op,payload);
    const v=history?contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/history-request/v1',audience,ownerSeq})):await verifyNativeContextSnapshotV1(await transport('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience}),audience);
    const s=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));
-   let previewLine='';
+   let previewLine='';const compatible=s.projectorVersion==='PAN548_NATIVE_CONTEXT_V1';
    if(history){
     const bytes=canonicalJson(s),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
     if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.availability!=='AVAILABLE'||s.gap!==null||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected||contextProjectionRecordV1(s.steps.at(-1)).eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
     const step=contextProjectionRecordV1(s.steps.at(-1));
-    if(typeof step.taskId==='string'&&step.taskId.startsWith('invocation:')){
+    if(compatible&&typeof step.taskId==='string'&&step.taskId.startsWith('invocation:')){
      previewLine='Kartengröße der Vorschau: nicht aufgezeichnet';
      if(step.kind==='INTENT_COMPLETED'&&step.resultDigest&&fence.current(n)&&live()){
       const detail=contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/preview-sizes-request/v1',ownerSeq,eventDigest:expected}));
@@ -60,6 +62,17 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
    }
    if(!live())return;fence.render(n,()=>{
    if(!history){scope=readerScope(s);for(const raw of s.events as unknown[]){const e=contextProjectionRecordV1(raw);if(e.kind==='PRIVACY_REDACTED')continue;const option=text('option',`#${e.seq} · ${e.kind}`) as HTMLOptionElement;option.value=String(e.seq);option.dataset.digest=String(e.eventDigest);sequences.append(option);}}
+   let summaryRows=(history?s.taskStates:s.tasks) as unknown[];
+   if(history){
+    const steps=(s.steps as unknown[]).map(contextProjectionRecordV1),selected=steps.at(-1)!;
+    const list=document.createElement('ol');
+    for(const e of steps)if(e.taskId===selected.taskId&&e.privacyEpoch===s.privacyEpoch&&e.kind!=='PRIVACY_REDACTED')list.append(text('li',`#${e.seq} · ${e.kind} · ${e.state}`));
+    stepView.append(text('summary','Aufgezeichnete Schritte'),list);stepView.hidden=false;
+    // Display events carry no verified object-view anchor in this audience.
+    stepView.open=!compatible||String(selected.taskId).startsWith('display:');
+    if(!compatible){mode.textContent=`HISTORIE · Sequenz ${ownerSeq}`;return;}
+    if(stepView.open)summaryRows=[selected];
+   }
    // The minimized events bind a display command and acknowledgement, not its route.
    const display=new Map<string,string>();
    for(const raw of (history?s.steps:s.events) as unknown[]){const e=contextProjectionRecordV1(raw);
@@ -67,7 +80,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
     if(e.kind==='TARGET_ACCEPTED')display.set(e.taskId,'Ziel hat angenommen');
     if(e.kind==='TARGET_RENDERED')display.set(e.taskId,'Darstellung bestätigt (DOM-Rückmeldung)');
    }
-   for(const raw of (history?s.taskStates:s.tasks) as unknown[]){const task=contextProjectionRecordV1(raw),ack=display.get(String(task.taskId));rows.append(text('li',`${task.taskId} · ${task.state}`+(ack?` · Anzeige: ${ack}`:'')));}
+   for(const raw of summaryRows){const task=contextProjectionRecordV1(raw),ack=display.get(String(task.taskId));rows.append(text('li',`${task.taskId} · ${task.state}`+(ack?` · Anzeige: ${ack}`:'')));}
    if(previewLine)rows.append(text('li',previewLine));
    if(!rows.childElementCount)rows.append(text('li','Keine aufgezeichneten Tasks.'));
    mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}`:'LIVE';});
