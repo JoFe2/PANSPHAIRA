@@ -65,6 +65,27 @@ function executeInteraction(fixture, extraEnv = {}) {
   });
 }
 
+// Exercise the real entry only up to selection; synthetic identities do not qualify platforms.
+for (const [label, os, arch, engine, compose, admitted, warned, distro = '', kernel = '6.8.0-generic'] of [
+  ['verified carrier', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3+ds1-0ubuntu1~24.04.1', true, false],
+  ['WSL2 Docker Desktop', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3', true, true, 'Ubuntu', '6.6.87.2-microsoft-standard-WSL2'],
+  ['other shell', 'Darwin', 'arm64', 'linux/aarch64', 'v2.40.3', true, true],
+  ['other engine', 'Linux', 'x86_64', 'linux/aarch64', '2.40.3', true, true],
+  ['engine unavailable', 'Darwin', 'arm64', '', '2.40.3', false, false],
+  ['Compose unavailable', 'Linux', 'x86_64', 'linux/amd64', '', false, false],
+  ['Compose v1', 'Linux', 'x86_64', 'linux/amd64', '1.29.2', false, false],
+]) test(`PORT-AC03 preflight: ${label}`, () => {
+  const f=installerInteractionFixture();try {
+    writeFileSync(join(f.root,'bin/uname'), `#!/bin/sh\ncase "$1" in -s) echo '${os}';; -m) echo '${arch}';; -r) echo '${kernel}';; *) exec /usr/bin/uname "$@";; esac\n`, {mode:0o700});
+    writeFileSync(join(f.root,'bin/docker'), `#!/bin/sh\ncase "$*" in 'volume ls --format {{.Name}}') exit 0;; 'info'*) [ -n '${engine}' ] || exit 1; echo '${engine}';; 'compose version'*) [ -n '${compose}' ] || exit 1; echo '${compose}';; --version) echo docker;; *) exit 99;; esac\n`, {mode:0o700});
+    const r=executeInteraction(f,{CM_DEMO_MODE:'stop-at-selection',WSL_DISTRO_NAME:distro,WSL_INTEROP:''});
+    assert.equal(r.status,1);assert.equal(r.stderr.includes('mode must be complete or minimal'),admitted,r.stderr);
+    assert.equal(r.stderr.includes('WARNING: unverified demo carrier'),warned,r.stderr);
+    if(!admitted) assert.match(r.stderr,engine?/Docker Compose v2 is required/:/Docker daemon is unavailable/);
+    assert.doesNotMatch(r.stdout+r.stderr,/is READY_VERIFIED|READINESS_SOURCE:/);
+  } finally {rmSync(f.root,{recursive:true,force:true});}
+});
+
 const projectVolumes = ['chimpmaera_state','espo_db_data','espo_data','espo_webroot','doli_db_data','doli_documents'];
 for (const volume of projectVolumes) {
   test(`Single retained volume ${volume} denies fresh install before any effect`, () => {

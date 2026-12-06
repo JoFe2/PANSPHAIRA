@@ -37,8 +37,8 @@ real provider transaction/ETag, live LLM or production owner identity.
 
 ## Requirements
 
-- Linux x86_64;
-- Docker Engine with Docker Compose v2;
+- A reachable Docker Engine and Docker Compose v2 are required to start. Native Linux x86_64 with a Linux amd64 engine is the verified carrier. WSL is outside that matrix even when both shell and engine report Linux x86_64. Other shell/engine combinations may start with an explicit warning; admission does not qualify the platform or guarantee that pinned images can run there.
+- Run the installer in Bash. All tool, clock, isolation and semantic readback checks still apply; `READY_VERIFIED` describes the selected run, not the carrier matrix.
 - `jq`, `curl`, OpenSSL and `sha256sum`;
 - permission to build the local demo image and create installer-owned Docker
   containers, volumes and networks;

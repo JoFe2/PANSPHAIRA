@@ -42,6 +42,16 @@ const espoRetentionPins = Object.freeze({
 });
 function retentionPredecessor(path, bytes) {
   if (path === 'demo/install.sh') {
+    // PORT-AC03: remove only the carrier preflight delta, then apply every historical check below.
+    assert.equal(digest(bytes), '2572d1649352b91f43e2b8c5d3822b0c258ba010ce8a2c9c78c2722799dc1a62', 'Only the exact retained-webroot successor plus carrier preflight is admitted');
+    const oldPreflight = [
+      '[ "$(uname -s)" = Linux ] || fail "Linux is required"',
+      '[ "$(uname -m)" = x86_64 ] || fail "Linux x86_64 is required"',
+      'command -v docker >/dev/null || fail "docker is required"',
+      'docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable"',
+      'docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required"',
+    ].join('\n');
+    bytes = Buffer.from(bytes.toString('utf8').replace(/^command -v docker >[^\n]*\nengine_platform=[\s\S]*?^esac$/m, () => oldPreflight));
     assert.equal(digest(bytes), '3e212a9806a2cfb7860bb787507322b52f7f6d2cd296d31fef63e115817c6922', 'Only the exact retained-webroot successor is admitted');
     bytes = Buffer.from(bytes.toString('utf8').replace('# Fresh-install admission covers the whole project, not just the Espo binding below.\nfor key in chimpmaera_state espo_db_data espo_data espo_webroot doli_db_data doli_documents; do', 'for key in espo_webroot espo_data espo_db_data; do'));
   }
