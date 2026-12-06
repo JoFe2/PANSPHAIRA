@@ -4905,7 +4905,7 @@
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
           "role": "CONTRACT",
-          "sha256": "26df4b6fb9a321d9faab8356b8b56cef53dc286ecdbeb37fdca4e8fbf44268a0"
+          "sha256": "c067a2ef2b8695e9cee9d839d8fad7690da7e17694e3caea3ffc278886f6bc70"
         },
         {
           "path": "demo/README.md",

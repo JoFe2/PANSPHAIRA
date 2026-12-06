@@ -4,10 +4,17 @@
   "claimBoundary": "Offline verification of repository declarations only; not registry signature, provenance, SBOM, CVE, license or reproducible-build evidence.",
   "ociDeclarations": [
     {
+      "artifactId": "demo-node-runtime-build-index",
+      "reference": "node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c",
+      "locations": [
+        { "path": "demo/chimpmaera.Dockerfile", "kind": "FROM", "occurrences": 2 }
+      ],
+      "verification": "DECLARATION_PINNED_SIGNATURE_NOT_VERIFIED"
+    },
+    {
       "artifactId": "node-runtime-build",
       "reference": "node:24.14.1-bookworm-slim@sha256:e484ae3f1e3c378021c967fd42254f343c302a9263e412280eac32bf5bca7008",
       "locations": [
-        { "path": "demo/chimpmaera.Dockerfile", "kind": "FROM", "occurrences": 2 },
         { "path": "demo/openclaw-agent/gateway.Dockerfile", "kind": "FROM", "occurrences": 1 },
         { "path": "demo/builder-agent/gateway.Dockerfile", "kind": "FROM", "occurrences": 1 },
         { "path": "demo/model-access-broker/broker.Dockerfile", "kind": "FROM", "occurrences": 1 },
