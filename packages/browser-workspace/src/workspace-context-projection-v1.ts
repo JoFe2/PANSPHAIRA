@@ -72,6 +72,14 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
     stepView.open=!compatible||String(selected.taskId).startsWith('display:');
     if(!compatible){mode.textContent=`HISTORIE · Sequenz ${ownerSeq}`;return;}
     if(stepView.open)summaryRows=[selected];
+    const relation=text('button','Bezug dieses Schritts lesen') as HTMLButtonElement,report=text('p','');relation.type='button';report.setAttribute('aria-live','polite');stepView.append(relation,report);
+    relation.addEventListener('click',async()=>{
+     if(!fence.current(n)||!live())return;relation.disabled=true;
+     try{const detail=contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/causal-summary-request/v1',ownerSeq,eventDigest:expected}));
+      if(detail.schemaVersion!=='pansphaira.workspace-context-projection/causal-summary/v1'||detail.eventDigest!==expected||!['RECORDED_CANDIDATE_SET','UNKNOWN'].includes(String(detail.relation)))throw Error('HISTORY_UNAVAILABLE');
+      if(live())fence.render(n,()=>{report.textContent=(detail.relation==='RECORDED_CANDIDATE_SET'?'Bezug zu einer aufgezeichneten Kandidatengruppe.':'Bezug zu einer Kandidatengruppe: unbekannt.')+' Abhängigkeit oder parallele Ausführung ist nicht belegt.';});
+     }catch{if(live())fence.render(n,()=>{resetReader();mode.textContent=`HISTORIE · Sequenz ${ownerSeq}: Zustand nicht rekonstruierbar. LIVE erneut laden.`;});}
+    },{once:true});
    }
    // The minimized events bind a display command and acknowledgement, not its route.
    const display=new Map<string,string>();

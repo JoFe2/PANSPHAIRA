@@ -16,13 +16,22 @@ export function createNativeUiContextCheckpointsV1({sessions,tasks,t,j,contextSe
  CREATE TABLE IF NOT EXISTS workspace_ui_context_cursors_v1(principal_digest TEXT NOT NULL,audience TEXT NOT NULL,cursor INTEGER NOT NULL CHECK(cursor>=0),PRIMARY KEY(principal_digest,audience)) STRICT;`);
  function native(headers,context){if(!contextSelection)throw Error('CONTEXT_CHECKPOINT_NATIVE_SOURCE_REQUIRED');const c=contextSelection.verify(headers,verification(context)),b=contextSelection.surfaceBindingV2(headers);if(c.binding.sessionId!==b.sessionId||c.binding.tabId!==b.tabId)throw Error('CONTEXT_CHECKPOINT_NATIVE_SCOPE_DENIED');return {context:c,binding:b};}
  // Resolve only the saved preview snapshot bound to this signed event, never today's view.
- function previewSizes(headers,value){
+ function recordedEvent(headers,value){
   const c=uiTaskClosedV2(value,['schemaVersion','ownerSeq','eventDigest'],'CONTEXT_PREVIEW_SEEK_DENIED');
   if(!Number.isSafeInteger(c.ownerSeq)||c.ownerSeq<1||typeof c.eventDigest!=='string'||!/^[a-f0-9]{64}$/.test(c.eventDigest))throw Error('CONTEXT_PREVIEW_SEEK_DENIED');
   const a=t.principal(headers),privacy=db.prepare('SELECT privacy_epoch,revoked FROM workspace_ui_context_scope_v1 WHERE principal_digest=?').get(a.digest);
   if(!privacy||privacy.revoked)throw Error('CONTEXT_PREVIEW_SEEK_DENIED');
   const e=j.stream(a).events.find(x=>x.seq===c.ownerSeq);
   if(!e||e.privacyEpoch!==privacy.privacy_epoch||uiTaskDigestV2(e)!==c.eventDigest)throw Error('CONTEXT_PREVIEW_SEEK_DENIED');
+  return e;
+ }
+ function causalSummary(headers,value){
+  const e=recordedEvent(headers,value),a=e.action,c=a?.causal;
+  const recorded=a?.schemaVersion==='pansphaira.workspace-context/event-action/v1'&&a.taskId===e.taskId&&typeof c?.setId==='string'&&/^set:[a-f0-9]{32}$/.test(c.setId)&&typeof c.setDigest==='string'&&/^[a-f0-9]{64}$/.test(c.setDigest);
+  return {schemaVersion:'pansphaira.workspace-context-projection/causal-summary/v1',eventDigest:value.eventDigest,relation:recorded?'RECORDED_CANDIDATE_SET':'UNKNOWN'};
+ }
+ function previewSizes(headers,value){
+  const e=recordedEvent(headers,value),c=value;
   const response=sizes=>({schemaVersion:'pansphaira.workspace-context-projection/preview-sizes/v1',eventDigest:c.eventDigest,sizes});
   if(e.kind!=='INTENT_COMPLETED'||e.payload.capability!=='pan.workspace.view.preview/v1'||!e.payload.proofRef)return response(null);
   const proof=j.resolveProofInCurrentPrivacySnapshot(headers,e.taskId,e.payload.proofRef),row=t.readRow(e.taskId),result=JSON.parse(row.result_json),p=result?.preview;
@@ -68,6 +77,6 @@ export function createNativeUiContextCheckpointsV1({sessions,tasks,t,j,contextSe
   },
   revoke(headers,value){const c=uiTaskClosedV2(value,['schemaVersion'],'CONTEXT_PRIVACY_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/privacy-revoke/v1')throw Error('CONTEXT_PRIVACY_INPUT_DENIED');return transaction(()=>{const a=leading(headers);for(const row of db.prepare("SELECT * FROM workspace_ui_context_checkpoints_v1 WHERE principal_digest=? AND phase IN('PREPARED','INCLUDED_IN_PROMPT')").all(a.digest))retire(headers,a,row,'PRIVACY_REVOKED');db.prepare("UPDATE workspace_ui_context_checkpoints_v1 SET plan_bytes='',plan_signature='',observed_digest=NULL,result_json=NULL WHERE principal_digest=?").run(a.digest);const epoch=j.revokeInsideOwnerTransaction(headers);return immutable({schemaVersion:'pansphaira.workspace-context-projection/privacy-readback/v1',privacyEpoch:epoch.privacy_epoch,providerEpoch:epoch.provider_epoch,revoked:true,cachedProjectionBytesRetained:0,model:'NOT_RUN',executionAuthorityGranted:false});});},
   providerSwitch(headers,value){const c=uiTaskClosedV2(value,['schemaVersion','context'],'CONTEXT_PROVIDER_SWITCH_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/contract-session-switch/v1')throw Error('CONTEXT_PROVIDER_SWITCH_INPUT_DENIED');native(headers,c.context);return transaction(()=>{const a=j.actor(headers,{audit:true});if(!a.privacy.revoked)for(const row of db.prepare("SELECT * FROM workspace_ui_context_checkpoints_v1 WHERE principal_digest=? AND phase IN('PREPARED','INCLUDED_IN_PROMPT')").all(a.digest))retire(headers,a,row,'CONTRACT_SESSION_CHANGED');db.prepare("UPDATE workspace_ui_context_checkpoints_v1 SET plan_bytes='',plan_signature='',observed_digest=NULL,result_json=NULL WHERE principal_digest=?").run(a.digest);const epoch=j.reconnectInsideOwnerTransaction(headers);return immutable({schemaVersion:'pansphaira.workspace-context-projection/contract-session-readback/v1',privacyEpoch:epoch.privacy_epoch,providerEpoch:epoch.provider_epoch,oldProjectionBytesRetained:0,model:'NOT_RUN',modelProviderCreated:false,executionAuthorityGranted:false});});},
-  read(headers,value){if(value?.schemaVersion==='pansphaira.workspace-context-projection/preview-sizes-request/v1')return transaction(()=>previewSizes(headers,value));const c=uiTaskClosedV2(value,['schemaVersion','requestId'],'CONTEXT_CHECKPOINT_READ_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/checkpoint-read/v1')throw Error('CONTEXT_CHECKPOINT_READ_DENIED');return readback(headers,c.requestId);},
+  read(headers,value){if(value?.schemaVersion==='pansphaira.workspace-context-projection/causal-summary-request/v1')return transaction(()=>causalSummary(headers,value));if(value?.schemaVersion==='pansphaira.workspace-context-projection/preview-sizes-request/v1')return transaction(()=>previewSizes(headers,value));const c=uiTaskClosedV2(value,['schemaVersion','requestId'],'CONTEXT_CHECKPOINT_READ_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/checkpoint-read/v1')throw Error('CONTEXT_CHECKPOINT_READ_DENIED');return readback(headers,c.requestId);},
  });return owner;
 }

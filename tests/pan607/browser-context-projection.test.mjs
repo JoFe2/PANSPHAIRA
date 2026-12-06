@@ -80,6 +80,21 @@ for(const route of ['document','monitor'])test(`700 recorder shows route-neutral
   assert.deepEqual(posts,['snapshot','read','read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('700 AC03 reads only the recorded candidate-set relation or unknown at the selected step',async()=>{
+ const f=await fixture();try{
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
+  const [fresh]=await Promise.all([response('snapshot'),rec.getByRole('button',{name:'LIVE laden'}).click()]);const events=JSON.parse((await fresh.json()).snapshotBytes).events;await rec.getByText('LIVE',{exact:true}).waitFor();
+  const business=f.business(),personal=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  for(const [family,expected] of [['invocation:','Bezug zu einer aufgezeichneten Kandidatengruppe.'],['checkpoint:','Bezug zu einer Kandidatengruppe: unbekannt.']]){
+   const event=events.find(e=>e.kind==='INTENT_ACCEPTED'&&e.taskId.startsWith(family));assert.ok(event);await seq.selectOption(String(event.seq));await rec.getByRole('button',{name:'Historie lesen'}).click();await rec.getByText('HISTORIE · Sequenz '+event.seq,{exact:true}).waitFor();await rec.getByText('Aufgezeichnete Schritte',{exact:true}).click();
+   const read=rec.getByRole('button',{name:'Bezug dieses Schritts lesen'});assert.equal(await read.count(),1);await read.click();await rec.getByText(expected+' Abhängigkeit oder parallele Ausführung ist nicht belegt.',{exact:true}).waitFor();
+  }
+  assert.deepEqual(posts,Array(4).fill('/t/tenant-a/workspace/context-projection/read'));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('700 AC04 reads neutral historical steps after the original document surface is gone',async()=>{
  const f=await fixture();try{
   const target=await showDocumentInSecondSurface(f);await target.close();
