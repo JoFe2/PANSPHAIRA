@@ -1,4 +1,4 @@
-FROM node:24.14.1-bookworm-slim@sha256:e484ae3f1e3c378021c967fd42254f343c302a9263e412280eac32bf5bca7008 AS build
+FROM node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -6,7 +6,7 @@ COPY packages ./packages
 COPY demo/tsconfig.runtime.json ./tsconfig.json
 RUN npm exec -- tsc -p tsconfig.json
 
-FROM node:24.14.1-bookworm-slim@sha256:e484ae3f1e3c378021c967fd42254f343c302a9263e412280eac32bf5bca7008
+FROM node:24.14.1-bookworm-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c
 LABEL io.chimpmaera.demo.owner="chimpmaera-v01-playable-installer"
 ENV NODE_ENV=production
 WORKDIR /opt/chimpmaera
