@@ -10346,7 +10346,7 @@
         {
           "path": "packages/browser-workspace/src/module-view-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "7ea401e803f4692d2ee7b913cfb164a420b2648cb520b113cb33d72b186fcf29"
+          "sha256": "b5ad4b4aacae65f21bb18bc33a5583abad485496d20c455885a6292740a526e7"
         },
         {
           "path": "packages/browser-workspace/src/module-view-v1.css",
@@ -11799,7 +11799,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.ts",
           "role": "SOURCE",
-          "sha256": "008fdcaf0f5ea46a4b92a0b3d55b68ce68891e537d74169b00406b6d3962a7c9"
+          "sha256": "e81a7a32337d84e589c30ef7118b46ee467aa1e10b411dfdc64df8d306d44937"
         },
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.css",
@@ -11824,7 +11824,7 @@
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "e386ce47b119ba149a736935c78d85b13fd551b829992851cfbfa9ee8fe8036d"
+          "sha256": "78729eb67276c5b13feb812c899f84307a5e3717485f19e2b844566e1989f8fc"
         },
         {
           "path": "tests/pan608/registration.test.mjs",
