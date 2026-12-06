@@ -106,11 +106,16 @@ if [ -f "$config" ]; then
 fi
 
 journal_phase_start preflight "$(journal_sha_text "$(uname -s):$(uname -m)")"
-[ "$(uname -s)" = Linux ] || fail "Linux is required"
-[ "$(uname -m)" = x86_64 ] || fail "Linux x86_64 is required"
 command -v docker >/dev/null || fail "docker is required"
-docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable"
-docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required"
+engine_platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail "Docker daemon is unavailable"
+compose_version=$(docker compose version --short) || fail "Docker Compose v2 is required"
+[[ "$compose_version" =~ ^v?2\.[0-9]+\.[0-9]+([+~-][A-Za-z0-9.+~_-]+)?$ ]] || fail "Docker Compose v2 is required"
+carrier=native
+if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} || $(uname -r) =~ [Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]|[Ww][Ss][Ll] ]]; then carrier=wsl; fi
+case "$carrier:$(uname -s)/$(uname -m):$engine_platform" in
+  native:Linux/x86_64:linux/x86_64|native:Linux/x86_64:linux/amd64) ;;
+  *) printf >&2 'WARNING: unverified demo carrier (shell %s/%s; engine %s). Continuing; only Linux x86_64 is verified. Platform qualification is not implied.\n' "$(uname -s)" "$(uname -m)" "$engine_platform" ;;
+esac
 command -v openssl >/dev/null || fail "openssl is required"
 journal_phase_complete "$(journal_sha_text "$(docker --version):$(docker compose version --short)")"
 
