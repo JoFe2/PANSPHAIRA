@@ -81,6 +81,17 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
     stepView.open=!compatible||String(selected.taskId).startsWith('display:');
     if(!compatible){mode.textContent=`HISTORIE · Sequenz ${ownerSeq}`;return;}
     if(stepView.open)summaryRows=[selected];
+    const inspect=text('button','Beleg für diesen Schritt lesen') as HTMLButtonElement,proofReport=text('p','');inspect.type='button';proofReport.setAttribute('aria-live','polite');stepView.append(inspect,proofReport);
+    inspect.addEventListener('click',async()=>{
+     if(!fence.current(n)||!live())return;inspect.disabled=true;
+     try{const d=contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/step-proof-request/v1',ownerSeq,eventDigest:expected}));
+      if(d.schemaVersion!=='pansphaira.workspace-context-projection/step-proof/v1'||d.eventDigest!==expected)throw Error('DETAIL_UNAVAILABLE');const proof=contextProjectionRecordV1(d.proof);
+      const kinds:Record<string,string>={PAN597_DOCUMENT_RENDERED:'Darstellungsquittung des Zielbrowsers',PAN597_DOCUMENT_ACCEPTED:'Annahme durch die Zielfläche',PAN546_PREVIEW_VALIDATED:'Validierung der Vorschau'};
+      if(proof.present===true&&typeof proof.proofRef==='string'&&/^context-proof:[a-f0-9]{64}$/.test(proof.proofRef)&&Object.hasOwn(kinds,String(proof.issuerKind))){const label=kinds[String(proof.issuerKind)]!,ref=proof.proofRef;if(live())fence.render(n,()=>proofReport.replaceChildren(text('span',label),document.createTextNode(' · '),text('code',ref)));}
+      else if(proof.present===false&&proof.reason==='NO_PROOF_ATTACHED_TO_SELECTED_STEP'){if(live())fence.render(n,()=>{proofReport.textContent='Kein Zielbeleg an diesem Schritt aufgezeichnet.';});}
+      else throw Error('DETAIL_UNAVAILABLE');
+     }catch{if(live())fence.render(n,()=>{proofReport.textContent='Schrittbeleg nicht verfügbar.';});}
+    },{once:true});
     const relation=text('button','Bezug dieses Schritts lesen') as HTMLButtonElement,report=text('p','');relation.type='button';report.setAttribute('aria-live','polite');stepView.append(relation,report);
     relation.addEventListener('click',async()=>{
      if(!fence.current(n)||!live())return;relation.disabled=true;
