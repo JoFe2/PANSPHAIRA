@@ -20,6 +20,24 @@ async function open(f){await f.page.goto(f.tls.origin+'/t/tenant-a/workspace');a
 async function snapshot(f){let timer;try{await Promise.race([f.flushResponses(),new Promise((_,reject)=>{timer=setTimeout(()=>{console.log('PAN565 actual incomplete browser responses '+JSON.stringify(f.responses.map(r=>({path:r.path,status:r.status,method:r.method,bodyReadCompleted:r.value!==null,bodyReadFailure:r.bodyReadFailure??null}))));reject(Error('PAN565_NATIVE_RESPONSE_BODY_NOT_COMPLETED'));},10000);})]);}finally{clearTimeout(timer);}return f.responses.filter(r=>r.path.endsWith('/model-connection')&&r.method==='GET'&&r.status===200).at(-1)?.value;}
 async function choose(f){await f.page.locator('#pan565-connection-choice').selectOption('connection:synthetic-v1');await f.page.locator(root).getByRole('button',{name:'Genau diese Referenz setzen',exact:true}).click();await current(f);const r=await snapshot(f);assert.equal(r.selectedConnectionId,'connection:synthetic-v1');assert.equal(r.persisted,true);return r;}
 async function probe(f,label,phase){await f.page.locator(root).getByRole('button',{name:label+' separat prüfen',exact:true}).click();await current(f);const r=await snapshot(f);assert.equal(r.checks[phase].state,'PASS');return r;}
+test('565 AC03 inspect the identity of an actual phase without starting another check',async()=>{
+ const f=await fixture();try{await open(f);await current(f);await choose(f);
+  const r=await probe(f,'Erreichbarkeit','REACHABILITY'),check=r.checks.REACHABILITY;assert.ok(check.checkedAtMs);assert.equal(check.identityDigest,r.identityDigest);
+  const row=f.page.locator('#pan565-phase-REACHABILITY'),details=row.locator('summary'),posts=f.requests.filter(q=>q.method==='POST').length,gets=f.server.get();
+  assert.equal(await details.count(),1,'each executed check exposes its own recorded identity');await details.focus();await details.press('Enter');assert.equal(await row.getByText(check.identityDigest,{exact:true}).isVisible(),true);
+  assert.equal(r.checks.AUTHENTICATION.state,'NOT_RUN');assert.equal(await f.page.locator('#pan565-phase-AUTHENTICATION summary').count(),0);assert.equal(f.requests.filter(q=>q.method==='POST').length,posts);assert.equal(f.server.get(),gets);assert.equal(f.server.post(),0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+// Regression control: the native owner did not execute this phase. Only the browser response is modified.
+ test('565 AC03 NOT_RUN cannot expose identity evidence even with a digest and timestamp',async()=>{
+ const f=await fixture();try{await open(f);await current(f);const genuine=await choose(f);
+  assert.deepEqual(genuine.checks.AUTHENTICATION,{state:'NOT_RUN',reason:'NOT_EXECUTED',identityDigest:null,checkedAtMs:null});
+  const prepared=structuredClone(genuine);Object.assign(prepared.checks.AUTHENTICATION,{identityDigest:genuine.identityDigest,checkedAtMs:Date.now()});
+  const url=f.tls.origin+'/t/tenant-a/workspace/model-connection';await f.page.route(url,route=>route.fulfill({json:prepared}),{times:1});
+  const [response]=await Promise.all([f.page.waitForResponse(r=>r.url()===url),f.page.locator('#pan565-read').click()]);assert.deepEqual((await response.json()).checks.AUTHENTICATION,prepared.checks.AUTHENTICATION);await current(f);
+  const row=f.page.locator('#pan565-phase-AUTHENTICATION');assert.match(await row.innerText(),/NOT_RUN · NOT_EXECUTED/);assert.equal(await row.locator('details').count(),0,'NOT_RUN is not evidence of an executed check');assert.ok(!(await row.textContent()).includes(genuine.identityDigest));
+ }finally{await f.close();}
+});
 // RUN67: honest read of the REAL source persistence — a second read-only
 // connection to the same personal-profile database the mounted product owner
 // itself writes (src/pan543/profile-store.mjs: workspace_model_connections).

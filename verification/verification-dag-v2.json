@@ -10516,7 +10516,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.ts",
           "role": "SOURCE",
-          "sha256": "9f1e0bdcdead3ea1da4976af01e163c0af120e897b1fbff149bc8e22d94c6ff2"
+          "sha256": "b5136a4530afd3c7ac51ee8e87b4fc9397e0489816faa89ea7518ce4dd903fc0"
         },
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.css",
@@ -10556,7 +10556,7 @@
         {
           "path": "tests/pan565/browser-model-connection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9c9206259cd028f9b94d0103436ed9bba25ccf12caabe5640c960635cc8fadf2"
+          "sha256": "388aae91f2de792393baecbc10222f26c53f57c81342c48a5655a0e455ce9f93"
         },
         {
           "path": "tests/pan565/registration.test.mjs",
