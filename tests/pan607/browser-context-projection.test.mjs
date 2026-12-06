@@ -80,6 +80,35 @@ for(const route of ['document','monitor'])test(`700 recorder shows route-neutral
   assert.deepEqual(posts,['snapshot','read','read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('700 AC02 plays recorded sequences without dispatch; a stopped late read cannot overwrite the end',async()=>{
+ const f=await fixture();let release;const gate=new Promise(r=>release=r);try{
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const ids=await seq.locator('option').evaluateAll(os=>os.map(o=>Number(o.value)));assert.ok(ids.length>=2);
+  const play=rec.getByRole('button',{name:'Historie abspielen'}),stop=rec.getByRole('button',{name:'Wiedergabe stoppen'});assert.equal(await play.count(),1,'workspace offers playback, not just individual seeks');
+  const business=f.business(),personal=f.readPersisted(),calls=[],posts=[];let received,delivered;const waiting=new Promise(r=>received=r),finished=new Promise(r=>delivered=r);
+  f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  await f.page.route('**/context-projection/read',async route=>{const q=route.request().postDataJSON();assert.equal(q.schemaVersion,'pansphaira.workspace-context-projection/history-request/v1');calls.push(q.ownerSeq);const first=calls.length===1,r=await forward549(f,route);assert.equal(r.status,200);assert.equal(r.tlsAuthorized,true);if(first){received();await gate;}await route.fulfill({status:200,body:r.body,contentType:'application/json'});if(first)delivered();});
+  await play.click();await waiting;await stop.click();await rec.getByText('Wiedergabe gestoppt',{exact:true}).waitFor();assert.equal(await rec.getByRole('listitem').count(),0);
+  await play.click();for(const n of ids)await rec.getByText('HISTORIE · Sequenz '+n,{exact:true}).waitFor();await rec.getByText('Ende der Wiedergabe',{exact:true}).waitFor();const end=await rec.innerText();
+  release();await finished;await f.page.waitForLoadState('networkidle');assert.equal(await rec.innerText(),end);assert.equal(await stop.isDisabled(),true);assert.deepEqual(calls,[ids[0],...ids]);assert.deepEqual(posts,calls.map(()=>'/t/tenant-a/workspace/context-projection/read'));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+ }finally{release();await f.close();}
+});
+for(const missing of [1,2])test(`700 AC03 incomplete history gives no invented retention reason (missing sequence ${missing})`,async()=>{
+ const f=await fixture();try{
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const end=Number(await seq.locator('option').last().getAttribute('value'));assert.ok(end>2);await seq.selectOption(String(end));
+  const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(join(f.root,'native-ui-displays-v2/resource-budget.sqlite'));try{
+   // Damage only this fixture's recorded stream, after LIVE selected a genuine sequence.
+   assert.equal(db.prepare('DELETE FROM workspace_ui_context_outbox_v1 WHERE seq=?').run(missing).changes,1);
+   const business=f.business(),personal=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+   const [r]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/read')),rec.getByRole('button',{name:'Historie lesen'}).click()]);assert.equal(r.status(),200);const h=JSON.parse((await r.json()).snapshotBytes);assert.deepEqual(h.gap,{reason:'EVENT_GAP',requestedSeq:end});assert.equal(h.streamHead,null);assert.deepEqual(h.steps,[]);
+   await rec.getByText(/LIVE erneut laden/).waitFor();assert.equal(await rec.locator('[aria-live="polite"]').innerText(),`HISTORIE · Sequenz ${end}: Die Aufzeichnung ist unvollständig. Welche Ereignisse fehlen und warum, ist unbekannt. LIVE erneut laden.`);assert.equal(await rec.getByRole('listitem').count(),0);assert.equal(await seq.locator('option').count(),0);
+   assert.deepEqual(posts,['/t/tenant-a/workspace/context-projection/read']);assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+   if(process.env.PAN607_BROWSER_EVIDENCE)await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,`700-incomplete-${missing}.png`)});
+  }finally{db.close();}
+ }finally{await f.close();}
+});
 test('700 AC03 reads only the recorded candidate-set relation or unknown at the selected step',async()=>{
  const f=await fixture();try{
   await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
