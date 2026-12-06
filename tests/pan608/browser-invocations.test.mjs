@@ -29,6 +29,17 @@ async function showCurrentContextDetailsUI(page){const d=page.locator('[id="work
 
 async function showCurrentViewDetailsUI(page){const d=page.locator('[id="workspace.module-editor-details"]');await d.waitFor({state:'attached'});if(await d.getAttribute('open')===null)await d.locator(':scope > summary').click();}
 
+test('699 confirmed resize locates only the recorded size field of this preview',async()=>{
+ const f=await fixture();try{
+  const business=f.business(),profile=f.readPersisted();await selectCard(f);const result=await run(f);await f.page.locator(inv+'[data-state="PREVIEW_RENDERED"]').waitFor();
+  const id=result.invocationId,button=f.page.getByRole('button',{name:'Geänderte Kartengröße finden',exact:true});assert.equal(await button.isVisible(),false);
+  await f.page.getByRole('button',{name:'Auftrag unabhängig lesen',exact:true}).click();await f.page.locator(inv+' .invocation-observation[data-phase="RESULT_CONFIRMED"]').waitFor();assert.equal(await button.count(),1,'field anchor is offered after owner confirmation');
+  const posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  await button.press('Enter');const field=f.page.locator(':focus');assert.equal(await field.getAttribute('data-pan-anchor'),'anchor:pan.erv.module-card.size/v1');assert.equal(await field.innerText(),'Kartengröße: compact');assert.match(await field.locator('..').innerText(),/native-review/);
+  // Removing the owned field cannot redirect the action to a sibling/fabricated match.
+  await field.evaluate(e=>{e.replaceWith(e.cloneNode(true));});await button.press('Enter');assert.equal(await button.evaluate(e=>document.activeElement===e),true);assert.match(await f.page.locator('.invocation-anchor-status').innerText(),/Kartengröße.*nicht sichtbar/);assert.equal(await f.page.getByLabel('Ursprüngliche native Auftrags-ID').inputValue(),id);assert.deepEqual(posts,[]);assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('699 confirmed card locator: keyboard focus, hidden target and changed context never replay',async()=>{
  const f=await fixture();try{const writes=[];f.page.on('request',r=>{if(/\/(execute|admit|confirm)$/.test(new URL(r.url()).pathname))writes.push(new URL(r.url()).pathname);});
   await selectCard(f);await run(f);await f.page.locator(inv+'[data-state="PREVIEW_RENDERED"]').waitFor();
