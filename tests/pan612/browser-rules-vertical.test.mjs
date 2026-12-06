@@ -60,7 +60,7 @@ test('612 manual selection on the same invoice preserves the object checkpoint; 
   await phase(f,'Fixierte Requestbytes lokal prüfen','INCLUDED_IN_PROMPT','request');await phase(f,'Resultat unabhängig prüfen','RESULT_CHECKED','result');
   await f.page.getByRole('button',{name:'Einrichtung und Betriebszustand',exact:true}).click();await f.page.locator('[id="shell.context-selection"][data-module="pan.setup"]').waitFor({state:'attached'});
   assert.equal(await projection.getAttribute('data-state'),'SOURCE_CONTEXT_CHANGED','Old invoice result must not remain current in setup');
-  assert.match(await projection.getByRole('status').innerText(),/frühere lokale Checkpoint gilt hier nicht/);
+  const checkpoint=projection.getByRole('status',{name:'Checkpoint-Status',exact:true});assert.equal(await checkpoint.isVisible(),true);assert.match(await checkpoint.innerText(),/frühere lokale Checkpoint gilt hier nicht/);
   for(const width of [1280,390]){await f.page.setViewportSize({width,height:900});await projection.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,`612-context-switch-${width}.png`)});}
   assert.equal(await projection.getAttribute('data-snapshot-digest'),'');assert.equal(await projection.getAttribute('data-checkpoint-phase'),'READY');
   assert.equal(await target.locator('.workspace-surfaces').getAttribute('data-delivery'),'RENDERED');assert.deepEqual(f.errors,[]);
