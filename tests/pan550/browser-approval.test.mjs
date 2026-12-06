@@ -40,6 +40,10 @@ test('REC-03 real browser rejects the visible proposal once and independently re
   await prepare(f);
   const pending=Object.values(f.approvalRuntime.workbench.state.proposals)[0];
   assert.ok(pending,'native proposal exists before decision');
+  const status=card(f).getByRole('status');assert.equal(await status.isVisible(),true);
+  assert.match(await status.innerText(),/wartet auf Freigabe.*nicht ausgeführt/iu);
+  assert.equal(Object.keys(f.approvalRuntime.workbench.state.decisions).length,0);
+  assert.equal(await f.page.getByRole('button',{name:'Signierten lokalen Auftrag genau einmal ausführen',exact:true}).isDisabled(),true);
   assert.match(await f.page.locator('[data-admin-diff="business"]').innerText(),/CM-ADMIN-AI-ESCALATION-001/u);
   const reject=f.page.getByRole('button',{name:'Sichtbaren fachlichen Vorschlag ablehnen',exact:true});
   assert.equal(await reject.count(),1,'PENDING exposes exactly one explicit rejection control');

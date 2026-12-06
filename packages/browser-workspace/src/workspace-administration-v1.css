@@ -33,4 +33,5 @@ body[data-workspace-route="/workspace/administration"] .administration-grid{alig
 @container workspace (min-width:56rem){body[data-workspace-route="/workspace/administration"] .profile-canvas:has(>.workspace-agent){grid-template-columns:minmax(0,1fr) minmax(16rem,28%)}body[data-workspace-route="/workspace/administration"] .profile-canvas>.workspace-agent{grid-column:2;grid-row:1/span 5}body[data-workspace-route="/workspace/administration"] .profile-canvas>main{grid-column:1}}
 
 .administration-card[data-approval-state="OUTCOME_UNKNOWN"]>.read-state,.administration-card[data-approval-state="OUTCOME_UNCONFIRMED"]>.read-state,.administration-card[data-approval-state="EXPIRED"]>.read-state{background:#fff8e8;border-color:#a77720}
+.administration-card[data-approval-state="PENDING"]>.read-state{border-inline-start:4px solid currentColor}
 .administration-card[data-approval-state="DENIED"]>.read-state{background:#fff2f1;border-color:#b5443b}
