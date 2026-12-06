@@ -44,9 +44,19 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
    const transport=(op:string,payload:unknown)=>o.context.contextProjectionTransportV1(op,payload);
    const v=history?contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/history-request/v1',audience,ownerSeq})):await verifyNativeContextSnapshotV1(await transport('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience}),audience);
    const s=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));
+   let previewLine='';
    if(history){
     const bytes=canonicalJson(s),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
     if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.availability!=='AVAILABLE'||s.gap!==null||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected||contextProjectionRecordV1(s.steps.at(-1)).eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
+    const step=contextProjectionRecordV1(s.steps.at(-1));
+    if(typeof step.taskId==='string'&&step.taskId.startsWith('invocation:')){
+     previewLine='Kartengröße der Vorschau: nicht aufgezeichnet';
+     if(step.kind==='INTENT_COMPLETED'&&step.resultDigest&&fence.current(n)&&live()){
+      const detail=contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/preview-sizes-request/v1',ownerSeq,eventDigest:expected}));
+      if(detail.schemaVersion!=='pansphaira.workspace-context-projection/preview-sizes/v1'||detail.eventDigest!==expected)throw Error('HISTORY_UNAVAILABLE');
+      if(detail.sizes!==null){const sizes=contextProjectionRecordV1(detail.sizes);if(![sizes.before,sizes.after].every(x=>['compact','regular','large'].includes(String(x))))throw Error('HISTORY_UNAVAILABLE');previewLine=`Kartengröße der Vorschau: ${sizes.before} → ${sizes.after}`;}
+     }
+    }
    }
    if(!live())return;fence.render(n,()=>{
    if(!history){scope=readerScope(s);for(const raw of s.events as unknown[]){const e=contextProjectionRecordV1(raw);if(e.kind==='PRIVACY_REDACTED')continue;const option=text('option',`#${e.seq} · ${e.kind}`) as HTMLOptionElement;option.value=String(e.seq);option.dataset.digest=String(e.eventDigest);sequences.append(option);}}
@@ -58,11 +68,14 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
     if(e.kind==='TARGET_RENDERED')display.set(e.taskId,'Darstellung bestätigt (DOM-Rückmeldung)');
    }
    for(const raw of (history?s.taskStates:s.tasks) as unknown[]){const task=contextProjectionRecordV1(raw),ack=display.get(String(task.taskId));rows.append(text('li',`${task.taskId} · ${task.state}`+(ack?` · Anzeige: ${ack}`:'')));}
+   if(previewLine)rows.append(text('li',previewLine));
    if(!rows.childElementCount)rows.append(text('li','Keine aufgezeichneten Tasks.'));
    mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}`:'LIVE';});
   }catch{if(fence.current(n)&&live()){resetReader();mode.textContent=history?`HISTORIE · Sequenz ${ownerSeq}: Zustand nicht rekonstruierbar. LIVE erneut laden.`:'Nicht verfügbar. LIVE erneut laden.';}}
   finally{if(fence.current(n)&&live()){pendingHistory=0;loading=false;readerFrame();}}
  }
+ // A timeline selection navigates history; it is not an edit to a dirty preview.
+ sequences.addEventListener('input',event=>event.stopPropagation(),{signal:o.signal});
  load.addEventListener('click',()=>void readRecorder(false),{signal:o.signal});seek.addEventListener('click',()=>void readRecorder(true),{signal:o.signal});
  function say(state:string,message:string){if(!live())return;phase=state;root.dataset.state=state;status.textContent=message;frame();}
  function frame(){if(!live())return;const current=o.context.current();prepare.disabled=busy||privacyRevoked||!current||prepared!==null&&requestPhase!=='RESULT_CHECKED';if(rules)rules.disabled=prepare.disabled;include.disabled=busy||!prepared||requestPhase!=='PREPARED';check.disabled=busy||!prepared||requestPhase!=='INCLUDED_IN_PROMPT';small.disabled=busy||privacyRevoked||!current;read.disabled=busy||privacyRevoked;proof.disabled=busy||privacyRevoked||!lastSnapshot;correct.disabled=busy||privacyRevoked||!current?.primaryObject;location.disabled=correct.disabled;stop.disabled=false;revoke.disabled=privacyRevoked;session.disabled=busy||!current;}

@@ -80,6 +80,21 @@ for(const route of ['document','monitor'])test(`700 recorder shows route-neutral
   assert.deepEqual(posts,['snapshot','read','read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('700 seek reads the recorded preview card sizes, never a later preview at an earlier sequence',async()=>{
+ const f=await fixture();try{
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),business=f.business(),personal=f.readPersisted(),posts=[];
+  f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  const read=async(op,label)=>{const [r]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op)),rec.getByRole('button',{name:label}).click()]);assert.equal(r.status(),200);return JSON.parse((await r.json()).snapshotBytes);};
+  const live=await read('snapshot','LIVE laden');await rec.getByText('LIVE',{exact:true}).waitFor();const done=live.events.find(e=>e.kind==='INTENT_COMPLETED'&&e.taskId.startsWith('invocation:')),intent=live.events.find(e=>e.kind==='INTENT_ACCEPTED'&&e.taskId===done.taskId);
+  for(const [event,expected] of [[done,'Kartengröße der Vorschau: regular → compact'],[intent,'Kartengröße der Vorschau: nicht aufgezeichnet']]){
+   await seq.selectOption(String(event.seq));await read('read','Historie lesen');await rec.getByText('HISTORIE · Sequenz '+event.seq,{exact:true}).waitFor();assert.ok((await rec.innerText()).includes(expected),expected);if(event===intent)assert.doesNotMatch(await rec.innerText(),/→ compact/);
+   if(process.env.PAN607_BROWSER_EVIDENCE)await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,`700-preview-size-${event.kind}.png`)});
+  }
+  assert.deepEqual(posts,['snapshot','read','read','read'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('700 existing workspace selects a recorded checkpoint and reads fresh LIVE without dispatch',async()=>{
  const f=await fixture();try{
   // Existing local-only constraint records two owner states; not part of recorder navigation.

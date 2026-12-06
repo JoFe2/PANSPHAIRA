@@ -14,6 +14,19 @@ import {nativeWorkspaceInvocationExecutorConnectionV1} from '../../src/pan548/na
 import {nativeRows} from '../fixtures/pan515/native-trade-fixture.mjs';
 const registration={schemaVersion:'pansphaira.workspace-surface/register/v2',previousSurfaceId:null,previousProof:null,localGeneration:1,pinned:false,dirty:false};
 import {fixture} from './native-fixture.mjs';
+
+test('700 preview size read refuses a missing or substituted snapshot without writing',async()=>{
+ const x=await fixture();try{
+  const {db}=nativeWorkspaceUiTaskOwnerConnectionV2(x.tasks,x.f.sessions.binding),changes=()=>db.prepare('SELECT total_changes() n').get().n;
+  const read=(ownerSeq,eventDigest)=>x.projection.checkpoint(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/preview-sizes-request/v1',ownerSeq,eventDigest});
+  const empty=changes();assert.throws(()=>read(1,'0'.repeat(64)),/DENIED/);assert.equal(changes(),empty);
+  const task=x.preview(),event=x.snapshot().events.find(e=>e.taskId===task.invocationId&&e.kind==='INTENT_COMPLETED');
+  for(const bytes of [null,'{}']){
+   db.prepare('UPDATE workspace_ui_tasks_v2 SET result_json=? WHERE command_id=?').run(bytes,task.invocationId);const before=changes();
+   assert.throws(()=>read(event.seq,event.eventDigest),/RESULT_BYTES_CONFLICT/);assert.equal(changes(),before);
+  }
+ }finally{await x.close();}
+});
 test('607 initial owner projection reads actual existing548 native task rows without raw text, authority or a fabricated Main request',async()=>{const x=await fixture();try{const p=x.snapshot();assert.equal(p.tasks.length,0);assert.equal(p.phase,'PREPARED');assert.equal(p.model,'NOT_RUN');assert.equal(p.executionAuthorityGranted,false);assert.equal(p.independentTargetEffectVerified,false);assert.equal(p.checkpointRequestSent,false);assert.equal(uiTaskDigestV2(JSON.parse(p.snapshotBytes)),p.snapshotDigest);assert.ok(Object.isFrozen(p));}finally{await x.close();}});
 test('607 initial actual608 native preview task remains separate from rendering/profile save; owner snapshot retains native no-send and exact row result digest',async()=>{const x=await fixture();try{const result=x.preview(),p=x.snapshot(),row=p.tasks.find(r=>r.taskId===result.invocationId);assert.equal(row.state,'COMPLETED');assert.equal(row.resultPhase,'PREVIEW_VALIDATED');assert.equal(row.resultDigest,uiTaskDigestV2(result.result));assert.deepEqual(row.constraints,{localOnly:true,noSend:true,personalSave:false,sharedPublish:false});assert.equal(x.f.store.read(x.f.sessions.authenticate(x.tab.headers)).revision,0);assert.equal(p.snapshotBytes.includes('Mach die Karte kleiner'),false);assert.equal(p.snapshotBytes.includes('admissionToken'),false);assert.equal(row.independentTargetEffectVerified,true);assert.equal(row.proof.issuerKind,'PAN546_PREVIEW_VALIDATED');assert.equal(row.proof.clientReportedDomCommit,false);assert.equal(row.proof.personalViewPersistenceProduced,false);}finally{await x.close();}});
 test('697 ACT-02 every signed journal event carries the owner-issued versioned action descriptor bound to actual run/task/step/attempt, operation/schema/digests/idempotency/causality; intent acceptance alone never claims rendered or model activity',async()=>{const x=await fixture();try{
