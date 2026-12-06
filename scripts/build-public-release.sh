@@ -250,6 +250,7 @@ repository_only_files = {
     "tests/demo-current-head-e2e-entry.test.mjs",
     "tests/demo-current-head-e2e-uninstall.test.mjs",
     "tests/demo-espo-retained-restart.sh",
+    "demo/tests/journal-clock.sh",
     "HANDOFF.md",
     "TASKS.md",
     ".github/FUNDING.yml",

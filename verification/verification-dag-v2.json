@@ -4910,7 +4910,7 @@
         {
           "path": "demo/README.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "77b82ded745f27caf20806bbe59cdb0ceafa77720d1183008e09c34b0609c6b9"
+          "sha256": "3602de404eb0459a2dafddca02345e9736b874fe8e560624a334cc93473d8eb7"
         },
         {
           "path": "demo/uninstall.sh",
@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "87dfb384f8ed48bdc88fdad8b1fb44b047464b26185dd6d62cc13d3c53f5eb27"
+          "sha256": "f3c8fb0a1e5355c5ad99a6c0a77ddb1939db887b4ad74d614e1706a229f80bc0"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -10466,7 +10466,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "568562afc1296b5833989c831c434f1f188d4d0b6f5924fabfbecbd0a6c28aef"
+          "sha256": "d67ed572c598f078b28f1430628dc9a859ceb9e033fa3bd3e9c6ca2134b440c4"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
