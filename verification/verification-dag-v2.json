@@ -4810,7 +4810,7 @@
         {
           "path": ".github/workflows/demo-current-head-e2e.yml",
           "role": "SECURITY",
-          "sha256": "58b7743dc986a6f4c9faf661ab9a774446f02bf3d215315578d041af0ca477e4"
+          "sha256": "09662c3003a371aac8191c449238c411c319a91b1f1619cf496ff1191bbb1897"
         },
         {
           "path": ".github/workflows/paired-analytics-parity.yml",
@@ -4905,7 +4905,7 @@
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
           "role": "CONTRACT",
-          "sha256": "c067a2ef2b8695e9cee9d839d8fad7690da7e17694e3caea3ffc278886f6bc70"
+          "sha256": "3d31da88a62e3488809b30b6f40f78526218a104d32c7b5a2c1dee220c2b83a8"
         },
         {
           "path": "demo/README.md",
@@ -5065,7 +5065,7 @@
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "5ea08c47143c56b15b34ddc742c5845558c2e1a5261d57f33c96c3e6b6590896"
+          "sha256": "6f19ee174a291df5dd8c936ff6794c329c1636ad7d4eb70aac9255a1a96de624"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5140,7 +5140,7 @@
         {
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7d1b9e6cf8faba4198c9950d8d1be16feb2e0562d23002b2035f11e681566e25"
+          "sha256": "996bb3fbbbe2577e73846f14ffbcdc59e0147b1edf1072b56ef1c14ef9ec74c9"
         },
         {
           "path": "tests/demo-espo-retained-restart.sh",
