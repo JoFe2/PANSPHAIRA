@@ -92,6 +92,15 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
       else throw Error('DETAIL_UNAVAILABLE');
      }catch{if(live())fence.render(n,()=>{proofReport.textContent='Schrittbeleg nicht verfügbar.';});}
     },{once:true});
+    const control=text('button','Aktuellen Pausenstand lesen') as HTMLButtonElement,controlReport=text('p','');control.type='button';controlReport.setAttribute('aria-live','polite');stepView.append(control,controlReport);
+    control.addEventListener('click',async()=>{
+     if(!fence.current(n)||!live())return;control.disabled=true;controlReport.textContent='';
+     try{const d=contextProjectionRecordV1(await transport('read',{schemaVersion:'pansphaira.workspace-context-projection/current-control-request/v1',ownerSeq,eventDigest:expected})),c=contextProjectionRecordV1(d.control);
+      const messages:Record<string,string>={RUNNING:'Neue Aktionen sind nicht angehalten. Die Historie pausiert den Livebetrieb nicht.',PAUSE_REQUESTED:'Eine Pause wurde angefordert, ist aber noch nicht bestätigt.',PAUSING:'Der Übergang zur Pause läuft; die Pause ist noch nicht bestätigt.',PAUSED:'Neue Aktionen sind angehalten. Bereits versandte Aktionen können noch abschließen.'};
+      if(d.schemaVersion!=='pansphaira.workspace-context-projection/current-control/v1'||d.eventDigest!==expected||c.schemaVersion!=='pansphaira.workspace-invocation/control/v1'||!Object.hasOwn(messages,String(c.state)))throw Error('CONTROL_UNAVAILABLE');
+      if(live())fence.render(n,()=>{controlReport.textContent=c.ownerBound===true?'Beim Lesen: '+messages[String(c.state)]:'Beim Lesen: Aktueller Pausenstand nicht verfügbar.';});
+     }catch{if(live())fence.render(n,()=>{controlReport.textContent='Aktueller Pausenstand nicht verfügbar.';});}finally{if(live())fence.render(n,()=>{control.disabled=false;});}
+    });
     const relation=text('button','Bezug dieses Schritts lesen') as HTMLButtonElement,report=text('p','');relation.type='button';report.setAttribute('aria-live','polite');stepView.append(relation,report);
     relation.addEventListener('click',async()=>{
      if(!fence.current(n)||!live())return;relation.disabled=true;
