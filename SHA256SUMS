@@ -827,7 +827,7 @@ f8dcc776f05a95a8a3ec33baa198caf397b564d76b4d949df7bce661940b8613  ./packages/bro
 c04f3eb6b558f25608ad6af7d62369d677095243bcac5ba3ee71e9cbe01093f6  ./packages/browser-workspace/src/plugin-setup-v1.ts
 7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b  ./packages/browser-workspace/src/profile-editor-v1.ts
 d45191d6321301ecde981d81e27017ea49c2af03ac504bf6707f30477a0cbe32  ./packages/browser-workspace/src/workspace-administration-v1.css
-b8c3d28eaca3a77299ed82c84248e44316da932be4488f31ff7003d18878e884  ./packages/browser-workspace/src/workspace-administration-v1.ts
+cf82191283de9f92da14f6f38eacdda4a4b98d07a7a5c3660141d0a7d80dfd16  ./packages/browser-workspace/src/workspace-administration-v1.ts
 ba227df803a7654fd9ac495e90a175ebd426e6664dc25660b46c50e5682f1b0d  ./packages/browser-workspace/src/workspace-agent-panel-v1.css
 eeed34be55d3dc315241cba4498b7403b00fdec8b582adeac54282102a263a0f  ./packages/browser-workspace/src/workspace-agent-panel-v1.ts
 ea92ee7b785b6863e5f0794c0419593fbd603186eea2fbb96737d381a950ac58  ./packages/browser-workspace/src/workspace-bootstrap-v1.css
@@ -2502,7 +2502,7 @@ f749962c028af3cc73f780e3c9bb9b8b6f7de4e53cb88d985648e0f7b2118689  ./tests/pan549
 dedf739d8ff62acf186eea044ca0340cb231adb47f053e2996ea2564e980d62e  ./tests/pan549/protected-analysis.test.mjs
 e39f984ae459e6b8bbaa63061bccb3535d754ca02da0f462d92f2188ccb1e213  ./tests/pan549/registration.test.mjs
 1ab7d07eadc6f1d5cfe2416bece48278137002be4b5036dd980854e3913f6192  ./tests/pan550/browser-administration.test.mjs
-d2dc1f6138047d0ec0f85592b2f1cf97ccc3ca4bd69d736df6d3eac884029abb  ./tests/pan550/browser-approval.test.mjs
+a091d7d2c8219f3857a17ca0f6e412129d744d86b2f49700d5aadcaeec3e0cce  ./tests/pan550/browser-approval.test.mjs
 3987868308edd8998eab221856bf3c58a07fe029c91168fb2529587d08bbf48f  ./tests/pan550/browser-fixture.mjs
 d8896289a6aa4217c132e9b59b4e660dfc32bccd92a7fe186d313a45e290e998  ./tests/pan550/native-administration.test.mjs
 78bee3f59b5539e3f53bdb64f65c9a81efb9040b874bb0be3fd7759ae27bfa67  ./tests/pan550/native-approval.test.mjs
@@ -2886,5 +2886,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-9e731cf533fc1c07e74d485420ca4f197d8e0e6927023a2da0d2a6682513ef15  ./verification/verification-dag-v2.json
+726d9968e2db4b5adfc7985be6bfcdca41d3710b9145ef93a6024f086b2a2350  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
