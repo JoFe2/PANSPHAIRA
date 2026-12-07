@@ -1,4 +1,3 @@
-import {offerOnly,localOfferProvider} from '../pan704/local-offer-line-v1.mjs';
 import { SyntheticMetricReadIssuer, executeSyntheticMetricRead } from "./synthetic-metric-read-task.mjs";
 export { SyntheticMetricReadIssuer, syntheticMetricReadOrigin, METRIC_READ_SCHEMA } from "./synthetic-metric-read-task.mjs";
 import { mkdtempSync } from "node:fs";
@@ -12,7 +11,7 @@ import {
 } from "../../demo/runtime/local-journal-owner.mjs";
 import { ApprovalWorkbench } from "../../demo/runtime/approval-workbench.mjs";
 import {
-  createAuthoritativeApprovalSnapshot,
+  createAuthoritativeApprovalSnapshot, localOfferContract, offerOnly,
 } from "../../demo/runtime/authoritative-approval-snapshot.mjs";
 import {
   DemoMutationGate,
@@ -429,7 +428,7 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
   };
   let runtime;
   if(localOfferDraft&&!explicitOwnerApproval)throw Error('LOCAL_OFFER_OWNER_REQUIRED');
-  const local=localOfferDraft?localOfferProvider(dir):null;
+  const local=localOfferDraft?localOfferContract().localOfferProvider(dir):null;
   let currentOwnerGuard=null,offerDispatch=null;
   const guardedProvider={};
   for(const method of ['readAuthoritativeSnapshot','mutate','readback','reconcile'])if(typeof provider[method]==='function')guardedProvider[method]=async(...args)=>{currentOwnerGuard?.();const target=offerOnly(args[0])?local:provider;if(!target)throw Error('LOCAL_OFFER_NOT_ENABLED');const value=await (target===local&&method==='mutate'&&offerDispatch?offerDispatch(()=>local.mutate(...args)):target[method](...args));currentOwnerGuard?.();return value;};

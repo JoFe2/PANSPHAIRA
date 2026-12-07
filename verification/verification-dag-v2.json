@@ -7035,7 +7035,7 @@
         {
           "path": "src/pan442/bound-task-handle.mjs",
           "role": "SOURCE",
-          "sha256": "f270c2ceb7bc46c3571f0b8c97287a7579d5c3332ac0f781b4e87f99f550f180"
+          "sha256": "e1a7ff1eaa7b75e44f27aef5b02bee3418cb551f659898db8382778973bfee59"
         },
         {
           "path": "src/pan442/synthetic-metric-read-task.mjs",

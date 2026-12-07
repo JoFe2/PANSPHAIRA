@@ -1427,7 +1427,7 @@ ead7129d7815d75d484d73f0ed390610e06d94ce3591742990c1fc220858ac41  ./src/pan360/o
 e5e02301d5612dda8ec6a7c213d829d6c3536734c2d1900db5084e19dd20c4df  ./src/pan396/invoice-broker-v1.mjs
 4c167565c645f4794db925571152ec27158250e22ae73608390880865a72b023  ./src/pan396/simplest-fake-v1.mjs
 e2d5fba3fdd8ce038e1e3a4be7588112c3897e0a63dd7cf9f62b1eba42eb2303  ./src/pan433/domain-mapping-cli.mjs
-f270c2ceb7bc46c3571f0b8c97287a7579d5c3332ac0f781b4e87f99f550f180  ./src/pan442/bound-task-handle.mjs
+e1a7ff1eaa7b75e44f27aef5b02bee3418cb551f659898db8382778973bfee59  ./src/pan442/bound-task-handle.mjs
 f94b6858e9cede8b5c01ea371f41fbf12fbfd0a33e366130e6dd27c105acea89  ./src/pan442/synthetic-metric-read-task.mjs
 15c7c2cb498690ec13ff53f937f059ce53a44f3d94ce66190bde7d2fbdb7c73b  ./src/pan454/journey-canary.mjs
 1b05e4dddafa72727517167efc04afea1dbe816df2f28911605c3e2922b37cce  ./src/pan454/journey-profile.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-7f2496b79c10872ff7bcfafdc882b1b20190405170935c9d911ae66df7657da7  ./verification/verification-dag-v2.json
+289bda90ee2d944892e1966428a5eab37d233bd496066d0e76cd324ffb283804  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
