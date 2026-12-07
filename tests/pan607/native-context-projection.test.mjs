@@ -695,6 +695,8 @@ test('704 first integration trace: real608 preview then paused admitted display,
  // (3) WHILE PAUSED: bounded history/step-detail over the preview recorded owner seqs
  // and the admitted/display-pending timeline via the EXISTING APIs only.
  const beforeReads=stepDetailFacts(x),countersBefore=integrationCounters(x);
+ const controlRead=x.projection.checkpoint(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/current-control-request/v1',ownerSeq:accepted.seq,eventDigest:accepted.eventDigest});
+ assert.deepEqual(controlRead.control,paused);assert.equal(controlRead.eventDigest,accepted.eventDigest);
  const previewDetail=x.projection.stepDetail(x.tab.headers,stepDetailRequest(accepted.seq));
  assert.equal(previewDetail.step.state,'ACCEPTED','historical detail keeps the recorded per-step state');
  const previewDoneDetail=x.projection.stepDetail(x.tab.headers,stepDetailRequest(previewDone.seq));
