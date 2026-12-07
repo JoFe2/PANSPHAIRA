@@ -10651,7 +10651,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.ts",
           "role": "SOURCE",
-          "sha256": "b9e7cc464fc8146fe8a0842efd144ce9877e790265766d5eca4b97dbf0e186e2"
+          "sha256": "97f3d4f699b7b2478c1a6fa1fc11b54faf853e9964101f20a4e4e5a61f0f0fbc"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
@@ -11917,7 +11917,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.ts",
           "role": "SOURCE",
-          "sha256": "650341999958670b1fdaebd911264469c6db07d224ae8720d68834f2de83b78d"
+          "sha256": "5f1204960af4216c3c616b4235fe760a4480a5ca69ca09c9e38592c04e351402"
         },
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.css",
@@ -11947,7 +11947,7 @@
         {
           "path": "tests/pan607/browser-context-projection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "a0b5eb2d7c8db812e466e2bfa8a66ed0e5b8cdf151ce1a5b02ebd836f51ca1f1"
+          "sha256": "83902fb2d74665c16845fa57287c8dd8883e2bec6335f43670f7abab575beaf4"
         },
         {
           "path": "tests/pan607/registration.test.mjs",
