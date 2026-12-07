@@ -98,7 +98,7 @@ export function renderWorkspaceAdministrationV1(options:{target:HTMLElement;sign
    else details.append(text('p','Für diesen Schritt ist keine Begründung belegt.'));
    report.replaceChildren(text('p','Aufgezeichneter Schritt '+step.seq+' · '+step.kind),details,text('p','Spätere Modellzusammenfassung: nicht vorhanden.'));}catch{if(active()&&turn===ticket){ctrl.cancelPlayback();report.textContent='Schritt nicht verfügbar.';}}finally{if(active()&&turn===ticket){busy=false;frame();}}},frame,()=>{ticket++;busy=false;});
   function frame(){ctrl.seek.disabled=busy||ctrl.playing();ctrl.play.disabled=busy||ctrl.playing();ctrl.sequences.disabled=busy||ctrl.playing();ctrl.halt.disabled=!ctrl.playing();}
-  for(const s of steps){const opt=text('option','#'+s.seq+' · '+s.kind) as HTMLOptionElement;opt.value=String(s.seq);ctrl.sequences.append(opt);}offerReceipt.append(ctrl.seqLabel,ctrl.seek,ctrl.play,ctrl.halt,ctrl.playStatus,report);frame();
+  for(const s of steps){const opt=text('option','#'+s.seq+' · '+s.kind) as HTMLOptionElement;opt.value=String(s.seq);ctrl.sequences.append(opt);}offerReceipt.append(ctrl.seqLabel,ctrl.seek,ctrl.paceLabel,ctrl.play,ctrl.halt,ctrl.playStatus,report);frame();
  }
  function attachPositionSources(proposalDigest:string,line:{draft:string;position:number;article:string;quantity:number;unitPriceMinor:number;currency:string;request:{ref:string;digest:string};catalog:{ref:string;digest:string}}){
   const detail=text('div','');detail.setAttribute('role','group');detail.setAttribute('aria-label','Originalquelle der gespeicherten Position');detail.tabIndex=-1;let sequence=0;

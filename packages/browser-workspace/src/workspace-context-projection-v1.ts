@@ -14,6 +14,7 @@ export function bindRecorderControls(signal:AbortSignal,live:()=>boolean,read:(h
  const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
  const play=text('button','Historie abspielen') as HTMLButtonElement,halt=text('button','Wiedergabe stoppen') as HTMLButtonElement,playStatus=text('span','');playStatus.setAttribute('role','status');playStatus.setAttribute('aria-label','Wiedergabestatus');
  play.type=halt.type=load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
+ const paceLabel=text('label','Abspieltempo (nur Historie)'),pace=document.createElement('select');for(const [value,label] of [['0.5','Halbes Tempo'],['1','Normal'],['2','Doppeltes Tempo']] as const){const option=text('option',label) as HTMLOptionElement;option.value=value;pace.append(option);}pace.value='1';paceLabel.append(pace);
  let playback:symbol|null=null,timer:ReturnType<typeof setTimeout>|undefined;
  function cancelPlayback(){playback=null;clearTimeout(timer);playStatus.textContent='';}
  play.addEventListener('click',()=>{
@@ -23,13 +24,13 @@ export function bindRecorderControls(signal:AbortSignal,live:()=>boolean,read:(h
    await read(true);
    if(playback!==id||!live())return;
    if(sequences.selectedIndex+1>=sequences.length){cancelPlayback();playStatus.textContent='Ende der Wiedergabe';readerFrame();return;}
-   timer=setTimeout(()=>{if(playback===id){sequences.selectedIndex++;void next();}},750);
+   timer=setTimeout(()=>{if(playback===id){sequences.selectedIndex++;void next();}},pace.value==='0.5'?1500:pace.value==='2'?375:750);
   }
   void next();
  },{signal:signal});
  halt.addEventListener('click',()=>{cancelPlayback();stopped();playStatus.textContent='Wiedergabe gestoppt';readerFrame();},{signal});
  load.addEventListener('click',()=>{cancelPlayback();void read(false);},{signal:signal});seek.addEventListener('click',()=>{cancelPlayback();void read(true);},{signal:signal});
- signal.addEventListener('abort',cancelPlayback,{once:true});return {load,seek,seqLabel,sequences,play,halt,playStatus,cancelPlayback,playing:()=>playback!==null};
+ signal.addEventListener('abort',cancelPlayback,{once:true});return {load,seek,seqLabel,paceLabel,sequences,play,halt,playStatus,cancelPlayback,playing:()=>playback!==null};
 }
 // Contribution to the existing workspace/canvas/context owner, no second shell.
 export function createWorkspaceContextProjectionV1(o:{base:string;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal;rulesVertical?:boolean}){
@@ -42,8 +43,8 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const live=()=>!closed&&!o.signal.aborted&&root.isConnected;
  const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul');
  mode.setAttribute('aria-live','polite');
- const {load,seek,seqLabel,sequences,play,halt,playStatus,cancelPlayback,playing}=bindRecorderControls(o.signal,live,readRecorder,readerFrame,()=>{fence.begin();if(pendingHistory)mode.textContent=`HISTORIE · Sequenz ${pendingHistory}: Lesen gestoppt`;pendingHistory=0;loading=false;});
- recorder.append(mode,load,seqLabel,seek,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
+ const {load,seek,seqLabel,paceLabel,sequences,play,halt,playStatus,cancelPlayback,playing}=bindRecorderControls(o.signal,live,readRecorder,readerFrame,()=>{fence.begin();if(pendingHistory)mode.textContent=`HISTORIE · Sequenz ${pendingHistory}: Lesen gestoppt`;pendingHistory=0;loading=false;});
+ recorder.append(mode,load,seqLabel,seek,paceLabel,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
  let scope='',loading=false,pendingHistory=0;
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
  const fence=createRecorderFence(bus,()=>{
