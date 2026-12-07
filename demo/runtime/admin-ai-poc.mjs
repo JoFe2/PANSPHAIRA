@@ -40,6 +40,7 @@ function validateRequest(request) {
   ) throw new Error("ADMIN_AI_REQUEST_INVALID_DENIED");
 }
 
+import {localOfferContract} from './authoritative-approval-snapshot.mjs';
 function contactAction(replayKey) {
   return {
     actionType: "PROVIDER_MUTATION",
@@ -91,6 +92,7 @@ function orderAction(replayKey) {
 
 function intentFor(request, action) {
   const requestDigest = sha256(canonicalJson(request));
+  if(request.requestKind==='LOCAL_SYNTHETIC_OFFER_LINE'&&action)return {schemaVersion:POLICY_EVALUATION_INPUT_SCHEMA,actor:request.actor,capability:'offer.draft.line.create',operation:'CREATE_IF_ABSENT',resource:'OfferDraftLine',tenant:'panskys-zoo-demo',materiality:'MATERIAL_SYNTHETIC',adapter:{adapterId:'local-offer-draft',adapterVersion:'1.0.0'},actionDigest:sha256(canonicalJson(action)),scopeDigest:sha256(canonicalJson(action.scope)),replayKey:request.replayKey,requestDigest};
   if (request.requestKind === "SYNTHETIC_ESPOCRM_CONTACT_CREATE") {
     return {
       schemaVersion: POLICY_EVALUATION_INPUT_SCHEMA,
@@ -174,7 +176,7 @@ export class AdminAiPoc {
       ? contactAction(request.replayKey)
       : request.requestKind === "SYNTHETIC_DOLIBARR_ORDER_CREATE"
         ? orderAction(request.replayKey)
-        : null;
+        : request.requestKind==='LOCAL_SYNTHETIC_OFFER_LINE'&&this.policy.schemaVersion==='pansphaira.demo/local-offer-enabled-policy/v1'?localOfferContract().offerAction(request.replayKey):null;
     const input = intentFor(request, plannedAction);
     const policyDecision = validatePolicyDecision(
       this.policyEvaluator.evaluate(input, this.trustedPolicyContext),
@@ -183,7 +185,7 @@ export class AdminAiPoc {
     );
     if (
       (input.capability === "request.undeclared" && policyDecision.outcome !== "DENY")
-      || (input.capability === "sales.order.create"
+      || (['sales.order.create','offer.draft.line.create'].includes(input.capability)
         && policyDecision.outcome === "AUTO_GRANT")
     ) throw new Error("POLICY_DECISION_EXCEEDS_ADAPTER_CEILING_DENIED");
     const action = policyDecision.outcome === "DENY" ? null : plannedAction;

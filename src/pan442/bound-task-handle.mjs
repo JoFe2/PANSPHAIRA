@@ -1,3 +1,4 @@
+import {offerOnly,localOfferProvider} from '../../demo/runtime/local-offer-line-v1.mjs';
 import { SyntheticMetricReadIssuer, executeSyntheticMetricRead } from "./synthetic-metric-read-task.mjs";
 export { SyntheticMetricReadIssuer, syntheticMetricReadOrigin, METRIC_READ_SCHEMA } from "./synthetic-metric-read-task.mjs";
 import { mkdtempSync } from "node:fs";
@@ -408,7 +409,7 @@ export function createLocalBusinessOperation({ provider, now, root }) {
  * issuer store; caller-supplied source, digest or binding fields are rejected
  * by the exact-key check before any comparison.
  */
-export function createOwnedSyntheticBusinessOperation({ provider, now, root, explicitOwnerApproval=false }) {
+export function createOwnedSyntheticBusinessOperation({ provider, now, root, explicitOwnerApproval=false, localOfferDraft=false }) {
   if (typeof root !== "string" || !root.split(/[\\/]+/).includes("pan453-owned-v2"))
     throw new Error("JOURNAL_OWNED_NAMESPACE_REQUIRED_DENIED");
   const dir = root ?? mkdtempSync(join(tmpdir(), "cm-pan442-"));
@@ -417,7 +418,7 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
   const ownerAuthorityToken = "c".repeat(48);
   const expectedOrigin = "http://127.0.0.1:7781";
   const policyBytes = readFileSync(
-    new URL("../../demo/manifests/authority/admin-ai-poc-policy-v1.json", import.meta.url),
+    new URL(localOfferDraft?"../../demo/manifests/authority/local-offer-enabled-policy-v1.json":"../../demo/manifests/authority/admin-ai-poc-policy-v1.json", import.meta.url),
   );
   const policy = JSON.parse(policyBytes.toString("utf8"));
   const policyDigest = sha256(policyBytes);
@@ -427,9 +428,11 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
     policyGeneration: 1,
   };
   let runtime;
-  let currentOwnerGuard=null;
+  if(localOfferDraft&&!explicitOwnerApproval)throw Error('LOCAL_OFFER_OWNER_REQUIRED');
+  const local=localOfferDraft?localOfferProvider(dir):null;
+  let currentOwnerGuard=null,offerDispatch=null;
   const guardedProvider={};
-  for(const method of ['readAuthoritativeSnapshot','mutate','readback','reconcile'])if(typeof provider[method]==='function')guardedProvider[method]=async(...args)=>{currentOwnerGuard?.();const value=await provider[method](...args);currentOwnerGuard?.();return value;};
+  for(const method of ['readAuthoritativeSnapshot','mutate','readback','reconcile'])if(typeof provider[method]==='function')guardedProvider[method]=async(...args)=>{currentOwnerGuard?.();const target=offerOnly(args[0])?local:provider;if(!target)throw Error('LOCAL_OFFER_NOT_ENABLED');const value=await (target===local&&method==='mutate'&&offerDispatch?offerDispatch(()=>local.mutate(...args)):target[method](...args));currentOwnerGuard?.();return value;};
   function freshRuntime(journalOwner) {
     const gate = new DemoMutationGate({
       apiToken,
@@ -438,7 +441,7 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
       expectedOrigin,
       receiptPath: join(dir, "effects.json"),
       journalOwner,
-      provider:explicitOwnerApproval?guardedProvider:provider,
+      provider:explicitOwnerApproval?guardedProvider:provider,localOfferEnabled:local!==null,
       adminAiPolicyDigest: policyDigest,
       now,
       authorityContext,
@@ -574,10 +577,12 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
   }
   // Thin explicit UI consumption of the SAME owned453 authority/recovery
   // kernels. Only a current native owner operation may use this seam.
-  async function withCurrentOwnerGuard(check,operation){if(typeof check!=='function'||currentOwnerGuard!==null)throw Error('ADMIN_APPROVAL_BUSY');check();const owner=acquireLocalJournalOwner(dir);currentOwnerGuard=check;try{runtime=freshRuntime(owner.token);const value=await operation();check();return value;}finally{currentOwnerGuard=null;owner.release();}}
+  async function withCurrentOwnerGuard(check,operation,dispatch=null){if(typeof check!=='function'||currentOwnerGuard!==null)throw Error('ADMIN_APPROVAL_BUSY');check();const owner=acquireLocalJournalOwner(dir);currentOwnerGuard=check;offerDispatch=dispatch;try{runtime=freshRuntime(owner.token);const value=await operation();check();return value;}finally{currentOwnerGuard=null;offerDispatch=null;owner.release();}}
   async function executeApproved(decisionDigest){if(!currentOwnerGuard)throw Error('ADMIN_APPROVAL_OWNER_DENIED');currentOwnerGuard();const proposal=runtime.workbench.state.proposals[decisionDigest],decision=runtime.workbench.readDecision(decisionDigest);if(!proposal||decision.receipt.ownerDecision!=='APPROVE'||!decision.authority)throw Error('ADMIN_APPROVAL_NOT_GRANTED');return runtime.gate.execute(localRequest,{action:proposal.action,actionDigest:proposal.actionDigest,businessDiff:proposal.businessDiff,businessDiffDigest:proposal.businessDiffDigest,authority:decision.authority});}
   if(explicitOwnerApproval){const initialOwner=acquireLocalJournalOwner(dir);try{runtime=freshRuntime(initialOwner.token);}finally{initialOwner.release();}}
-  const operation={execute,get gate(){return runtime?.gate;},get workbench(){return runtime?.workbench;},get poc(){return runtime?.poc;},dir,withCurrentOwnerGuard,executeApproved};if(explicitOwnerApproval)ownedBusinessOperationOwners.add(operation);return operation;
+  // Separate, opt-in, local-only proposal ceiling. Never calls the Order policy or issues an automatic grant.
+  function offerProposal(binding){if(!local||!currentOwnerGuard||!/^[a-f0-9]{64}$/.test(binding))throw Error('LOCAL_OFFER_NOT_ENABLED');currentOwnerGuard();const {decision}=runtime.poc.decide({schemaVersion:'chimpmaera.demo/admin-ai-request/v1',actor:'agent:admin-ai-poc',requestKind:'LOCAL_SYNTHETIC_OFFER_LINE',replayKey:'admin-ai:poc:offer:'+binding.slice(0,40)});if(decision.outcome!=='OWNER_ESCALATION'||decision.authority!==null)throw Error('LOCAL_OFFER_POLICY_DENIED');return decision;}
+  const operation={execute,offerProposal,offerDraftEnabled:local!==null,readOffer(action){if(!currentOwnerGuard||!local)throw Error('LOCAL_OFFER_NOT_ENABLED');currentOwnerGuard();return local.read(action);},get gate(){return runtime?.gate;},get workbench(){return runtime?.workbench;},get poc(){return runtime?.poc;},dir,withCurrentOwnerGuard,executeApproved};if(explicitOwnerApproval)ownedBusinessOperationOwners.add(operation);return operation;
 }
 
 /**

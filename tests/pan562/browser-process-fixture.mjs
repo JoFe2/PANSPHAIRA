@@ -20,7 +20,7 @@ async function leaseBrowserOrigin(){
  }
  throw Error('BOOTSTRAP_RESTART_PORT_POOL_BUSY');
 }
-export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,prepareInstance}={}){
+export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,prepareInstance,tenantId='tenant-a'}={}){
  if(!process.env.PAN527_BROWSER_MODULE||!process.env.PAN527_CERTUTIL||!process.env.PAN562_BROWSER_EVIDENCE)throw Error('ACTUAL_OWNED_BOOTSTRAP_BROWSER_REQUIRED_NO_SKIP');
  const tls=await nativeFixture527();let child,browser,context,lease;const root=join(tls.root,'fresh-process-bootstrap'),sourceRoot=new URL('../../',import.meta.url),identityPath=join(root,'runtime-identity.json');let identity;const grants=[],errors=[],requests=[],stdout=[],stderr=[],exits=[];
  async function start(resume=false){
@@ -43,14 +43,14 @@ export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=18
  }
  try{
   const releasedGatewayPort=tls.port;await new Promise(resolve=>tls.gateway.server.close(resolve));mkdirSync(root,{mode:0o700});
-  identity={...tls.tenants[0].identity,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:sourceRoot,encoding:'utf8'}).trim(),sourceTree:execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:sourceRoot,encoding:'utf8'}).trim()};writeFileSync(identityPath,JSON.stringify(identity)+'\n',{mode:0o600,flag:'wx'});
+  identity={...tls.tenants[0].identity,tenantId,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:sourceRoot,encoding:'utf8'}).trim(),sourceTree:execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:sourceRoot,encoding:'utf8'}).trim()};writeFileSync(identityPath,JSON.stringify(identity)+'\n',{mode:0o600,flag:'wx'});
   lease=await leaseBrowserOrigin();tls.port=lease.port;tls.origin='https://127.0.0.1:'+lease.port;tls.options.origin=tls.origin;
   if(prepareInstance)await prepareInstance({root,identity,releasedGatewayPort});
   await start();const home=join(root,'isolated-browser-home'),nss=join(home,'.pki/nssdb');mkdirSync(nss,{recursive:true,mode:0o700});
   execFileSync(process.env.PAN527_CERTUTIL,['-N','--empty-password','-d','sql:'+nss],{stdio:'ignore'});execFileSync(process.env.PAN527_CERTUTIL,['-A','-d','sql:'+nss,'-n','PAN562 isolated bootstrap CA','-t','CT,C,C','-i',tls.options.tls.certPath],{stdio:'ignore'});
   const{chromium}=await import(process.env.PAN527_BROWSER_MODULE);browser=await chromium.launch({headless:true,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});
   async function newContext(viewport={width:1440,height:960}){const c=await browser.newContext({ignoreHTTPSErrors:false,viewport});await c.route('**/*',route=>new URL(route.request().url()).origin===tls.origin?route.continue():route.abort());return c;}
-  context=await newContext();const page=await context.newPage();page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(10000);page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/t/tenant-a/')){let data=null;try{data=request.postDataJSON();}catch{}requests.push({path:url.pathname,query:url.search,method:request.method(),purpose:data?.purpose??null,proofLength:typeof data?.proof==='string'?data.proof.length:null,operation:data?.operation??null});}});
+  context=await newContext();const page=await context.newPage();page.setDefaultTimeout(8000);page.setDefaultNavigationTimeout(10000);page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/t/'+tenantId+'/')){let data=null;try{data=request.postDataJSON();}catch{}requests.push({path:url.pathname,query:url.search,method:request.method(),purpose:data?.purpose??null,proofLength:typeof data?.proof==='string'?data.proof.length:null,operation:data?.operation??null});}});
   return{tls,root,identity,identityPath,browser,context,page,grants,errors,requests,stdout,stderr,exits,newContext,
    async newSeparateProfile(viewport){return chromium.launchPersistentContext(mkdtempSync(join(root,'profile-')),{headless:true,viewport,ignoreHTTPSErrors:false,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});},
    async resumeForSeparateProfile(){return new Promise((resolve,reject)=>{

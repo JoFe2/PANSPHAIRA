@@ -12,6 +12,7 @@ const OUTCOMES = new Set(["AUTO_GRANT", "OWNER_ESCALATION", "DENY"]);
 const REASONS = new Set([
   "POLICY_SYNTHETIC_CONTACT_AUTO_GRANTED",
   "POLICY_ORDER_REQUIRES_OWNER",
+  "LOCAL_OFFER_REQUIRES_OWNER",
   "POLICY_REQUEST_NOT_ALLOWED",
 ]);
 
@@ -185,6 +186,7 @@ export function createInternalStaticPolicyEvaluator({
     ["customer.contact.create", validatedPolicy.rules[0]],
     ["sales.order.create", validatedPolicy.rules[1]],
   ]);
+  if(validatedPolicy.schemaVersion==='pansphaira.demo/local-offer-enabled-policy/v1')ruleByCapability.set('offer.draft.line.create',validatedPolicy.rules[2]);
   return Object.freeze({
     providerId: "internal-static",
     providerVersion: "1.0.0",
@@ -198,7 +200,7 @@ export function createInternalStaticPolicyEvaluator({
         || context.policySemanticDigest !== policySemanticDigest
       ) throw new Error("POLICY_PROVIDER_CONTEXT_MISMATCH_DENIED");
       const rule = ruleByCapability.get(input.capability)
-        ?? validatedPolicy.rules[2];
+        ?? validatedPolicy.rules.at(-1);
       const core = decisionCore(input, context, {
         providerId: "internal-static",
         providerVersion: "1.0.0",

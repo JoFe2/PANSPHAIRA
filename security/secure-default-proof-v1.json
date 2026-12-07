@@ -59,17 +59,17 @@
     {
       "path": "demo/runtime/admin-ai-poc.mjs",
       "role": "IMPLEMENTATION",
-      "sha256": "a20a80657717216974989224a608ac2153df933ce4105c2d01fe706523011ce4"
+      "sha256": "e1c6f68f8c0892a369733a5ac57dc07d1fb941880fd24eed5f5c64fdca6f77db"
     },
     {
       "path": "demo/runtime/approval-workbench.mjs",
       "role": "IMPLEMENTATION",
-      "sha256": "a0c138532b35bd5b79b37e90b3b7412230245e6373e305065f05c1c86d458264"
+      "sha256": "7318fce008c552b24133ea77ec6fbe0ca2f77c0a8fdf7ec24996e7d22c5c3b74"
     },
     {
       "path": "demo/runtime/enforcement-gate.mjs",
       "role": "IMPLEMENTATION",
-      "sha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea"
+      "sha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35"
     },
     {
       "path": "demo/seed-and-flow.sh",

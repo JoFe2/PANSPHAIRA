@@ -1,3 +1,5 @@
+import {createOwnedSyntheticBusinessOperation} from '../pan442/bound-task-handle.mjs';
+import {createNativeWorkspaceAdministrationApprovalSourceV1} from '../pan550/native-approval-source.mjs';
 import {workedExampleV1} from '../../dist/packages/contracts/src/workspace-knowledge-v1.js';
 import {createNativeAnalysisReadAdapterV1} from '../pan549/native-analysis-read.mjs';
 import {mkdirSync,lstatSync,realpathSync,readFileSync} from 'node:fs';
@@ -25,6 +27,17 @@ function localStock(instanceRoot,identity,sessions){
  if(map.schemaVersion!=='pansphaira.workspace-stock/local-common-trade-read/v1'||map.tenantId!==identity.tenantId||map.instanceId!==identity.instanceId||map.generation!==identity.generation||typeof map.bindingDigest!=='string'||!/^[a-f0-9]{64}$/.test(map.bindingDigest))throw Error('BROWSER_BOOTSTRAP_STOCK_OWNER_DENIED');
  const source=root(join(instanceRoot,'pan472-owned-v1'));
  return {analysisReader:createNativeAnalysisReadAdapterV1({optIn:true,root:source,sessions,expectedBindingDigest:map.bindingDigest}),analysisLocalViewOnly:true};
+}
+// Only an operator-owned, instance-bound source file can attach this local seam.
+function localOffer(instanceRoot,identity,sessions,productRoot,subjectId){
+ const config=join(instanceRoot,'workspace-offer-owner-v1.json'),st=lstatSync(config,{throwIfNoEntry:false});if(!st)return {};
+ if(!st.isFile()||st.size>4096)throw Error('LOCAL_OFFER_OWNER_DENIED');
+ const m=JSON.parse(readProtectedOwnerSecretFileV1(config).toString('utf8'));exact(m,['schemaVersion','tenantId','instanceId','generation']);
+ if(m.schemaVersion!=='pansphaira.workspace-offer/local-synthetic-v1'||identity.tenantId!=='panskys-zoo-demo'||subjectId!=='owner:local-demo'||!identity.effectiveRights.includes('demo.governed.effect')||m.tenantId!==identity.tenantId||m.instanceId!==identity.instanceId||m.generation!==identity.generation)throw Error('LOCAL_OFFER_OWNER_DENIED');
+ const root=ownedDirectory(join(ownedDirectory(join(productRoot,'local-offer')),'pan453-owned-v2'));
+ const deny=()=>{throw Error('ADMIN_ORDER_NOT_ATTACHED');};
+ const runtime=createOwnedSyntheticBusinessOperation({root,now:Date.now,explicitOwnerApproval:true,localOfferDraft:true,provider:{readAuthoritativeSnapshot:deny,mutate:deny,readback:deny,reconcile:deny}});
+ return {administrationApproval:createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly:true})};
 }
 function localKnowledge(instanceRoot,identity){
  const config=join(instanceRoot,'workspace-knowledge-owner-v1.json'),stat=lstatSync(config,{throwIfNoEntry:false});
@@ -54,7 +67,7 @@ export function createProtectedBrowserBootstrapV1(options){
   const application=referenceOwner.owner.configurationApplication(store);
   const referenceAssets=Object.fromEntries(['html','script','style'].map((key,index)=>[key,readFileSync(new URL(['../pan528/screen.html','../pan528/app.js','../pan528/style.css'][index],import.meta.url),'utf8')]));
   referenceDocument=mountProtectedGuidedDocumentV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,...referenceAssets,journey:createGuidedHelperBrokerV1({optIn:true,identity:owner.identity,nativeClient:referenceOwner.client})});
-  workspace=enableWorkspaceBrowserV1({...stock,optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??createUnconfiguredNativeErvReadAdapterV1(tenantId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
+  workspace=enableWorkspaceBrowserV1({...stock,...localOffer(instanceRoot,identity,sessions,productRoot,options.subjectId),optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??createUnconfiguredNativeErvReadAdapterV1(tenantId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
   bootstrap=mountProtectedWorkspaceBootstrapV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,subjectId:options.subjectId,proofTtlMs:options.proofTtlMs,sessionTtlMs:options.sessionTtlMs,html:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.html',import.meta.url),'utf8'),style:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.css',import.meta.url),'utf8'),script:readFileSync(new URL('../../dist/browser-workspace/workspace-bootstrap.js',import.meta.url),'utf8')});
   let closed=false;
   return Object.freeze({gateway,sessions,store,root:instanceRoot,stateRoot,productRoot,identity,browserPath:'/t/'+tenantId+'/bootstrap',workspacePath:'/t/'+tenantId+'/workspace',read(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.read();},issueFirst(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.issueFirst();},issueResume(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.issueResume();},async listen(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');const url=new URL(options.origin);await new Promise((resolve,reject)=>{gateway.server.once('error',reject);gateway.server.listen(Number(url.port||443),'127.0.0.1',resolve);});},async close(){if(closed)return;closed=true;bootstrap.close();workspace.close();referenceDocument.close();await referenceOwner.owner.suspend();store.close();gateway.server.closeAllConnections();if(gateway.server.listening)await new Promise(resolve=>gateway.server.close(resolve));}});

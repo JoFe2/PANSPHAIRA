@@ -27,6 +27,7 @@ import {
   validateAuthoritativeApprovalSnapshot,
 } from "./authoritative-approval-snapshot.mjs";
 
+import {offerOnly,localOfferContract} from './authoritative-approval-snapshot.mjs';
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value !== null && typeof value === "object") {
@@ -57,7 +58,7 @@ function mutationSourceIdentity(action) {
 
 function mutationTargetIdentity(action) {
   const body = action.payload?.body ?? {};
-  const reference = String(body.ref_client ?? body.emailAddress ?? "");
+  const reference = String(body.ref_client ?? body.emailAddress ?? (offerOnly(action)?action.payload.path:""));
   return `${action.scope.provider}|${action.scope.entity}|${reference}`;
 }
 
@@ -106,6 +107,7 @@ function validateActionShape(action) {
 }
 
 function validateAdminAiAction(action, authorityKind) {
+  if(offerOnly(action)){if(authorityKind!=='OWNER_ESCALATION_LEASE_HMAC_V1')throw Error('AGENT_ACTION_SCOPE_DENIED');localOfferContract().checkOffer(action);return;}
   const contact = {
     actionType: "PROVIDER_MUTATION",
     actor: "agent:admin-ai-poc",
@@ -162,6 +164,7 @@ function validateAdminAiAction(action, authorityKind) {
 }
 
 function validateMutationScope(action) {
+  if(offerOnly(action)){localOfferContract().checkOffer(action);return;}
   const { scope, payload } = action;
   if (
     scope.tenant !== "panskys-zoo-demo"
@@ -242,6 +245,7 @@ function receiptCore(action, actionDigest, providerResult, readback, authority, 
 }
 
 function validateSemanticReadback(action, readback) {
+  if(offerOnly(action)){localOfferContract().checkLine(action,readback);return;}
   if (action.actor !== "agent:admin-ai-poc") return;
   if (action.scope.provider === "espocrm") {
     for (const field of ["description", "emailAddress", "firstName", "lastName"]) {
@@ -417,6 +421,7 @@ export class DemoMutationGate {
     controlToken,
     expectedOrigin,
     receiptPath,
+    localOfferEnabled=false,
     journalOwner = null,
     provider,
     adminAiPolicyId = "admin-ai-poc-policy-v1",
@@ -449,7 +454,8 @@ export class DemoMutationGate {
     this.controlToken = controlToken;
     this.ownerAuthorityToken = ownerAuthorityToken;
     this.expectedOrigin = expectedOrigin;
-    this.receiptPath = receiptPath;
+    if(localOfferEnabled&&(!journalOwner||!isOwnedSyntheticPath(receiptPath)))throw Error('LOCAL_OFFER_OWNER_REQUIRED');
+    this.localOfferEnabled=localOfferEnabled===true;this.receiptPath = receiptPath;
     this.journalOwner = journalOwner;
     assertLocalJournalOwner(receiptPath, journalOwner);
     this.provider = provider;
@@ -588,6 +594,7 @@ export class DemoMutationGate {
     issuedAtMs,
     expiresAtMs,
   }) {
+    if(offerOnly(proposal?.action)&&this.localOfferEnabled!==true)throw Error('LOCAL_OFFER_NOT_ENABLED');
     const { proposalDigest, ...boundProposalCore } = proposal ?? {};
     let snapshotValid = false;
     try {
@@ -609,7 +616,7 @@ export class DemoMutationGate {
       || proposal.snapshotDigest !== proposal.snapshot.snapshotDigest
       || proposal.snapshotVersion !== proposal.snapshot.version
       || proposal.requester !== APPROVAL_REQUESTER
-      || proposal.purpose !== APPROVAL_PURPOSE
+      || proposal.purpose !== (offerOnly(proposal.action)?localOfferContract().offerPurpose:APPROVAL_PURPOSE)
       || !/^[a-f0-9]{64}$/.test(proposal.decisionDigest ?? "")
       || !/^[a-f0-9]{64}$/.test(proposal.proposalDigest ?? "")
       || sha256(canonicalJson(boundProposalCore)) !== proposalDigest
@@ -692,7 +699,7 @@ export class DemoMutationGate {
       || !equalSecret(authority.businessDiffDigest, businessDiffDigest)
       || sha256(canonicalJson(businessDiff)) !== businessDiffDigest
       || authority.requester !== APPROVAL_REQUESTER
-      || authority.purpose !== APPROVAL_PURPOSE
+      || authority.purpose !== (offerOnly(action)?localOfferContract().offerPurpose:APPROVAL_PURPOSE)
       || !/^[a-f0-9]{64}$/.test(authority.snapshotDigest ?? "")
       || !/^[a-f0-9]{64}$/.test(authority.snapshotVersion ?? "")
       || !equalSecret(authority.replayKey, action.replayKey)
@@ -1007,6 +1014,7 @@ export class DemoMutationGate {
           "businessDiffDigest",
         ])
       ) throw new Error("OWNER_EFFECT_ENVELOPE_INVALID_DENIED");
+      if(offerOnly(action)&&this.localOfferEnabled!==true)throw Error('LOCAL_OFFER_NOT_ENABLED');
       validateActionShape(action);
       if (action.scope.actor !== action.actor) {
         throw new Error("IDENTITY_MISMATCH_DENIED");
@@ -1261,6 +1269,7 @@ export function createHttpProvider({
     ...(json ? { "content-type": "application/json" } : {}),
   });
   const call = async (provider, path, options = {}) => {
+    if(!Object.hasOwn(base,provider))throw Error('PROVIDER_SCOPE_DENIED');
     const response = await fetchImpl(`${base[provider]}${path}`, {
       ...options,
       signal: options.signal ?? AbortSignal.timeout(operationTimeoutMs),
