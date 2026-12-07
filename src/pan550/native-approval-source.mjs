@@ -9,7 +9,7 @@ const owned=new WeakMap();
 export function isNativeWorkspaceAdministrationApprovalSourceV1(value,binding){const row=owned.get(value);return !!row&&row.binding.tenantId===binding.tenantId&&row.binding.identityDigest===binding.identityDigest;}
 // Protected adapter over the EXISTING synthetic Order seam; no replacement
 // policy engine, approval ledger, signed-authority issuer or mutation gate.
-export function createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly=false}){
+export function createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly=false,checkSources=null}){
  if(!isProtectedSessionAdapterV1(sessions,sessions?.binding?.tenantId)||sessions.binding.tenantId!=='panskys-zoo-demo'||!isOwnedSyntheticBusinessOperationV1(runtime)||typeof productRoot!=='string'||!resolve(runtime.dir).startsWith(resolve(productRoot)+sep))throw Error('ADMIN_APPROVAL_OWNER_DENIED');
  let closed=false;const replayKey='admin-ai:poc:order:pan550:'+sessions.binding.identityDigest.slice(0,40);
  const decision=runtime.poc.decide({schemaVersion:'chimpmaera.demo/admin-ai-request/v1',actor:'agent:admin-ai-poc',requestKind:'SYNTHETIC_DOLIBARR_ORDER_CREATE',replayKey}).decision;
@@ -35,13 +35,22 @@ export function createNativeWorkspaceAdministrationApprovalSourceV1({sessions,ru
   if(input.operation==='RECEIPT'&&entries.length!==1)throw Error('ADMIN_APPROVAL_SOURCE_STALE');
   check();return {schemaVersion:'pansphaira.workspace-administration/decision-history/v2',entries,...(input.operation==='LIST_DECISIONS'?{legacyUnbound}:{})};});}
  function requireOfferCheckpoint(ctl,p){const steps=ctl.steps(p);if(steps.length!==2||steps[0].kind!=='INTENT_ACCEPTED'||steps[1].kind!=='INTENT_COMPLETED'||steps[0].taskId!==steps[1].taskId||steps[0].seq>=steps[1].seq)throw Error('ADMIN_APPROVAL_SOURCE_STALE');}
- async function offer(principal,input,check,ctl=null){scope(principal);if(offerOnly&&!ctl)throw Error('LOCAL_OFFER_CONTROL_UNAVAILABLE');if(!runtime.offerDraftEnabled)throw Error('ADMIN_APPROVAL_NOT_ATTACHED');return runtime.withCurrentOwnerGuard(check,async()=>{scope(principal);check();durable();const d=runtime.offerProposal(sessions.binding.identityDigest),key=d.decisionDigest;let p=runtime.workbench.state.proposals[key];
+ async function offer(principal,input,check,ctl=null){scope(principal);if(offerOnly&&!ctl)throw Error('LOCAL_OFFER_CONTROL_UNAVAILABLE');if(!runtime.offerDraftEnabled)throw Error('ADMIN_APPROVAL_NOT_ATTACHED');let required=[];const current=()=>{check();if(checkSources&&required.length)checkSources(required);};return runtime.withCurrentOwnerGuard(current,async()=>{scope(principal);check();durable();const d=runtime.offerProposal(sessions.binding.identityDigest),key=d.decisionDigest;let p=runtime.workbench.state.proposals[key];
   const sourceKind=input.operation==='REQUEST_SOURCE'?'request':input.operation==='CATALOG_SOURCE'?'catalog':null;
+  const line=(p?.action??d.action).payload.body;if(input.operation!=='REJECT'){required=sourceKind?[line[sourceKind].ref]:[line.request.ref,line.catalog.ref];current();}
   if(sourceKind){if(!p||input.expectedProposalDigest!==p.proposalDigest)throw Error('ADMIN_APPROVAL_SOURCE_STALE');}
   else if(['PAUSE','RESUME','HISTORY','OFFER_STEP'].includes(input.operation)){
    if(!ctl||!p||runtime.workbench.state.decisions[key]||p.proposalDigest!==input.expectedProposalDigest)throw Error('ADMIN_APPROVAL_SOURCE_STALE');
    if(['HISTORY','OFFER_STEP'].includes(input.operation)&&ctl.read().state!=='PAUSED')throw Error('INVOCATION_NOT_PAUSED');
-   if(input.operation==='OFFER_STEP'){const step=ctl.steps(p).find(e=>e.seq===input.ownerSeq&&e.eventDigest===input.eventDigest);if(!step)throw Error('ADMIN_APPROVAL_SOURCE_STALE');return {schemaVersion:'pansphaira.local-offer/recorded-step/v1',step};}
+   if(input.operation==='OFFER_STEP'){const step=ctl.steps(p).find(e=>e.seq===input.ownerSeq&&e.eventDigest===input.eventDigest);if(!step)throw Error('ADMIN_APPROVAL_SOURCE_STALE');// Only the completed preparation references the policy decision, not a human approval.
+    // Never use the freshly evaluated d.reasonCodes (or the workbench cache) as historical evidence.
+    let recordedReason=null;
+    if(step.kind==='INTENT_COMPLETED'&&existsSync(runtime.workbench.receiptPath)){
+     const stored=JSON.parse(readFileSync(runtime.workbench.receiptPath,'utf8')).proposals?.[key];
+     if(!stored||canonicalJson(stored)!==canonicalJson(p))throw Error('ADMIN_APPROVAL_PERSISTENCE_STALE');
+     if(stored.proposalDigest===step.proposalDigest&&stored.decisionDigest===key&&stored.outcome==='OWNER_ESCALATION'&&stored.reasonCodes?.length===1&&stored.reasonCodes[0]==='LOCAL_OFFER_REQUIRES_OWNER')recordedReason={code:stored.reasonCodes[0],decisionDigest:stored.decisionDigest};
+    }
+    check();return {schemaVersion:'pansphaira.local-offer/recorded-step/v1',step,recordedReason};}
    if(input.operation==='HISTORY')return {schemaVersion:'pansphaira.workspace-administration/local-offer/v1',phase:'HISTORY',steps:ctl.steps(p),proposalDigest:p.proposalDigest,line:p.businessDiff.after,control:ctl.read()};
    if(input.operation==='PAUSE'){const state=ctl.pause(input.controlRevision);if(state.state==='PAUSE_REQUESTED')ctl.pause(state.controlRevision);}
    else ctl.resume(input.controlRevision);
