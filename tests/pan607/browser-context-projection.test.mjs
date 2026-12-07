@@ -80,6 +80,14 @@ for(const route of ['document','monitor'])test(`700 recorder shows route-neutral
   assert.deepEqual(posts,['snapshot','read','read','snapshot'].map(x=>'/t/tenant-a/workspace/context-projection/'+x));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),personal);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('701 inspect the selected document step proof, not a later rendering receipt',async()=>{
+ const f=await fixture();try{await showDocumentInSecondSurface(f);const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  const read=async(op,label)=>{const [r]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op)),rec.getByRole('button',{name:label,exact:true}).click()]);assert.equal(r.status(),200);const v=await r.json();return v.snapshotBytes?JSON.parse(v.snapshotBytes):v;};
+  const live=await read('snapshot','LIVE laden');await rec.getByText('LIVE',{exact:true}).waitFor();const ack=live.events.find(e=>e.kind==='TARGET_RENDERED'&&e.taskId.startsWith('display:')),start=live.events.find(e=>e.kind==='INTENT_ACCEPTED'&&e.taskId===ack.taskId);const before=f.business(),profile=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  for(const [e,present] of [[ack,true],[start,false]]){await seq.selectOption(String(e.seq));await read('read','Historie lesen');await rec.getByText('HISTORIE · Sequenz '+e.seq,{exact:true}).waitFor();const label='Beleg für diesen Schritt lesen';assert.equal(await rec.getByRole('button',{name:label}).count(),1,'selected step must be inspectable from the workspace');const d=await read('read',label);assert.deepEqual(Object.keys(d).sort(),['eventDigest','proof','schemaVersion']);assert.equal(d.eventDigest,e.eventDigest);assert.equal(d.proof.present,present);await rec.getByText(present?'Darstellungsquittung des Zielbrowsers':'Kein Zielbeleg an diesem Schritt aufgezeichnet.',{exact:true}).waitFor();if(present)await rec.getByText(d.proof.proofRef,{exact:true}).waitFor();else assert.equal(await rec.getByText('Darstellungsquittung des Zielbrowsers',{exact:true}).count(),0);}
+  assert.deepEqual(posts,Array(4).fill('/t/tenant-a/workspace/context-projection/read'));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('700 AC02 plays recorded sequences without dispatch; a stopped late read cannot overwrite the end',async()=>{
  const f=await fixture();let release;const gate=new Promise(r=>release=r);try{
   await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
