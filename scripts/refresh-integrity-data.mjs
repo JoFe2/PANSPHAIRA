@@ -3223,9 +3223,13 @@ pan541Node.ownedTests.push("npm run pan565:test");
 if (!repositoryIntegrityNode.ownedTests.includes("npm run pan565:test")) repositoryIntegrityNode.ownedTests.push("npm run pan565:test");
 
 // PAN547 additive native Knowledge/preflight; original bounded ownership/gates.
-const pan550Inputs = [
+// The bound business operation loads these optional inputs. The shell already
+// depends transitively on its node, including the PAN550 and PAN562 journeys.
+pan442Node.inputs.push(...[
   ["src/pan704/local-offer-enabled-policy-v1.json","CONTRACT"],
   ["src/pan704/local-offer-line-v1.mjs","SOURCE"],
+].map(([path,role])=>({path,role,sha256:digest(path)})));
+const pan550Inputs = [
   [
     "docs/architecture/native-administration-approval-browser-v1.md",
     "DERIVED_EVIDENCE"

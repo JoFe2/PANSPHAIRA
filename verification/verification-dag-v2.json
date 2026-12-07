@@ -7056,6 +7056,16 @@
           "path": "verification/pan442-bound-task-handle-boundary-v1.json",
           "role": "DERIVED_EVIDENCE",
           "sha256": "86c23c2b7190f4f52e692c10a0496ce6fbab572556a65f128cd6c7b2d931b8fb"
+        },
+        {
+          "path": "src/pan704/local-offer-enabled-policy-v1.json",
+          "role": "CONTRACT",
+          "sha256": "1e05e9a23583bcb591287414051adea0f0854bf8beb3b71e7e72a5bf6526cc4b"
+        },
+        {
+          "path": "src/pan704/local-offer-line-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "e98c88091d5ca81bfc596566e591df5fd5cd27d23736c608687ed07d40ad425b"
         }
       ],
       "ownedTests": [
@@ -10624,16 +10634,6 @@
           "sha256": "54d1eea285974e55f10ce6ab5f00e845872bb59ddb61d5af06671c2de35116c2"
         },
         {
-          "path": "src/pan704/local-offer-enabled-policy-v1.json",
-          "role": "CONTRACT",
-          "sha256": "1e05e9a23583bcb591287414051adea0f0854bf8beb3b71e7e72a5bf6526cc4b"
-        },
-        {
-          "path": "src/pan704/local-offer-line-v1.mjs",
-          "role": "SOURCE",
-          "sha256": "e98c88091d5ca81bfc596566e591df5fd5cd27d23736c608687ed07d40ad425b"
-        },
-        {
           "path": "docs/architecture/native-administration-approval-browser-v1.md",
           "role": "DERIVED_EVIDENCE",
           "sha256": "4c831b513c46ee767834ab4f2cd63e0cc29f1ba016b207a5d66d70b4c3666323"
@@ -10701,7 +10701,7 @@
         {
           "path": "tests/pan550/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "464aec2ffe7eb4fc68a9ed6cdab2ec1e39474cdd15ed638bcd88c90e0c8ab379"
+          "sha256": "714ba38646f5c2ffa8b0e93490beca2e711d8702a3ad6cc03c2fa20847559ac0"
         },
         {
           "path": "tests/pan550/native-coupled-context.test.mjs",
