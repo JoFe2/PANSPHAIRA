@@ -25,6 +25,8 @@ for(const failure of ['denied','missing','unusable','superseded'])test('731 init
 for(const failure of ['denied','missing','late'])test('731 refresh '+failure+' grants no starter action',async()=>{
  const f=await guidedBrowserFixture528({width:390,height:844});try{
   const p=f.page,refresh=p.getByRole('button',{name:'Refresh status',exact:true}),actions=[];p.on('request',r=>{if(r.url().endsWith('/guided/command'))actions.push(r.method());});await p.goto(f.fixture.origin+'/t/tenant-a/guided');
+  // Finish the cookie-refreshing initial read before isolating the two explicit reads.
+  await p.waitForFunction(()=>document.getElementById('business-status').textContent==='IDLE'&&!document.getElementById('run-starter').disabled);
   let release,arrived;const hold=new Promise(ok=>release=ok),ready=new Promise(ok=>arrived=ok);let first=true;
   if(failure==='late')await p.route('**/guided/status',async route=>{if(!first)return route.continue();first=false;const response=await p.context().request.get(route.request().url(),{ignoreHTTPSErrors:true});assert.equal(response.status(),200);assert.equal((await response.json()).status,'IDLE');arrived();await hold;await route.fulfill({response});});
   if(failure==='late'){await refresh.press('Enter');await ready;}

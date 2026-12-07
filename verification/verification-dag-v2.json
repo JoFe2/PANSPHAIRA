@@ -9834,7 +9834,7 @@
         {
           "path": "tests/pan528/guided-reset-browser.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "65bbad322cb7483d9f7fddc758b69fde6e1c777dc10004780b8cbb10c61892a7"
+          "sha256": "b4b66ea6235eff6a374fd69ed7e8661a3b525059b2ac5ae4831f294fcf5176fe"
         },
         {
           "path": "tests/pan528/guided-reset-native.test.mjs",
