@@ -22,9 +22,16 @@ concurrency:
 jobs:
   docker-e2e:
     name: Exact-head install, acceptance, readback and purge
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: ubuntu-24.04, machine: x86_64, arch: amd64, suffix: '' }
+          - { host: ubuntu-24.04-arm, machine: aarch64, arch: arm64, suffix: '-arm64' }
+    runs-on: ${{ matrix.host }}
     timeout-minutes: 45
     env:
+      CM_EXPECTED_OCI_ARCH: ${{ matrix.arch }}
       TARGET_SHA: ${{ inputs.target_sha != '' && inputs.target_sha || github.sha }}
       CM_E2E_NAMESPACE: pansphaira-e2e-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -63,11 +70,18 @@ jobs:
 
       - name: Set up digest-verified Docker Compose
         env:
-          CM_COMPOSE_URL: https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-x86_64
-          CM_COMPOSE_SHA256: dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372
+          MACHINE: ${{ matrix.machine }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$(uname -sm)" = "Linux $MACHINE"
+          case "$MACHINE" in x86_64) key=dockerCompose;; aarch64) key=dockerComposeArm64;; *) exit 1;; esac
+          lock=demo/manifests/supply-chain/artifact-lock-v1.json
+          version=$(jq -er --arg k "$key" '.ci[$k].version' "$lock")
+          platform=$(jq -er --arg k "$key" '.ci[$k].platform' "$lock")
+          test "$platform" = "linux-$MACHINE"
+          CM_COMPOSE_SHA256=$(jq -er --arg k "$key" '.ci[$k].sha256' "$lock")
+          CM_COMPOSE_URL="https://github.com/docker/compose/releases/download/$version/docker-compose-$platform"
           compose_root="$RUNNER_TEMP/chimpmaera-docker-config"
           plugin_dir="$compose_root/cli-plugins"
           compose_binary="$plugin_dir/docker-compose"
@@ -133,7 +147,7 @@ jobs:
           CM_E2E_ARTIFACT_DIR: ${{ runner.temp }}/demo-current-head-e2e
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: demo-current-head-e2e-${{ env.TARGET_SHA }}
+          name: demo-current-head-e2e-${{ env.TARGET_SHA }}${{ matrix.suffix }}
           path: ${{ env.CM_E2E_ARTIFACT_DIR }}
           if-no-files-found: error
           include-hidden-files: false

@@ -505,19 +505,20 @@ export function repositoryBindings(root = SCRIPT_ROOT, options = {}) {
   if (options.requireComposeBinary === true && (!composeBinary || !existsSync(composeBinary))) {
     throw new Error("PINNED_COMPOSE_CLI_MISSING");
   }
+  const tool = process.arch === "arm64" ? lock.ci.dockerComposeArm64 : lock.ci.dockerCompose;
   const composeCliSha256 = composeBinary && existsSync(composeBinary)
     ? sha256(readFileSync(composeBinary))
-    : lock.ci?.dockerCompose?.sha256;
-  if (composeCliSha256 !== lock.ci?.dockerCompose?.sha256) throw new Error("COMPOSE_CLI_DIGEST_MISMATCH");
+    : tool.sha256;
+  if (composeCliSha256 !== tool.sha256) throw new Error("COMPOSE_CLI_DIGEST_MISMATCH");
 
   return {
     fixtures: FIXTURE_BINDINGS.map(([id, path]) => ({ id, path, sha256: digestFile(root, path) })),
     locks: {
       compose: { path: composePath, sha256: digestFile(root, composePath) },
       composeCli: {
-        platform: lock.ci.dockerCompose.platform,
+        platform: tool.platform,
         sha256: composeCliSha256,
-        version: lock.ci.dockerCompose.version,
+        version: tool.version,
       },
       ociReferences: lock.ociDeclarations.map(({ artifactId, reference }) => ({ artifactId, reference })),
       packageLock: { path: packageLockPath, sha256: digestFile(root, packageLockPath) },
@@ -796,6 +797,11 @@ function minimizedReadback(readback) {
   };
 }
 
+export function assertNativeArchitecture(arch, engine, image, composePlatform) {
+  const machine = { amd64: "x86_64", arm64: "aarch64" }[arch];
+  if (!machine || ![`linux/${arch}`, `linux/${machine}`].includes(engine) || image !== `linux/${arch}` || composePlatform !== `linux-${machine}`) throw new Error("NATIVE_ARCHITECTURE_MISMATCH");
+}
+
 export function immutableRuntimeImageDigest(value) {
   const match = /^(?:chimpmaera\/v01-runtime@)?(sha256:[a-f0-9]{64})$/.exec(value ?? "");
   if (!match) throw new Error("RUNTIME_IMAGE_REFERENCE_INVALID");
@@ -901,6 +907,13 @@ export async function runCurrentHeadE2E(options) {
       }
     }
 
+    if (env.CM_EXPECTED_OCI_ARCH) {
+      const arch = env.CM_EXPECTED_OCI_ARCH;
+      const engine = runOrThrow(await runProcess("docker", ["info", "--format", "{{.OSType}}/{{.Architecture}}"], {env, cwd:root, timeoutMs:15000}), "engine-architecture").stdout.trim();
+      const image = runOrThrow(await runProcess("docker", ["image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", config.CM_CHIMP_IMAGE], {env, cwd:root, timeoutMs:15000}), "image-architecture").stdout.trim();
+      assertNativeArchitecture(arch, engine, image, bindings.locks.composeCli.platform);
+      logs.e2e.push(`Native architecture: compose=${bindings.locks.composeCli.platform} engine=${engine} runtime=${image}\n`);
+    }
     const acceptancePath = resolve(acceptanceRoot, "runs/SAFE_DEMO_COLD-01/acceptance.json");
     const acceptanceEvidence = JSON.parse(readFileSync(acceptancePath, "utf8"));
     if (acceptanceEvidence.status !== "PASS") throw new Error("ACCEPTANCE_RECEIPT_FAILED");

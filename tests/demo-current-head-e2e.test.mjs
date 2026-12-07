@@ -12,6 +12,7 @@ import {
   RECEIPT_SCHEMA,
   REQUIRED_HARD_GATES,
   WORKFLOW_PATH,
+  assertNativeArchitecture,
   artifactSafetyIssues,
   buildSuccessReceipt,
   immutableRuntimeImageDigest,
@@ -21,6 +22,14 @@ import {
   validateReleaseCompletion,
   validateSuccessReceipt,
 } from "../scripts/demo-current-head-e2e.mjs";
+
+test("PORT-AC06 native evidence rejects mismatched runner tools, daemon or image", () => {
+  for (const [arch, host] of [["arm64", "aarch64"], ["amd64", "x86_64"]]) {
+    const other = arch === "arm64" ? "amd64" : "arm64";
+    assert.doesNotThrow(() => assertNativeArchitecture(arch, `linux/${host}`, `linux/${arch}`, `linux-${host}`));
+    for (const args of [[arch, `linux/${other}`, `linux/${arch}`, `linux-${host}`], [arch, `linux/${host}`, `linux/${other}`, `linux-${host}`], [arch, `linux/${host}`, `linux/${arch}`, "linux-other"]]) assert.throws(() => assertNativeArchitecture(...args), /NATIVE_ARCHITECTURE_MISMATCH/);
+  }
+});
 
 const HEAD = "1".repeat(40);
 const TREE = "2".repeat(40);
