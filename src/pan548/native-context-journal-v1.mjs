@@ -129,6 +129,29 @@ function boundProof(a,row,ref){const core=origin(a,row),p=proofFor(a,ref);
   if(c&&c.owner_principal_digest===a.digest&&c.pause_state!=='RUNNING')throw Error('INVOCATION_PAUSED');}
  const journal=Object.freeze({
   actor,stream,origin,
+  // Producer-only checkpoint of a newly registered local proposal, never a business dispatch.
+  offerPrepared(headers,p,context){const a=actor(headers),taskId='checkpoint:'+digest({principal:a.digest,proposal:p.proposalDigest}).slice(0,32);
+   const ref={proposalDigest:p.proposalDigest,actionDigest:p.actionDigest},cmd={schemaVersion:'pansphaira.workspace-context-projection/checkpoint-task/v1',commandId:taskId,arguments:{kind:'LOCAL_OFFER_PREPARATION',...ref},scope:Object.fromEntries(['tenantId','sessionId','tabId','instanceId','generation'].filter(k=>context.binding[k]!==undefined).map(k=>[k,context.binding[k]])),expiresAtMs:context.lease.expiresAtMs,resourceRefs:{objectRef:{objectId:p.action.payload.path},documentRef:null,target:{kind:'LOCAL_OFFER_PROPOSAL',surfaceId:null},offer:ref}};
+   const result={phase:'PROPOSAL_PREPARED',...ref,businessEffectProduced:false},existing=readRow(taskId);
+   const pair=stream(a).events.filter(e=>e.taskId===taskId||e.payload.resourceRefs?.offer?.proposalDigest===p.proposalDigest);
+   if(existing||pair.length){
+    const deny=()=>{throw Error('OFFER_CHECKPOINT_CONFLICT_DENIED');};
+    if(!existing||existing.principal_digest!==a.digest||existing.state!=='COMPLETED'||existing.revision!==2||existing.result_json!==canonicalJson(result)||pair.length!==2)deny();
+    const prior=JSON.parse(existing.original_command);
+    // Session/tab and expiry are historical facts, not current credentials. Current
+    // access was revalidated by the caller; retain these signed original values.
+    const expected={...cmd,scope:{...cmd.scope,sessionId:prior.scope.sessionId,tabId:prior.scope.tabId},expiresAtMs:prior.expiresAtMs};
+    if(existing.original_command!==canonicalJson(expected)||existing.request_digest!==digest(expected))deny();
+    origin(a,existing);
+    for(const [i,e] of pair.entries()){
+     const kind=i===0?'INTENT_ACCEPTED':'INTENT_COMPLETED';
+     if(e.taskId!==taskId||e.eventKey!==`${taskId}:${i+1}:${kind}`||e.kind!==kind||e.taskRevision!==i+1||e.privacyEpoch!==a.privacy.privacy_epoch||e.payload.requestDigest!==existing.request_digest||canonicalJson(e.payload.resourceRefs)!==canonicalJson(cmd.resourceRefs)||e.payload.argumentDigest!==digest(cmd.arguments)||e.payload.state!==(i===0?'ACCEPTED':'COMPLETED')||e.payload.resultDigest!==(i===0?null:digest(result))||e.payload.proofRef!==null)deny();
+    }
+    return;
+   }
+   if(db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n>=128)throw Error('OFFER_CHECKPOINT_DENIED');
+   db.prepare("INSERT INTO workspace_ui_tasks_v2 VALUES(?,?,?,?,'ACCEPTED',1,NULL)").run(taskId,digest(cmd),canonicalJson(cmd),a.digest);journal.accepted(headers,taskId);db.prepare("UPDATE workspace_ui_tasks_v2 SET state='COMPLETED',revision=2,result_json=? WHERE command_id=?").run(canonicalJson(result),taskId);journal.record(headers,taskId,'INTENT_COMPLETED');},
+  offerSteps(headers,p){const a=actor(headers),events=stream(a).events.filter(e=>e.privacyEpoch===a.privacy.privacy_epoch&&e.payload.resourceRefs?.offer?.proposalDigest===p.proposalDigest&&e.payload.resourceRefs.offer.actionDigest===p.actionDigest);return events.map(e=>({seq:e.seq,kind:e.kind,taskId:e.taskId,eventDigest:digest(e),proposalDigest:p.proposalDigest}));},
   controlRead,guardDispatch,
   pause(headers,expectedControlRevision){return transaction(()=>journal.pauseInsideOwnerTransaction(headers,expectedControlRevision));},
   resume(headers,expectedControlRevision){return transaction(()=>journal.resumeInsideOwnerTransaction(headers,expectedControlRevision));},

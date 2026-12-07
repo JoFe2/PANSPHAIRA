@@ -7,6 +7,13 @@ const request=Object.freeze({ref:'SYN-REQUEST-01/v1#line-1',item:'SYN-CLIP',quan
 const catalog=Object.freeze({ref:'SYN-CATALOG-01/v1#SYN-CLIP',article:'SYN-CLIP',unitPriceMinor:125,currency:'EUR'});
 const digest=x=>sha256(canonicalJson(x));
 export function offerAction(replayKey){if(!/^admin-ai:poc:offer:[a-f0-9]{40}$/.test(replayKey)||request.item!==catalog.article)throw Error('OFFER_ACTION_DENIED');return {actionType:'PROVIDER_MUTATION',actor:'agent:admin-ai-poc',scope:{provider:'local-offer-draft',entity:'OfferDraftLine',operation:'CREATE_IF_ABSENT',tenant:'panskys-zoo-demo',actor:'agent:admin-ai-poc'},replayKey,payload:{method:'LOCAL_CREATE',path:'SYN-OFFER-01/1',body:{draft:'SYN-OFFER-01',position:1,article:catalog.article,quantity:request.quantity,unitPriceMinor:catalog.unitPriceMinor,currency:catalog.currency,request:{ref:request.ref,digest:digest(request)},catalog:{ref:catalog.ref,digest:digest(catalog)}}}};}
+// Only resolve the two published, versioned records; no current-version lookup.
+export function originalOfferSource(kind,line){
+ const source=kind==='request'?request:kind==='catalog'?catalog:null,bound=line?.[kind];
+ if(!source||!bound||bound.ref!==source.ref||bound.digest!==digest(source))return null;
+ if(kind==='request'?(source.item!==line.article||source.quantity!==line.quantity):(source.article!==line.article||source.unitPriceMinor!==line.unitPriceMinor||source.currency!==line.currency))return null;
+ return source;
+}
 export function offerOnly(a){return a?.scope?.provider==='local-offer-draft';}
 export function checkOffer(a){if(canonicalJson(a)!==canonicalJson(offerAction(a.replayKey)))throw Error('OFFER_ACTION_DENIED');}
 export function checkLine(a,line){checkOffer(a);if(canonicalJson(line)!==canonicalJson({id:'SYN-OFFER-01/1',line:a.payload.body}))throw Error('OFFER_LINE_READBACK_DENIED');}

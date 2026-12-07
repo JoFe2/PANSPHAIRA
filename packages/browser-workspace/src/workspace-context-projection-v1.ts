@@ -9,6 +9,28 @@ export function createRecorderFence(bus:BroadcastChannel,neutral:()=>void){
  bus.addEventListener('message',receive);
  return {begin,current:(n:number)=>n===ticket,render:(n:number,draw:()=>void)=>{if(n===ticket)draw();},detach:()=>bus.removeEventListener('message',receive)};
 }
+export function bindRecorderControls(signal:AbortSignal,live:()=>boolean,read:(history:boolean)=>Promise<void>,readerFrame:()=>void,stopped:()=>void){
+ const sequences=document.createElement('select');
+ const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
+ const play=text('button','Historie abspielen') as HTMLButtonElement,halt=text('button','Wiedergabe stoppen') as HTMLButtonElement,playStatus=text('span','');playStatus.setAttribute('role','status');playStatus.setAttribute('aria-label','Wiedergabestatus');
+ play.type=halt.type=load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
+ let playback:symbol|null=null,timer:ReturnType<typeof setTimeout>|undefined;
+ function cancelPlayback(){playback=null;clearTimeout(timer);playStatus.textContent='';}
+ play.addEventListener('click',()=>{
+  const id=Symbol();playback=id;playStatus.textContent='Wiedergabe läuft';
+  async function next(){
+   if(playback!==id||!live())return;
+   await read(true);
+   if(playback!==id||!live())return;
+   if(sequences.selectedIndex+1>=sequences.length){cancelPlayback();playStatus.textContent='Ende der Wiedergabe';readerFrame();return;}
+   timer=setTimeout(()=>{if(playback===id){sequences.selectedIndex++;void next();}},750);
+  }
+  void next();
+ },{signal:signal});
+ halt.addEventListener('click',()=>{cancelPlayback();stopped();playStatus.textContent='Wiedergabe gestoppt';readerFrame();},{signal});
+ load.addEventListener('click',()=>{cancelPlayback();void read(false);},{signal:signal});seek.addEventListener('click',()=>{cancelPlayback();void read(true);},{signal:signal});
+ signal.addEventListener('abort',cancelPlayback,{once:true});return {load,seek,seqLabel,sequences,play,halt,playStatus,cancelPlayback,playing:()=>playback!==null};
+}
 // Contribution to the existing workspace/canvas/context owner, no second shell.
 export function createWorkspaceContextProjectionV1(o:{base:string;container:HTMLElement;context:ReturnType<typeof createWorkspaceContextSelectionV1>;signal:AbortSignal;rulesVertical?:boolean}){
  const root=document.createElement('section');root.className='workspace-context-projection';root.dataset.state='READY';root.setAttribute('aria-labelledby','context.projection.heading');const heading=text('h2','Operativer Kontext — lokaler Vertrag');heading.id='context.projection.heading';
@@ -18,14 +40,11 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions,status);o.container.append(root);
  let generation=0,busy=false,closed=false,prepared:Record<string,unknown>|null=null,lastSnapshot:Record<string,unknown>|null=null,phase='READY',requestPhase='READY',cursor=0,previous:string|null=null,privacyRevoked=false;let retentionTimer:ReturnType<typeof setTimeout>|null=null;
  const live=()=>!closed&&!o.signal.aborted&&root.isConnected;
- const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul'), sequences=document.createElement('select');
+ const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul');
  mode.setAttribute('aria-live','polite');
- const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
- const play=text('button','Historie abspielen') as HTMLButtonElement,halt=text('button','Wiedergabe stoppen') as HTMLButtonElement,playStatus=text('span','');playStatus.setAttribute('role','status');playStatus.setAttribute('aria-label','Wiedergabestatus');
- play.type=halt.type=load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
+ const {load,seek,seqLabel,sequences,play,halt,playStatus,cancelPlayback,playing}=bindRecorderControls(o.signal,live,readRecorder,readerFrame,()=>{fence.begin();if(pendingHistory)mode.textContent=`HISTORIE · Sequenz ${pendingHistory}: Lesen gestoppt`;pendingHistory=0;loading=false;});
  recorder.append(mode,load,seqLabel,seek,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
- let scope='',loading=false,pendingHistory=0,playback:symbol|null=null,timer:ReturnType<typeof setTimeout>|undefined;
- function cancelPlayback(){playback=null;clearTimeout(timer);playStatus.textContent='';}
+ let scope='',loading=false,pendingHistory=0;
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
  const fence=createRecorderFence(bus,()=>{
   const pending=pendingHistory,selected=sequences.value;resetReader();
@@ -35,7 +54,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  });
  function closeReader(){fence.detach();bus.close();}
  const audience='SPECIALIST_PREVIEW';
- function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;play.disabled=seek.disabled||!scope||playback!==null;halt.disabled=playback===null;sequences.disabled=seek.disabled||playback!==null;}
+ function readerFrame(){load.disabled=privacyRevoked||!o.context.current();seek.disabled=load.disabled||loading||!sequences.value;play.disabled=seek.disabled||!scope||playing();halt.disabled=!playing();sequences.disabled=seek.disabled||playing();}
  function clearSteps(){stepView.hidden=true;stepView.open=false;stepView.replaceChildren();}
  clearSteps();
  function resetReader(){cancelPlayback();fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();clearSteps();mode.textContent='Noch nicht geladen';readerFrame();}
@@ -127,19 +146,6 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  }
  // A timeline selection navigates history; it is not an edit to a dirty preview.
  sequences.addEventListener('input',event=>event.stopPropagation(),{signal:o.signal});
- play.addEventListener('click',()=>{
-  const id=Symbol();playback=id;playStatus.textContent='Wiedergabe läuft';
-  async function next(){
-   if(playback!==id||!live())return;
-   await readRecorder(true);
-   if(playback!==id||!live())return;
-   if(sequences.selectedIndex+1>=sequences.length){cancelPlayback();playStatus.textContent='Ende der Wiedergabe';readerFrame();return;}
-   timer=setTimeout(()=>{if(playback===id){sequences.selectedIndex++;void next();}},750);
-  }
-  void next();
- },{signal:o.signal});
- halt.addEventListener('click',()=>{cancelPlayback();fence.begin();if(pendingHistory)mode.textContent=`HISTORIE · Sequenz ${pendingHistory}: Lesen gestoppt`;pendingHistory=0;loading=false;playStatus.textContent='Wiedergabe gestoppt';readerFrame();},{signal:o.signal});
- load.addEventListener('click',()=>{cancelPlayback();void readRecorder(false);},{signal:o.signal});seek.addEventListener('click',()=>{cancelPlayback();void readRecorder(true);},{signal:o.signal});
  function say(state:string,message:string){if(!live())return;phase=state;root.dataset.state=state;status.textContent=message;frame();}
  function frame(){if(!live())return;const current=o.context.current();prepare.disabled=busy||privacyRevoked||!current||prepared!==null&&requestPhase!=='RESULT_CHECKED';if(rules)rules.disabled=prepare.disabled;include.disabled=busy||!prepared||requestPhase!=='PREPARED';check.disabled=busy||!prepared||requestPhase!=='INCLUDED_IN_PROMPT';small.disabled=busy||privacyRevoked||!current;read.disabled=busy||privacyRevoked;proof.disabled=busy||privacyRevoked||!lastSnapshot;correct.disabled=busy||privacyRevoked||!current?.primaryObject;location.disabled=correct.disabled;stop.disabled=false;revoke.disabled=privacyRevoked;session.disabled=busy||!current;}
  function summarize(v:Record<string,unknown>){if(!live())return;const snapshot=typeof v.snapshotBytes==='string'?contextProjectionRecordV1(JSON.parse(v.snapshotBytes)):v,head=contextProjectionRecordV1(snapshot.streamHead),tasks=Array.isArray(snapshot.tasks)?snapshot.tasks.map(contextProjectionRecordV1):[];summary.textContent='Snapshot '+String(v.snapshotDigest??'')+' · Stream '+String(head.seq)+' · '+tasks.length+' Tasks · '+tasks.filter(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state))).length+' UNKNOWN/entzogen · No-send aktiv · kein Modelllauf.';root.dataset.snapshotDigest=String(v.snapshotDigest??'');root.dataset.streamHead=String(head.seq);}

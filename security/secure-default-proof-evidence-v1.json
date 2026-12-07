@@ -3,10 +3,10 @@
   "proofId": "secure-default-safe-guided-v1",
   "profile": "SAFE_GUIDED",
   "evidenceState": "CURRENT",
-  "manifestDigest": "d362c30be13147949bce65073f4322bd9e318dd965a835aed7b89d8f50753b7f",
+  "manifestDigest": "8ba22a21cde9242bd9e468e04d39bc750fc90ba6d9a620a18f08ef2537160ecf",
   "schemaDigest": "e83a8152e66ebc161b0175622b9ecfc96f49737a5e167a91f430d82dd13b92d8",
   "verifierDigest": "5bcecccb29b81127b489c38d0543d24bfdd93d42dc2c615f6ce0d416ec94b229",
-  "inputSetDigest": "51ac84d94dd7a0f39cde28b2e47e0b7c4b390d5ff4688e11204d37390481b05e",
+  "inputSetDigest": "d958360981093ca7df05bbe1503c4ddde6468179b33e4698f624e5d48b963f13",
   "commands": [
     {
       "command": "npm run build --silent",
@@ -84,5 +84,5 @@
     }
   ],
   "overallVerdict": "PASS",
-  "reportDigest": "78fca2e94813d71c709b135414765307f641c1f87a93d449ddd2a35a1e1985e4"
+  "reportDigest": "4bacc6bd8b8c236d3c9830490984a6d4152b673d02c9617c423b8aeffef52460"
 }

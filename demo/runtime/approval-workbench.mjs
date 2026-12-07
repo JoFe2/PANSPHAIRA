@@ -374,7 +374,7 @@ export class ApprovalWorkbench {
     }
   }
 
-  async register(decision) {
+  async register(decision, beforePublish = null) {
     validateEscalationDecision(decision);
     if (
       decision.policyDigest !== this.context.policyDigest
@@ -402,6 +402,9 @@ export class ApprovalWorkbench {
       }
       return prior;
     }
+    // A checkpoint-required writer must commit its evidence before this proposal
+    // becomes actionable. Do not invoke the producer for pre-existing proposals.
+    if (beforePublish !== null) await beforePublish(proposal);
     this.state.proposals[decision.decisionDigest] = proposal;
     this.persist();
     return proposal;
