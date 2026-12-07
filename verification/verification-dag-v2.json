@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "f0016f9655084ada09b1602b7913e4613b2b945352b103119288b2b206a09112"
+          "sha256": "fab22ad6715d90e3afa1fd1199d0268e744b1786dee2f7da61a005458e9cd2d1"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -7035,7 +7035,7 @@
         {
           "path": "src/pan442/bound-task-handle.mjs",
           "role": "SOURCE",
-          "sha256": "0cb560b4c10b5f48b0a4d98de17075eb4851c03e3cc4b26c920906cce9e46eef"
+          "sha256": "f270c2ceb7bc46c3571f0b8c97287a7579d5c3332ac0f781b4e87f99f550f180"
         },
         {
           "path": "src/pan442/synthetic-metric-read-task.mjs",
@@ -10624,14 +10624,14 @@
           "sha256": "54d1eea285974e55f10ce6ab5f00e845872bb59ddb61d5af06671c2de35116c2"
         },
         {
-          "path": "demo/manifests/authority/local-offer-enabled-policy-v1.json",
+          "path": "src/pan704/local-offer-enabled-policy-v1.json",
           "role": "CONTRACT",
           "sha256": "1e05e9a23583bcb591287414051adea0f0854bf8beb3b71e7e72a5bf6526cc4b"
         },
         {
-          "path": "demo/runtime/local-offer-line-v1.mjs",
+          "path": "src/pan704/local-offer-line-v1.mjs",
           "role": "SOURCE",
-          "sha256": "cb6e46548d7d8c94f3ce0718d2227ca06e68b16bf90a99aa4ab75c97049fe634"
+          "sha256": "e98c88091d5ca81bfc596566e591df5fd5cd27d23736c608687ed07d40ad425b"
         },
         {
           "path": "docs/architecture/native-administration-approval-browser-v1.md",
@@ -10701,7 +10701,7 @@
         {
           "path": "tests/pan550/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "97746e82a9c8adb62dad81a204dd207794868f1d56748ceff91d0f305b27973b"
+          "sha256": "464aec2ffe7eb4fc68a9ed6cdab2ec1e39474cdd15ed638bcd88c90e0c8ab379"
         },
         {
           "path": "tests/pan550/native-coupled-context.test.mjs",

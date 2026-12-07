@@ -5,7 +5,7 @@ const requireLocal = createRequire(import.meta.url);
 export function offerOnly(action) { return action?.scope?.provider === 'local-offer-draft'; }
 // Repository-only extension. Ordinary packaged Order/Contact paths never resolve it.
 // A missing extension on an explicit offer path is a denial, not an Order fallback.
-export function localOfferContract() { return requireLocal('./local-offer-line-v1.mjs'); }
+export function localOfferContract() { return requireLocal('../../src/pan704/local-offer-line-v1.mjs'); }
 export const APPROVAL_SNAPSHOT_SCHEMA =
   "chimpmaera.demo/authoritative-approval-snapshot/v1";
 export const BUSINESS_DIFF_SCHEMA = "chimpmaera.demo/business-diff/v2";

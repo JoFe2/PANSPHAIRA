@@ -211,7 +211,6 @@ e840046ea63a45939ca46ee3d13e48ff249e4f9a089c60cceca726976725b509  ./demo/managem
 2ca8b68ae00d0c8f6752b6c7e4ae81dbae9747ac59b24776b89d0284d26636e4  ./demo/manifests/authority/RAMPAGE-v1.json
 5fff550dd498c81b160f100606d34157bcd9bafedc08f2bed1c64b28536559d3  ./demo/manifests/authority/SAFE_GUIDED-v1.json
 901f6dfe3c409e3c489503dfe783847927e0a14dc84fdbf0e5cb13ffd7c31397  ./demo/manifests/authority/admin-ai-poc-policy-v1.json
-1e05e9a23583bcb591287414051adea0f0854bf8beb3b71e7e72a5bf6526cc4b  ./demo/manifests/authority/local-offer-enabled-policy-v1.json
 f35377c67289c34b8065b4697123b3819cb28dc165a60b5db7c77d29a506d964  ./demo/manifests/catalog/crm-erp-playable-v1.json
 018dabd1652aa5f432e2796ca53e01601fd99ef4c8fe6b097af269f65349a004  ./demo/manifests/fixtures/panskys-zoo-demo-v1.json
 c677329275e16579eebacc0b7146dc25c52fb4d949a9a20e9a355f6ad39deba8  ./demo/manifests/identity/panskys-zoo-v1.json
@@ -265,10 +264,9 @@ e1c6f68f8c0892a369733a5ac57dc07d1fb941880fd24eed5f5c64fdca6f77db  ./demo/runtime
 499813bf9bb11fe9b6211cdf609d438eca32d0780c7e53c2e8c3fe1a90923849  ./demo/runtime/admin-ai-policy.mjs
 7318fce008c552b24133ea77ec6fbe0ca2f77c0a8fdf7ec24996e7d22c5c3b74  ./demo/runtime/approval-workbench.mjs
 a243b5c9be62afec4e48bd3411412bc9d4906df91accc8c3124bf570b55a8ed2  ./demo/runtime/atomic-resource-budget.mjs
-67c4129a9dab2d1178694181c7a639bfc9c4e414420f259e118b9c5ec19a34a8  ./demo/runtime/authoritative-approval-snapshot.mjs
+1968d460d4c5b4b116bad796a55400abdb4ea700b1e4148c515253c7c25611cb  ./demo/runtime/authoritative-approval-snapshot.mjs
 288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35  ./demo/runtime/enforcement-gate.mjs
 a537cc46046ebd84c03c7ac00478b48ba984ed5e52a5f12ec807d2c849f56e6b  ./demo/runtime/local-journal-owner.mjs
-cb6e46548d7d8c94f3ce0718d2227ca06e68b16bf90a99aa4ab75c97049fe634  ./demo/runtime/local-offer-line-v1.mjs
 53efb14cd13dc1cf851570905dc06571248a72d3c4510ffe208427d6e4eaa9db  ./demo/runtime/paperless-ngx-zoo-adapter.mjs
 a481d81dbca9cc9c605ea7d008a494760e47d9a37da58d842331ef5ea6f08ef9  ./demo/runtime/policy-evaluator.mjs
 a509d9db5668cfe5e3bcd32b6a0f8140f248ccbc403dc465cc12751b70329d51  ./demo/runtime/policy-generation-fence.mjs
@@ -1229,7 +1227,7 @@ fdce43a3eabf1d57c1d9ce2e78d3ec9bc061f7151feb222d3537e393989084eb  ./scripts/buil
 0d324ce33e9c32254d6b229a13b879609fbaecc9150149627f3b41bf31aef489  ./scripts/build-offline-release.py
 4bcb7e4e4936989a23523d4b0d28b0b43f3bb2ac45184e2a768d68bd687f0faa  ./scripts/build-pan541-browser.mjs
 06138a5dce89b0b191eac0c494f4675eca0311de593e8063575820e16e40c953  ./scripts/build-producer-analytics-manifest.mjs
-f0016f9655084ada09b1602b7913e4613b2b945352b103119288b2b206a09112  ./scripts/build-public-release.sh
+fab22ad6715d90e3afa1fd1199d0268e744b1786dee2f7da61a005458e9cd2d1  ./scripts/build-public-release.sh
 292ca7497e40869234c196eec327317cad01104e9c246f72ea9389e62931a51a  ./scripts/build-rks-01-pilot-corpora.mjs
 b7cb4e1f43374e0b586d56825460f03d18e93498d072a3eeb719fa0cadc0eb36  ./scripts/capture-cscl-11-source-locators.mjs
 e861dae3f7159536cc8c6bc389b4c93dc5b9c9d456f0cc876ec8b8831bf9c992  ./scripts/capture-rks-01-sources.mjs
@@ -1267,7 +1265,7 @@ b66b496c7add5a584875c02b7bde587509795c406d0924111a6bc18975595084  ./scripts/pan3
 2d29fa72201c9c00e3c241436cdb789d2084cff00384a4c8336d1664dd7b7a0f  ./scripts/pan576-kernel-guard.c
 0972fe5381f3e4ed72b436666582739e5ebbfc1569d0bb1e3ad78e0ac1d9f977  ./scripts/read-pan525-qualified-pair-v1.mjs
 56038ba48834d272de4ba933bdb00e4c98a6a6eba8b68af88d00d77a8f6485dc  ./scripts/read-pan526-portable-local-runtime-v1.mjs
-6d84907fc4fb3581452918da578a9d88f325b765b8690fd19b1137c724d9cd84  ./scripts/refresh-integrity-data.mjs
+39bda2ebfe57617bf199d46bb8195ae51784f3c4b03786efe513cfc13b230ade  ./scripts/refresh-integrity-data.mjs
 399005627efb742fedab5b280d140897bdc0b1a62f99e49c64ed6ce09ddabd59  ./scripts/refresh-pan543-integrity.mjs
 8cef62545a40571ea167393b82695292e1d0c94dd21a4bd1d6759ae3a18017e8  ./scripts/render-asf-public-readback.mjs
 297a975b6588c9cd334a730fd8cde328420bb870936f4ff1aab103aa53e955fa  ./scripts/render-ccp-m1-evidence.mjs
@@ -1429,7 +1427,7 @@ ead7129d7815d75d484d73f0ed390610e06d94ce3591742990c1fc220858ac41  ./src/pan360/o
 e5e02301d5612dda8ec6a7c213d829d6c3536734c2d1900db5084e19dd20c4df  ./src/pan396/invoice-broker-v1.mjs
 4c167565c645f4794db925571152ec27158250e22ae73608390880865a72b023  ./src/pan396/simplest-fake-v1.mjs
 e2d5fba3fdd8ce038e1e3a4be7588112c3897e0a63dd7cf9f62b1eba42eb2303  ./src/pan433/domain-mapping-cli.mjs
-0cb560b4c10b5f48b0a4d98de17075eb4851c03e3cc4b26c920906cce9e46eef  ./src/pan442/bound-task-handle.mjs
+f270c2ceb7bc46c3571f0b8c97287a7579d5c3332ac0f781b4e87f99f550f180  ./src/pan442/bound-task-handle.mjs
 f94b6858e9cede8b5c01ea371f41fbf12fbfd0a33e366130e6dd27c105acea89  ./src/pan442/synthetic-metric-read-task.mjs
 15c7c2cb498690ec13ff53f937f059ce53a44f3d94ce66190bde7d2fbdb7c73b  ./src/pan454/journey-canary.mjs
 1b05e4dddafa72727517167efc04afea1dbe816df2f28911605c3e2922b37cce  ./src/pan454/journey-profile.mjs
@@ -1542,6 +1540,8 @@ cbec783dc3fcb3b2181d5ab50eb8fd8ba50eb69c06a7310f262c28a46eeed27b  ./src/pan591/u
 a69c6d7b59208da542403bb769c354f3ddcb729b9e92dbe0665afb0a005184ba  ./src/pan597/native-display-ingress-v1.mjs
 caed6a7e7ef3d9f3e991868d6a9ae3b97e325a25960cb561747f0769da239547  ./src/pan597/native-display-session-v1.mjs
 453e9b2c9e1394b4b25c7993c3e5716babf23e7cced09b44d0d3e7ec46f3dd8c  ./src/pan597/native-surfaces-v2.mjs
+1e05e9a23583bcb591287414051adea0f0854bf8beb3b71e7e72a5bf6526cc4b  ./src/pan704/local-offer-enabled-policy-v1.json
+e98c88091d5ca81bfc596566e591df5fd5cd27d23736c608687ed07d40ad425b  ./src/pan704/local-offer-line-v1.mjs
 f4a39582822b2531d37d00a1450a51d310d59747dbb881481d60a3abce14d6d5  ./src/procurement-434/bestellung-cli.mjs
 7ee400e6703a1db93936c0a5e04e3a687cff7ccc821a1bb2cff513f8dc6c280f  ./src/procurement-434/bestellung-liability.mjs
 75d2fe66f879876f0de2975fdf4a5e3623b5596cba167ff0184553b593cca325  ./src/procurement-434/bestellung-lifecycle.mjs
@@ -2509,7 +2509,7 @@ d633b56b1172b0346aee1f9bdae321c6ffb6b3320886a8959aea075f1e981ea1  ./tests/pan550
 d8896289a6aa4217c132e9b59b4e660dfc32bccd92a7fe186d313a45e290e998  ./tests/pan550/native-administration.test.mjs
 78bee3f59b5539e3f53bdb64f65c9a81efb9040b874bb0be3fd7759ae27bfa67  ./tests/pan550/native-approval.test.mjs
 ebd687bc365f9c28cbd69bbe2d4d73f4d949e2e1cbd69d2d09e1b72c782f967e  ./tests/pan550/native-coupled-context.test.mjs
-97746e82a9c8adb62dad81a204dd207794868f1d56748ceff91d0f305b27973b  ./tests/pan550/registration.test.mjs
+464aec2ffe7eb4fc68a9ed6cdab2ec1e39474cdd15ed638bcd88c90e0c8ab379  ./tests/pan550/registration.test.mjs
 b5828b186d70cfc12977259652867c7486a4552ada9a7e0266e391d6e27d745f  ./tests/pan560/connected-foundation.test.mjs
 852dbe7b0f3749f597abcb7cacf2285885cdf5bf7cd354cf8bac4812b246a6a5  ./tests/pan560/registration.test.mjs
 14affa10523e9c7ceaf5e1ba535414e86011da392f0f433435f8aefc92428bd2  ./tests/pan562/bootstrap-contract.test.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-9ea82781691f37f3359a43ec5d436904bd6c9c9e898d48791aa4e429b76dbe39  ./verification/verification-dag-v2.json
+074398fa1903419e4d11c600f6d56569edda25febc7d8ecc7723a3f63cae71de  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

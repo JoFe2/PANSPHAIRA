@@ -975,8 +975,8 @@ repository_only_files = {
     "tests/pan546/native-human-reservation-probe.mjs",
 
     # PAN550 additive protected Administration/Approval/shared-context source-only inputs.
-    "demo/manifests/authority/local-offer-enabled-policy-v1.json",
-    "demo/runtime/local-offer-line-v1.mjs",
+    "src/pan704/local-offer-enabled-policy-v1.json",
+    "src/pan704/local-offer-line-v1.mjs",
     "docs/architecture/native-administration-approval-browser-v1.md",
     "packages/contracts/src/workspace-administration-v1.ts",
     "packages/contracts/src/workspace-administration-approval-v1.ts",

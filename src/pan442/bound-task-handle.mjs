@@ -1,4 +1,4 @@
-import {offerOnly,localOfferProvider} from '../../demo/runtime/local-offer-line-v1.mjs';
+import {offerOnly,localOfferProvider} from '../pan704/local-offer-line-v1.mjs';
 import { SyntheticMetricReadIssuer, executeSyntheticMetricRead } from "./synthetic-metric-read-task.mjs";
 export { SyntheticMetricReadIssuer, syntheticMetricReadOrigin, METRIC_READ_SCHEMA } from "./synthetic-metric-read-task.mjs";
 import { mkdtempSync } from "node:fs";
@@ -418,7 +418,7 @@ export function createOwnedSyntheticBusinessOperation({ provider, now, root, exp
   const ownerAuthorityToken = "c".repeat(48);
   const expectedOrigin = "http://127.0.0.1:7781";
   const policyBytes = readFileSync(
-    new URL(localOfferDraft?"../../demo/manifests/authority/local-offer-enabled-policy-v1.json":"../../demo/manifests/authority/admin-ai-poc-policy-v1.json", import.meta.url),
+    new URL(localOfferDraft?"../pan704/local-offer-enabled-policy-v1.json":"../../demo/manifests/authority/admin-ai-poc-policy-v1.json", import.meta.url),
   );
   const policy = JSON.parse(policyBytes.toString("utf8"));
   const policyDigest = sha256(policyBytes);

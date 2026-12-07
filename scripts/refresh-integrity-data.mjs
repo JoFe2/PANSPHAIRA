@@ -3224,8 +3224,8 @@ if (!repositoryIntegrityNode.ownedTests.includes("npm run pan565:test")) reposit
 
 // PAN547 additive native Knowledge/preflight; original bounded ownership/gates.
 const pan550Inputs = [
-  ["demo/manifests/authority/local-offer-enabled-policy-v1.json","CONTRACT"],
-  ["demo/runtime/local-offer-line-v1.mjs","SOURCE"],
+  ["src/pan704/local-offer-enabled-policy-v1.json","CONTRACT"],
+  ["src/pan704/local-offer-line-v1.mjs","SOURCE"],
   [
     "docs/architecture/native-administration-approval-browser-v1.md",
     "DERIVED_EVIDENCE"

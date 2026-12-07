@@ -1,5 +1,5 @@
 // Public versioned synthetic sources. One local draft only; no ERP transport or arbitrary input.
-import {canonicalJson,sha256} from './enforcement-gate.mjs';
+import {canonicalJson,sha256} from '../../demo/runtime/enforcement-gate.mjs';
 import {readFileSync,openSync,writeFileSync,fsyncSync,closeSync,constants} from 'node:fs';
 import {join} from 'node:path';
 export const offerPurpose='CREATE_LOCAL_SYNTHETIC_OFFER_LINE';
