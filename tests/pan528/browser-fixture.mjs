@@ -4,6 +4,15 @@ import { join } from "node:path";
 import { nativeFixture527 } from "../pan527/helpers.mjs";
 import { enableGuidedBrowserJourneyV1 } from "../../src/pan528/guided-browser.mjs";
 
+// Compare Chromium's computed accessible description with the visible text and real disabled state.
+export async function assertStarterControls(page,expected){
+ const {default:assert}=await import('node:assert/strict');const ax=await page.context().newCDPSession(page);try{
+ const {nodes}=await ax.send('Accessibility.getFullAXTree');for(const [id,[disabled,pattern]] of Object.entries(expected)){
+  const b=page.locator('#'+id+'-starter'),name=await b.innerText(),node=nodes.find(n=>n.role?.value==='button'&&n.name?.value===name),reason=page.locator('#'+id+'-reason');
+  assert.equal(await b.isDisabled(),disabled,id);assert.match(node?.description?.value??'',pattern,id);assert.ok(await reason.isVisible(),id);assert.equal(node.description.value,await reason.innerText(),id);
+ }}finally{await ax.detach();}
+}
+
 export async function guidedBrowserFixture528(viewport = { width: 1100, height: 900 }) {
   if (!process.env.PAN527_BROWSER_MODULE || !process.env.PAN527_CERTUTIL) throw new Error("PAN528_REAL_BROWSER_REQUIRED_NO_SKIP");
   const { chromium } = await import(process.env.PAN527_BROWSER_MODULE);

@@ -9754,7 +9754,7 @@
         {
           "path": "src/pan528/app.js",
           "role": "SOURCE",
-          "sha256": "167085ee092bc0bb454e2959fc69d465c70c9bb2ec52d5eaa5217de71649eec3"
+          "sha256": "d96e942325e50801145185d0feace7caf3730c375b9f858819f3f0e884f1e70f"
         },
         {
           "path": "src/pan528/guided-browser.mjs",
@@ -9784,7 +9784,7 @@
         {
           "path": "src/pan528/screen.html",
           "role": "SOURCE",
-          "sha256": "14dc0f660089866ffe4a0cb6b69ec9f078aaf1f1437c2a7e6b315e30eda13b8b"
+          "sha256": "f957fc4118ed6e51855c4db9c799446c55fa5d3e7e22f1f520ef04167a74d0fa"
         },
         {
           "path": "src/pan528/starter-worker.mjs",
@@ -9804,12 +9804,12 @@
         {
           "path": "tests/pan528/browser-fixture.mjs",
           "role": "FIXTURE",
-          "sha256": "c354bcc31a12963abc6df3e7081b3971cabe5b0d09124d2d3e0f9fd5ca62e128"
+          "sha256": "14bb2b3f17d91f5c49ca88d7b31a93d09a473f05f4ef5058761873dde1064c17"
         },
         {
           "path": "tests/pan528/guided-abort-browser.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "6459363322b458823763dcc9bb8254bed4717d9783862414303e4240d35de46a"
+          "sha256": "5631590be1b02cf1e6100473585ce8504168310849bbbc6874146d05307e370c"
         },
         {
           "path": "tests/pan528/guided-abort-native.test.mjs",
@@ -9834,7 +9834,7 @@
         {
           "path": "tests/pan528/guided-reset-browser.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "94626fc505da4983c03dd5d01365c2fead28e91f707845b985fa0fa424ad4338"
+          "sha256": "65bbad322cb7483d9f7fddc758b69fde6e1c777dc10004780b8cbb10c61892a7"
         },
         {
           "path": "tests/pan528/guided-reset-native.test.mjs",
@@ -9884,7 +9884,7 @@
         {
           "path": "tests/pan528/wrong-business-value-browser.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "64622452db0e6bcc0b1f69a69ac4353de28fac4887a2743607b58bee81533b32"
+          "sha256": "c290e2ff5d188000da6bfd1b4e18fdaec24996cf5ad1a1df0fc29ca55ca13593"
         },
         {
           "path": "scripts/run-pan528-guided-browser-tests.mjs",

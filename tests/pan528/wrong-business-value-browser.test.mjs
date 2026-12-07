@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { guidedBrowserFixture528 } from "./browser-fixture.mjs";
+import { guidedBrowserFixture528, assertStarterControls } from "./browser-fixture.mjs";
 import { authorizePan515TradeCommand, executePan515TradeCommand, readPan515TradeState } from "../../src/pan515/trade-state.mjs";
 
 // A test-owner producer fault in its disposable persistent result, not a
 // mocked HTTP response: the changed value comes from another real native event.
 test("PAN528 browser refuses genuine wrong native stock despite HTTP200 and a faulted persisted SUCCEEDED flag", async () => {
-  const f = await guidedBrowserFixture528(); let journalBackup; let targetBackup; let journalPath; let targetPath;
+  const f = await guidedBrowserFixture528({width:390,height:844}); let journalBackup; let targetBackup; let journalPath; let targetPath;
   try {
     await f.page.goto(f.fixture.origin + "/t/tenant-a/guided");
     const native = f.guidance.nativeOwner("tenant-a"); const before = native.client.readback();
@@ -41,6 +41,7 @@ test("PAN528 browser refuses genuine wrong native stock despite HTTP200 and a fa
     assert.match(await f.page.locator("#progress").innerText(), /HTTP success does not approve a wrong value/);
     await f.page.waitForFunction(() => document.getElementById("reset-starter").disabled === false);
     assert.equal(await f.page.getByTestId("technical-first-value-ms").innerText(), "Not measured", "PAN528_WRONG_VALUE_NOT_FIRST_VALUE: a failed business value must not be measured as an accepted first value");
+    await assertStarterControls(f.page,{run:[true,/reset/i],abort:[true,/finished/i],reset:[false,/budget.*not/i]});
     assert.equal(native.client.readback().budget.runtime.consumedUnits, 1);
     assert.deepEqual(f.errors, []);
     if (process.env.PAN528_EVIDENCE_DIR) await f.page.screenshot({ path: join(process.env.PAN528_EVIDENCE_DIR, "actual-browser-wrong-native-value-denied.png"), fullPage: true });
