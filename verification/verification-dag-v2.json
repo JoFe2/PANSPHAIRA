@@ -10166,7 +10166,7 @@
         {
           "path": "packages/browser-workspace/src/plugin-erv-v1.ts",
           "role": "SOURCE",
-          "sha256": "63beaf8f2b4bd939ead882aefb3d9de1e5e334b163a42388d84ef6f21153304a"
+          "sha256": "866173bb189fd2310e50a427b42bd84deb9962de8aa13bb15f3fed904d96bbfd"
         },
         {
           "path": "packages/browser-workspace/src/plugin-setup-v1.ts",
@@ -10181,7 +10181,7 @@
         {
           "path": "packages/browser-workspace/src/workspace.html",
           "role": "SOURCE",
-          "sha256": "a80e15d9a8bfd07d3e80725840d39b202e192810c44013ab8c68e42399c200ca"
+          "sha256": "1128e586d4d32cf10610d99136fa934c16a1e8232bff0415dab98d174f21b1ea"
         },
         {
           "path": "packages/contracts/src/browser-erv-read-v1.ts",

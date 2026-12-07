@@ -822,7 +822,7 @@ e491c2ddfc09734f2ec68eca0e0367d95871ef9515a4ec5e766448e31dbbbbde  ./packages/bro
 5c2e8b251d63039ce6f0f12b1386ef4ffba6c6a78bc9cd997718284f32c09f26  ./packages/browser-workspace/src/plugin-analysis-v1.ts
 6cbb057b1893b90ef84a7cd1cb7d5e4ff79f393f72d7b61f4be6aca04fa26497  ./packages/browser-workspace/src/plugin-configuration-draft-v1.ts
 a045d16fc3a055c6a95c978534e529f6da8369f50b937f19828b24c3faa9652a  ./packages/browser-workspace/src/plugin-diagnostics-v1.ts
-63beaf8f2b4bd939ead882aefb3d9de1e5e334b163a42388d84ef6f21153304a  ./packages/browser-workspace/src/plugin-erv-v1.ts
+866173bb189fd2310e50a427b42bd84deb9962de8aa13bb15f3fed904d96bbfd  ./packages/browser-workspace/src/plugin-erv-v1.ts
 f8dcc776f05a95a8a3ec33baa198caf397b564d76b4d949df7bce661940b8613  ./packages/browser-workspace/src/plugin-knowledge-v1.ts
 c04f3eb6b558f25608ad6af7d62369d677095243bcac5ba3ee71e9cbe01093f6  ./packages/browser-workspace/src/plugin-setup-v1.ts
 7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b  ./packages/browser-workspace/src/profile-editor-v1.ts
@@ -853,7 +853,7 @@ b5136a4530afd3c7ac51ee8e87b4fc9397e0489816faa89ea7518ce4dd903fc0  ./packages/bro
 1c765a11532fa6fe1d42b0fbfb270fe2cc568f06dbe8f3527ccddf8ebe445532  ./packages/browser-workspace/src/workspace-surfaces-v2.css
 876c97f6035a96c068f9c2347858c19c621b6b1318240af8c5bf513348e3219d  ./packages/browser-workspace/src/workspace-surfaces-v2.ts
 71dd7b88de0497bbb501d32f337c5701216f9dba2b5982fec5dc9d1052bde61d  ./packages/browser-workspace/src/workspace.css
-a80e15d9a8bfd07d3e80725840d39b202e192810c44013ab8c68e42399c200ca  ./packages/browser-workspace/src/workspace.html
+1128e586d4d32cf10610d99136fa934c16a1e8232bff0415dab98d174f21b1ea  ./packages/browser-workspace/src/workspace.html
 72b5f28175673cbc8328d9005a849b8409dadb58a8dce61153c049bd7a46a1c1  ./packages/cks/src/applicability-aware-retrieval-indexed.ts
 187c4a5f5f5c78afe92d737e84aa08061b1cad64ecfb6e14ee84ac6db4398c78  ./packages/cks/src/applicability-aware-retrieval.ts
 b2da58dde3e00766d6c54d52b877b4c32e812382f378d76058993a799563e5f2  ./packages/cks/src/shadow-experience-ablation.ts
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-2a3c550b29469dd723cbfe6c9bca91a8b3f92f4ef697d1c6ac2b40d91b2739d9  ./verification/verification-dag-v2.json
+121a308cd692a241adee5746ec212db83fc5aca031bf2472d0a0165beddb2f58  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
