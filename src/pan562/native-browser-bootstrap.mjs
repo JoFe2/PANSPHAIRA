@@ -32,12 +32,14 @@ function localStock(instanceRoot,identity,sessions){
 function localOffer(instanceRoot,identity,sessions,productRoot,subjectId){
  const config=join(instanceRoot,'workspace-offer-owner-v1.json'),st=lstatSync(config,{throwIfNoEntry:false});if(!st)return {};
  if(!st.isFile()||st.size>4096)throw Error('LOCAL_OFFER_OWNER_DENIED');
- const m=JSON.parse(readProtectedOwnerSecretFileV1(config).toString('utf8'));exact(m,['schemaVersion','tenantId','instanceId','generation']);
+ function sourcePolicy(){const m=JSON.parse(readProtectedOwnerSecretFileV1(config).toString('utf8'));exact(m,['schemaVersion','tenantId','instanceId','generation'],['revokedSourceRefs']);
  if(m.schemaVersion!=='pansphaira.workspace-offer/local-synthetic-v1'||identity.tenantId!=='panskys-zoo-demo'||subjectId!=='owner:local-demo'||!identity.effectiveRights.includes('demo.governed.effect')||m.tenantId!==identity.tenantId||m.instanceId!==identity.instanceId||m.generation!==identity.generation)throw Error('LOCAL_OFFER_OWNER_DENIED');
+ const refs=Object.hasOwn(m,'revokedSourceRefs')?m.revokedSourceRefs:[];if(!Array.isArray(refs)||refs.length>2||refs.some(ref=>!['SYN-REQUEST-01/v1#line-1','SYN-CATALOG-01/v1#SYN-CLIP'].includes(ref)))throw Error('LOCAL_OFFER_OWNER_DENIED');return refs;}
+ sourcePolicy();const checkSources=refs=>{const revoked=sourcePolicy();if(refs.some(ref=>revoked.includes(ref)))throw Error('ADMIN_APPROVAL_SOURCE_STALE');};
  const root=ownedDirectory(join(ownedDirectory(join(productRoot,'local-offer')),'pan453-owned-v2'));
  const deny=()=>{throw Error('ADMIN_ORDER_NOT_ATTACHED');};
  const runtime=createOwnedSyntheticBusinessOperation({root,now:Date.now,explicitOwnerApproval:true,localOfferDraft:true,provider:{readAuthoritativeSnapshot:deny,mutate:deny,readback:deny,reconcile:deny}});
- return {administrationApproval:createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly:true})};
+ return {administrationApproval:createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly:true,checkSources})};
 }
 function localKnowledge(instanceRoot,identity){
  const config=join(instanceRoot,'workspace-knowledge-owner-v1.json'),stat=lstatSync(config,{throwIfNoEntry:false});
