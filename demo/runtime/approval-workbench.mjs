@@ -254,6 +254,13 @@ function validateDecisionReceipt(receipt, proposal) {
   ) throw new Error("OWNER_DECISION_RECEIPT_INVALID_DENIED");
 }
 
+// Only the deciding writer creates this immutable binding, in the same journal replacement
+// as the receipt. Legacy decisions have no entry; reading or reopening never backfills one.
+function decisionEvent(receipt,scopeDigest){
+  assertHex(scopeDigest,'APPROVAL_HISTORY_SCOPE_DENIED');
+  const core={schemaVersion:'pansphaira.approval/decision-event/v1',scopeDigest,decisionDigest:receipt.decisionDigest,receiptDigest:receipt.receiptDigest,ownerDecision:receipt.ownerDecision,decidedAtMs:receipt.decidedAtMs};
+  return {...core,entryId:sha256(canonicalJson(core))};
+}
 function normalizeStore(value) {
   assertExactKeys(
     value,
@@ -278,12 +285,13 @@ function normalizeStore(value) {
   for (const [digest, record] of Object.entries(value.decisions)) {
     assertExactKeys(
       record,
-      ["authority", "receipt"],
+      Object.hasOwn(record,"historyEvent")?["authority","receipt","historyEvent"]:["authority","receipt"],
       "APPROVAL_STORE_INVALID_DENIED",
     );
     const proposal = value.proposals[digest];
     if (proposal === undefined) throw new Error("APPROVAL_STORE_INVALID_DENIED");
     validateDecisionReceipt(record.receipt, proposal);
+    if(Object.hasOwn(record,"historyEvent")&&canonicalJson(record.historyEvent)!==canonicalJson(decisionEvent(record.receipt,record.historyEvent?.scopeDigest)))throw Error("APPROVAL_STORE_INVALID_DENIED");
     if (
       (record.receipt.ownerDecision === "REJECT" && record.authority !== null)
       || (record.receipt.ownerDecision === "APPROVE"
@@ -398,7 +406,7 @@ export class ApprovalWorkbench {
     return proposal;
   }
 
-  async decide({ decisionDigest, ownerDecision, ownerActor }) {
+  async decide({ decisionDigest, ownerDecision, ownerActor, historyScope=null }) {
     assertHex(decisionDigest, "OWNER_DECISION_INVALID_DENIED");
     if (
       ownerActor !== OWNER_ACTOR
@@ -469,7 +477,7 @@ export class ApprovalWorkbench {
         expiresAtMs: decidedAtMs + this.leaseTtlMs,
       })
       : null;
-      this.state.decisions[decisionDigest] = { receipt, authority };
+      this.state.decisions[decisionDigest] = { receipt, authority, ...(historyScope===null?{}:{historyEvent:decisionEvent(receipt,historyScope)}) };
       this.persist();
       return { status: "PASS", decisionReceipt: receipt, authority };
     } finally {

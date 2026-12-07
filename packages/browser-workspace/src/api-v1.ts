@@ -8,6 +8,7 @@ export interface WorkspaceViewApiV1 {
   readonly invoice: () => BrowserErvReadV1 | null;
   readonly openInvoicePanel: () => void;
 }
+export function taskHistoryRegionV1(){const region=document.createElement('section');region.setAttribute('aria-label','Taskverlauf');region.dataset.workspaceTaskHistory='';region.append(text('h3','Taskverlauf'));return region;}
 export function text(tag: string, value: string): HTMLElement {
   const node = document.createElement(tag); node.textContent = value; return node;
 }
