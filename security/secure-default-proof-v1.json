@@ -64,7 +64,7 @@
     {
       "path": "demo/runtime/approval-workbench.mjs",
       "role": "IMPLEMENTATION",
-      "sha256": "7318fce008c552b24133ea77ec6fbe0ca2f77c0a8fdf7ec24996e7d22c5c3b74"
+      "sha256": "f9e4fe12e21d96dc6e7924cf266e408207400d8ea85bd0fdae8ad9a5b7728517"
     },
     {
       "path": "demo/runtime/enforcement-gate.mjs",

@@ -4,9 +4,10 @@ export type WorkspaceAdministrationApprovalReadbackV1=Readonly<{schemaVersion:'p
 function exact(value:unknown,keys:string[]):Record<string,any>{if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)throw Error('ADMIN_SCHEMA_DENIED');const ds=Object.getOwnPropertyDescriptors(value);if(Reflect.ownKeys(ds).some(k=>typeof k!=='string')||JSON.stringify(Object.keys(ds).sort())!==JSON.stringify([...keys].sort())||Object.values(ds).some(d=>!d.enumerable||!('value'in d)))throw Error('ADMIN_SCHEMA_DENIED');return value as Record<string,any>;}
 function hex(value:unknown){return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);}
 export function validateLocalOfferRequestV1(value:unknown){
- const revision=!!value&&Object.hasOwn(value,'controlRevision'),v=exact(value,['schemaVersion','operation','expectedProposalDigest','confirmation','context',...(revision?['controlRevision']:[])]);
+ const revision=!!value&&Object.hasOwn(value,'controlRevision'),v=exact(value,['schemaVersion','operation','expectedProposalDigest','confirmation','context',...(revision?['controlRevision']:[]),...(value&&typeof value==='object'&&'operation' in value&&value.operation==='OFFER_STEP'?['ownerSeq','eventDigest']:[])]);
+ if(v.operation==='OFFER_STEP'&&(!Number.isSafeInteger(v.ownerSeq)||v.ownerSeq<1||!hex(v.eventDigest)))throw Error('ADMIN_SCHEMA_DENIED');
  if(revision&&(!Number.isSafeInteger(v.controlRevision)||v.controlRevision<0))throw Error('ADMIN_SCHEMA_DENIED');
- const confirmations:Record<string,string|null>={READ:null,PREPARE:null,CURRENT:null,HISTORY:null,PAUSE:'PAUSE_NEW_ACTIONS',RESUME:'RESUME_NEW_ACTIONS',SAVE:'CONFIRM_EXACT_LOCAL_OFFER_LINE',REJECT:'REJECT_EXACT_LOCAL_OFFER_LINE'};
+ const confirmations:Record<string,string|null>={READ:null,PREPARE:null,CURRENT:null,HISTORY:null,OFFER_STEP:null,REQUEST_SOURCE:null,CATALOG_SOURCE:null,PAUSE:'PAUSE_NEW_ACTIONS',RESUME:'RESUME_NEW_ACTIONS',SAVE:'CONFIRM_EXACT_LOCAL_OFFER_LINE',REJECT:'REJECT_EXACT_LOCAL_OFFER_LINE'};
  if(v.schemaVersion!=='pansphaira.workspace-administration/local-offer-request/v1'||!Object.hasOwn(confirmations,v.operation)||v.confirmation!==confirmations[v.operation]||(['READ','PREPARE'].includes(v.operation)?v.expectedProposalDigest!==null:!hex(v.expectedProposalDigest)))throw Error('ADMIN_SCHEMA_DENIED');
  validateWorkspaceContextVerifyV1(v.context);return v;
 }
