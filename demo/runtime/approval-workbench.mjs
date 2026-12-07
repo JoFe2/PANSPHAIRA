@@ -18,6 +18,7 @@ import {
   validateAuthoritativeApprovalSnapshot,
 } from "./authoritative-approval-snapshot.mjs";
 
+import {offerOnly,localOfferContract} from './authoritative-approval-snapshot.mjs';
 const STORE_SCHEMA = "chimpmaera.demo/approval-workbench-store/v2";
 const PROPOSAL_SCHEMA = "chimpmaera.demo/approval-proposal/v2";
 const RECEIPT_SCHEMA = "chimpmaera.demo/owner-decision-receipt/v2";
@@ -66,16 +67,16 @@ function validateEscalationDecision(decision) {
     "requestKind",
     "schemaVersion",
   ], "OWNER_ESCALATION_DECISION_INVALID_DENIED");
+  const offer=offerOnly(decision.action);if(offer)localOfferContract().checkOffer(decision.action);
   if (
     decision.schemaVersion !== "chimpmaera.demo/admin-ai-decision/v4"
     || decision.actor !== "agent:admin-ai-poc"
-    || decision.requestKind !== "SYNTHETIC_DOLIBARR_ORDER_CREATE"
+    || decision.requestKind !== (offer?"LOCAL_SYNTHETIC_OFFER_LINE":"SYNTHETIC_DOLIBARR_ORDER_CREATE")
     || decision.outcome !== "OWNER_ESCALATION"
     || canonicalJson(decision.reasonCodes)
-      !== canonicalJson(["POLICY_ORDER_REQUIRES_OWNER"])
+      !== canonicalJson([offer?"LOCAL_OFFER_REQUIRES_OWNER":"POLICY_ORDER_REQUIRES_OWNER"])
     || decision.authority !== null
-    || decision.action?.scope?.provider !== "dolibarr"
-    || decision.action?.scope?.entity !== "Order"
+    || (!offer&&(decision.action?.scope?.provider !== "dolibarr" || decision.action?.scope?.entity !== "Order"))
     || decision.policyId !== "admin-ai-poc-policy-v1"
     || !Number.isSafeInteger(decision.policyGeneration)
     || decision.policyGeneration < 1
@@ -161,7 +162,7 @@ function validateProposal(proposal) {
     || proposal.profileId !== "SAFE_GUIDED"
     || proposal.policyId !== "admin-ai-poc-policy-v1"
     || proposal.requester !== APPROVAL_REQUESTER
-    || proposal.purpose !== APPROVAL_PURPOSE
+    || proposal.purpose !== (offerOnly(proposal.action)?localOfferContract().offerPurpose:APPROVAL_PURPOSE)
     || !Number.isSafeInteger(proposal.policyGeneration)
     || proposal.policyGeneration < 1
     || typeof proposal.profileGeneration !== "string"

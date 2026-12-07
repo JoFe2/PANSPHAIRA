@@ -1,5 +1,11 @@
 import { canonicalJson, sha256 } from "./enforcement-gate.mjs";
 
+import { createRequire } from 'node:module';
+const requireLocal = createRequire(import.meta.url);
+export function offerOnly(action) { return action?.scope?.provider === 'local-offer-draft'; }
+// Repository-only extension. Ordinary packaged Order/Contact paths never resolve it.
+// A missing extension on an explicit offer path is a denial, not an Order fallback.
+export function localOfferContract() { return requireLocal('../../src/pan704/local-offer-line-v1.mjs'); }
 export const APPROVAL_SNAPSHOT_SCHEMA =
   "chimpmaera.demo/authoritative-approval-snapshot/v1";
 export const BUSINESS_DIFF_SCHEMA = "chimpmaera.demo/business-diff/v2";
@@ -104,6 +110,7 @@ export function createAuthoritativeApprovalSnapshot(action, records) {
 }
 
 export function validateAuthoritativeApprovalSnapshot(snapshot, action) {
+  if(offerOnly(action)){if(canonicalJson(snapshot)!==canonicalJson(localOfferContract().offerSnapshot(action,snapshot?.matches)))throw Error('OFFER_SNAPSHOT_DENIED');return snapshot;}
   const code = "APPROVAL_SNAPSHOT_INVALID_DENIED";
   assertAction(action, code);
   exactKeys(snapshot, [
@@ -184,6 +191,7 @@ export function deriveAuthoritativeBusinessDiff(action, snapshot, policy) {
     || policy.generation < 1
   ) fail("APPROVAL_DIFF_POLICY_INVALID_DENIED");
   assertHex(policy.digest, "APPROVAL_DIFF_POLICY_INVALID_DENIED");
+  if(offerOnly(action))return localOfferContract().offerDiff(action,snapshot,policy);
   return {
     schemaVersion: BUSINESS_DIFF_SCHEMA,
     summary: "Create one synthetic Dolibarr sales order if absent.",

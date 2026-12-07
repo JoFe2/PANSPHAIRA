@@ -11,11 +11,12 @@ function assertExactKeys(value, expected, code) {
 }
 export function validateAdminAiPocPolicy(policy) {
   assertExactKeys(policy, ["policyId", "rules", "schemaVersion"], "ADMIN_AI_POLICY_INVALID_DENIED");
+  const offer=policy.schemaVersion==='pansphaira.demo/local-offer-enabled-policy/v1';
   if (
-    policy.schemaVersion !== "chimpmaera.demo/admin-ai-poc-policy/v1"
+    (!offer&&policy.schemaVersion !== "chimpmaera.demo/admin-ai-poc-policy/v1")
     || policy.policyId !== "admin-ai-poc-policy-v1"
     || !Array.isArray(policy.rules)
-    || policy.rules.length !== 3
+    || policy.rules.length !== (offer?4:3)
   ) throw new Error("ADMIN_AI_POLICY_INVALID_DENIED");
   const expected = [
     [
@@ -28,6 +29,7 @@ export function validateAdminAiPocPolicy(policy) {
       "OWNER_ESCALATION",
       "POLICY_ORDER_REQUIRES_OWNER",
     ],
+    ...(offer?[['LOCAL_SYNTHETIC_OFFER_LINE','OWNER_ESCALATION','LOCAL_OFFER_REQUIRES_OWNER']]:[]),
     ["*", "DENY", "POLICY_REQUEST_NOT_ALLOWED"],
   ];
   for (const [index, rule] of policy.rules.entries()) {

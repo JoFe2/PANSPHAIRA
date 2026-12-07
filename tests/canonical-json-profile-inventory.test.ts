@@ -1070,7 +1070,23 @@ Object.freeze({
   "toSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
   "reason": "Register the separately pinned v2 preview recipient with its existing owners. Preserve the v1 source obligations and exclude the new pair from the legacy runnable payload."
 }),
-  ]);
+  Object.freeze({
+  "migrationId": "PAN798-LOCAL-OFFER/INTEGRITY-GENERATOR/V117",
+  "path": "scripts/refresh-integrity-data.mjs",
+  "profileVersion": 117,
+  "fromSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
+  "toSha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+  "reason": "Bind the repository-only local offer inputs to their existing bound business-task owner, preserving shell membership and transitive verification."
+}),
+  Object.freeze({
+  "migrationId": "PAN798-LOCAL-OFFER/GATE-PROFILE/V11",
+  "path": "demo/runtime/enforcement-gate.mjs",
+  "profileVersion": 11,
+  "fromSha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea",
+  "toSha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35",
+  "reason": "Bind the exact reviewed local offer approval, scope and readback routing bytes; ordinary operations do not resolve the optional offer contract."
+}),
+]);
 
 const REQUIRED_DIMENSIONS = ["valid", "invalid", "unicode", "number"] as const;
 const CLASSIFICATIONS = new Set(["implementation", "alias", "wrapper"]);
@@ -1082,17 +1098,17 @@ const CLASSIFICATIONS = new Set(["implementation", "alias", "wrapper"]);
  * sites) are historical hints only — the fresh mechanical scan supersedes them.
  */
 const EXPECTED_COUNTS = {
-  "filesScanned": 1320,
+  "filesScanned": 1321,
   "declarationSites": 37,
   "declarationFiles": 37,
-  "importSites": 355,
-  "importFiles": 354,
+  "importSites": 356,
+  "importFiles": 355,
   "reexportSites": 7,
   "similarShapeSites": 30,
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2890,"uniquePaths":2890,"duplicatePaths":0} as const;
+const EXPECTED_LEDGER = {"entries":2892,"uniquePaths":2892,"duplicatePaths":0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 
@@ -1815,6 +1831,8 @@ test("fresh mechanical scan reproduces the census counts on admitted Main", () =
   const scan = getScan();
   const ledger = getLedger();
   assert.equal(scan.filesScanned, EXPECTED_COUNTS.filesScanned);
+  assert.deepEqual(scan.importFileList.filter(file => ownerOf(file) === "pan704"), ["src/pan704/local-offer-line-v1.mjs"]);
+  assert.deepEqual(scan.importFilesByOwner.get("pan704"), { sites: 1, files: 1 });
   const life06SourcePaths = [
     ...["module-lifecycle-descriptor", "module-lifecycle-check", "qualified-retained-module"].map(name => `src/pan466/${name}.mjs`),
     "scripts/run-pan466-native-qualification.mjs",
@@ -1882,7 +1900,7 @@ test("all admitted pinned profiles keep their immutable digest or exact version 
 test("integrity generator migration chain preserves immutable admitted and reviewed obligations", () => {
   const base = loadBaseObligations();
   const migrations = PROFILE_VERSION_MIGRATIONS.filter(({ path: file }) => file === "scripts/refresh-integrity-data.mjs");
-  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]);
+  assert.deepEqual(migrations.map(({ profileVersion }) => profileVersion), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117]);
   const baseDigest = base.pinnedProfiles.find(({ path: file }) => file === migrations[0]?.path)?.sha256;
   assert.equal(baseDigest, base.byteObligations.find(({ path: file }) => file === migrations[0]?.path)?.sha256);
   let previousDigest = baseDigest;
