@@ -89,6 +89,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
       const kinds:Record<string,string>={PAN597_DOCUMENT_RENDERED:'Darstellungsquittung des Zielbrowsers',PAN597_DOCUMENT_ACCEPTED:'Annahme durch die Zielfläche',PAN546_PREVIEW_VALIDATED:'Validierung der Vorschau'};
       if(proof.present===true&&typeof proof.proofRef==='string'&&/^context-proof:[a-f0-9]{64}$/.test(proof.proofRef)&&Object.hasOwn(kinds,String(proof.issuerKind))){const label=kinds[String(proof.issuerKind)]!,ref=proof.proofRef;if(live())fence.render(n,()=>proofReport.replaceChildren(text('span',label),document.createTextNode(' · '),text('code',ref)));}
       else if(proof.present===false&&proof.reason==='NO_PROOF_ATTACHED_TO_SELECTED_STEP'){if(live())fence.render(n,()=>{proofReport.textContent='Kein Zielbeleg an diesem Schritt aufgezeichnet.';});}
+      else if(proof.present===false&&proof.reason==='REFERENCED_PROOF_UNAVAILABLE'){if(live())fence.render(n,()=>{proofReport.textContent='Dieser Schritt verweist auf einen Zielbeleg. Das Original ist beim Lesen nicht verfügbar.';});}
       else throw Error('DETAIL_UNAVAILABLE');
      }catch{if(live())fence.render(n,()=>{proofReport.textContent='Schrittbeleg nicht verfügbar.';});}
     },{once:true});

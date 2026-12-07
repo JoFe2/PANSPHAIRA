@@ -11609,7 +11609,7 @@
         {
           "path": "src/pan548/native-context-checkpoints-v1.mjs",
           "role": "SECURITY",
-          "sha256": "5a42b0b9b23be9b6e7f25454477df75defd596a5da54627ec4b11e3073fb5534"
+          "sha256": "9411cd3e8c4ec197276ad0af079d4333e9e2d7e8f3cc99ef91cdbb7eee22854b"
         },
         {
           "path": "src/pan548/native-context-projection-v1.mjs",
@@ -11907,7 +11907,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.ts",
           "role": "SOURCE",
-          "sha256": "5a0ea2cc5a046c2711ca1723c656ce0b996887302db8cded847d745b8d3643e7"
+          "sha256": "7268a4868811f8bd24e869e34225b5d95ce27bff5e47d1b968563a61b7a554b4"
         },
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.css",
@@ -11937,7 +11937,7 @@
         {
           "path": "tests/pan607/browser-context-projection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "45af57783daefa699f3bae85e68cf75d2c2e287b051c6f177ed64deba21e7960"
+          "sha256": "a0b5eb2d7c8db812e466e2bfa8a66ed0e5b8cdf151ce1a5b02ebd836f51ca1f1"
         },
         {
           "path": "tests/pan607/registration.test.mjs",
