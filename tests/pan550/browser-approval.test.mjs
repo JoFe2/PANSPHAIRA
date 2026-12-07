@@ -5,6 +5,16 @@ async function approve(f){await f.page.locator('#pan550-proposal-confirmation').
 async function execute(f){await f.page.locator('#pan550-effect-confirmation').check();await f.page.getByRole('button',{name:'Signierten lokalen Auftrag genau einmal ausführen',exact:true}).click();await f.page.locator('[data-approval-state="OUTCOME_UNCONFIRMED"]').waitFor();}
 async function reread(f,phase){await f.page.getByRole('button',{name:'Freigabe und persistiertes Fachziel unabhängig lesen',exact:true}).click();await f.page.locator('[data-approval-state="'+phase+'"]').waitFor();}
 
+test('702 inspect the recorded proposal source before approval and after a regular reload',async()=>{
+ const f=await browserFixture550({approval:true});try{
+  await prepare(f);const proposals=JSON.parse(readFileSync(f.approvalRuntime.workbench.receiptPath,'utf8')).proposals;const [proposal]=Object.values(proposals);assert.equal(Object.keys(proposals).length,1);
+  for(const reload of [false,true]){if(reload){await f.page.reload();await f.page.locator('[data-approval-state="PENDING"]').waitFor();}
+   const field=card(f).locator('details').filter({has:f.page.getByText('Quelle des Vorschlags prüfen',{exact:true})});assert.equal(await field.count(),1,'the pending proposal has an inspectable source, not only the current target digest');const summary=field.locator('summary');const calls=f.requests.length;await summary.focus();await summary.press('Enter');
+   assert.equal(await field.getByText(proposal.snapshotDigest,{exact:true}).isVisible(),true);assert.equal(await field.getByText(proposal.businessDiff.priorState.snapshotVersion,{exact:true}).isVisible(),true);assert.equal(await field.getByText(proposal.businessDiff.policy.id,{exact:true}).isVisible(),true);assert.equal(f.requests.length,calls);assert.equal(await f.page.locator('#pan550-proposal-confirmation').isChecked(),false);
+  }
+  assert.equal(f.counts.mutations,0);assert.equal(existsSync(f.orderTarget),false);assert.equal(Object.keys(f.approvalRuntime.workbench.state.decisions).length,0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('REC-03 unconfirmed browser rejection allows a real reread but not another attempt',async()=>{
  const f=await browserFixture550({approval:true});
  try{
