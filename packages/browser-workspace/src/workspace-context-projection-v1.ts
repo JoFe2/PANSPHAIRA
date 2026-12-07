@@ -1,4 +1,4 @@
-import {text} from './api-v1.js';
+import {text,taskHistoryRegionV1} from './api-v1.js';
 import {canonicalJson} from '../../contracts/src/canonical-json.js';
 import type {createWorkspaceContextSelectionV1} from './context-selection-v1.js';
 import {contextProjectionRecordV1,verifyNativeContextSnapshotV1,verifyNativeContextPreparedV1,verifyNativeContextCheckpointPhaseV1,verifyNativeRulesContextV1} from '../../contracts/src/workspace-context-projection-v1.js';
@@ -18,12 +18,12 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions,status);o.container.append(root);
  let generation=0,busy=false,closed=false,prepared:Record<string,unknown>|null=null,lastSnapshot:Record<string,unknown>|null=null,phase='READY',requestPhase='READY',cursor=0,previous:string|null=null,privacyRevoked=false;let retentionTimer:ReturnType<typeof setTimeout>|null=null;
  const live=()=>!closed&&!o.signal.aborted&&root.isConnected;
- const recorder=document.createElement('section'), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul'), sequences=document.createElement('select');
- recorder.setAttribute('aria-label','Taskverlauf');mode.setAttribute('aria-live','polite');
+ const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul'), sequences=document.createElement('select');
+ mode.setAttribute('aria-live','polite');
  const load=text('button','LIVE laden') as HTMLButtonElement,seek=text('button','Historie lesen') as HTMLButtonElement;
  const play=text('button','Historie abspielen') as HTMLButtonElement,halt=text('button','Wiedergabe stoppen') as HTMLButtonElement,playStatus=text('span','');playStatus.setAttribute('role','status');playStatus.setAttribute('aria-label','Wiedergabestatus');
  play.type=halt.type=load.type=seek.type='button';const seqLabel=text('label','Aufgezeichnete Ownersequenz');seqLabel.append(sequences);
- recorder.append(text('h3','Taskverlauf'),mode,load,seqLabel,seek,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
+ recorder.append(mode,load,seqLabel,seek,play,halt,playStatus,rows);const stepView=document.createElement('details');recorder.append(stepView);root.append(recorder);
  let scope='',loading=false,pendingHistory=0,playback:symbol|null=null,timer:ReturnType<typeof setTimeout>|undefined;
  function cancelPlayback(){playback=null;clearTimeout(timer);playStatus.textContent='';}
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
