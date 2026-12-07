@@ -835,7 +835,7 @@ ea92ee7b785b6863e5f0794c0419593fbd603186eea2fbb96737d381a950ac58  ./packages/bro
 46cd7df3495fc3c6f927c19c8e023258a1b119bf9693dc856e7da1e1c4f1a2c7  ./packages/browser-workspace/src/workspace-bootstrap-v1.ts
 be86327c769962bfa1344b2d2d18e45a4276a2c6f10089767370af302f781543  ./packages/browser-workspace/src/workspace-browser-pairing-v1.ts
 5855d0caa2585aa90d33668f830bef315efe2eba6419d387b36f9922233e251c  ./packages/browser-workspace/src/workspace-context-projection-v1.css
-5a0ea2cc5a046c2711ca1723c656ce0b996887302db8cded847d745b8d3643e7  ./packages/browser-workspace/src/workspace-context-projection-v1.ts
+7268a4868811f8bd24e869e34225b5d95ce27bff5e47d1b968563a61b7a554b4  ./packages/browser-workspace/src/workspace-context-projection-v1.ts
 0834afe3f3ede90f6c09ff87b176ed351fc4598c17e8437f6f35c67b44f01ae5  ./packages/browser-workspace/src/workspace-dirty-draft-v1.ts
 14910c475eca943e7b0fd11722701ef60272dd5f89161991fe7efb5358d1cfa7  ./packages/browser-workspace/src/workspace-invocations-v1.css
 f3a2b924087ecd4ecd09909e2c812a1a27968ef200dd13490a1818a64b2ce91c  ./packages/browser-workspace/src/workspace-invocations-v1.ts
@@ -1509,7 +1509,7 @@ a6229a7540535fd080884cf9686cdf0bbca2904e6da021466e64c7a60a07ae2e  ./src/pan546/n
 97e61875d7512023cafa6b05acbd18344bde013aaa2ecbe43e2388fca7484267  ./src/pan548/model-free-final-text-v1.mjs
 be22d1b52b39369ec94d43b8802716bcf73e492c9d0e4a2e01b0a828a424f1a8  ./src/pan548/native-action-anchor-projection-v1.mjs
 818da8e5160ed8bca5e1e177d3470eb0a5ebca86e527e92938cf5982aa48f443  ./src/pan548/native-agent-run.mjs
-5a42b0b9b23be9b6e7f25454477df75defd596a5da54627ec4b11e3073fb5534  ./src/pan548/native-context-checkpoints-v1.mjs
+9411cd3e8c4ec197276ad0af079d4333e9e2d7e8f3cc99ef91cdbb7eee22854b  ./src/pan548/native-context-checkpoints-v1.mjs
 bee7912a8add70d06ee98113ae28af6f03a8039279abdc0c446684a4c32fb1b9  ./src/pan548/native-context-journal-v1.mjs
 d53f5112798bcc60e029263810197f969b08a3c7f8e1190e61c541858f1187ec  ./src/pan548/native-context-projection-v1.mjs
 7d6cfd67d59435429cfffda6192d513a251df37246ddec7e0e12e625676693d2  ./src/pan548/native-context-projection-v2.mjs
@@ -2612,7 +2612,7 @@ b5b456459efc369457a99951af8bd9f9a2f5e55cd9dfd5842b0d2c9d15fd0d25  ./tests/pan604
 60367c9c05aad9effeffedfcafd7120bb4280321e6fd05b5257f26bdd8ab7049  ./tests/pan604/native-event-transport.test.mjs
 d59df68393ea97307a221a781757e406f88878722b6362387d1fff258f1b62e3  ./tests/pan604/readonly-event-source.test.mjs
 2d83159d3a4e9f75773620fa87d2e6c9d83cffd44159da65b272f9f6776b8eb9  ./tests/pan604/registration.test.mjs
-45af57783daefa699f3bae85e68cf75d2c2e287b051c6f177ed64deba21e7960  ./tests/pan607/browser-context-projection.test.mjs
+a0b5eb2d7c8db812e466e2bfa8a66ed0e5b8cdf151ce1a5b02ebd836f51ca1f1  ./tests/pan607/browser-context-projection.test.mjs
 eeb62647cbc8f61554bcd772fd8e93b08c11ef20f85581089247161d78872fb3  ./tests/pan607/ks321-local-preview.test.mjs
 61c60835ed95639e41acf25d5936dbaadb1a2f1bc14e143e33301510ad065f4b  ./tests/pan607/native-checkpoints.test.mjs
 71a63b3280a5eeb4bb32edbf3c712e8d63bddb4301ee597295182ec15b8956e7  ./tests/pan607/native-context-projection.test.mjs
@@ -2886,5 +2886,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-230544d2e790aa164fe48dff9eca7bc5c23f8ea4172f76ec54110452159d6d20  ./verification/verification-dag-v2.json
+99d287d34c8c27fae4211e3258f9f228e6fdb5825f8c3d671b1cc109497579da  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

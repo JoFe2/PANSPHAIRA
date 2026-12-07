@@ -80,7 +80,13 @@ export function createNativeUiContextCheckpointsV1({sessions,tasks,t,j,contextSe
   read(headers,value){if(value?.schemaVersion==='pansphaira.workspace-context-projection/current-control-request/v1')return transaction(()=>{
    recordedEvent(headers,value);return {schemaVersion:'pansphaira.workspace-context-projection/current-control/v1',eventDigest:value.eventDigest,control:j.controlRead(headers)};
   });if(value?.schemaVersion==='pansphaira.workspace-context-projection/step-proof-request/v1')return transaction(()=>{
-   const e=recordedEvent(headers,value),ref=e.payload.proofRef,p=ref===null?null:j.resolveProofInCurrentPrivacySnapshot(headers,e.taskId,ref);
+   const e=recordedEvent(headers,value),ref=e.payload.proofRef;let p=null;
+   if(ref!==null){try{p=j.resolveProofInCurrentPrivacySnapshot(headers,e.taskId,ref);}catch(error){
+    // Only a missing row for this signed, authorized reference has a displayable absence.
+    // Foreign scope, retired rights, altered bytes or a different task still deny the read.
+    if(error.message!=='CONTEXT_PROOF_SCOPE_DENIED'||db.prepare('SELECT 1 FROM workspace_ui_context_proofs_v1 WHERE proof_id=?').get(ref))throw error;
+    return {schemaVersion:'pansphaira.workspace-context-projection/step-proof/v1',eventDigest:value.eventDigest,proof:{present:false,reason:'REFERENCED_PROOF_UNAVAILABLE'}};
+   }}
    return {schemaVersion:'pansphaira.workspace-context-projection/step-proof/v1',eventDigest:value.eventDigest,proof:p?{present:true,proofRef:p.proofId,issuerKind:p.kind}:{present:false,reason:'NO_PROOF_ATTACHED_TO_SELECTED_STEP'}};
   });if(value?.schemaVersion==='pansphaira.workspace-context-projection/causal-summary-request/v1')return transaction(()=>causalSummary(headers,value));if(value?.schemaVersion==='pansphaira.workspace-context-projection/preview-sizes-request/v1')return transaction(()=>previewSizes(headers,value));const c=uiTaskClosedV2(value,['schemaVersion','requestId'],'CONTEXT_CHECKPOINT_READ_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/checkpoint-read/v1')throw Error('CONTEXT_CHECKPOINT_READ_DENIED');return readback(headers,c.requestId);},
  });return owner;

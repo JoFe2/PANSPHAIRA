@@ -92,6 +92,15 @@ test('701 inspect the selected document step proof, not a later rendering receip
   assert.deepEqual(posts,Array(6).fill('/t/tenant-a/workspace/context-projection/read'));assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('701 missing original receipt is not replaced by an earlier acceptance or the current task',async()=>{
+ const f=await fixture();try{await showDocumentInSecondSurface(f);const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  const read=async(op,label)=>{const [r]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op)),rec.getByRole('button',{name:label,exact:true}).click()]);return r;};
+  const head=JSON.parse((await (await read('snapshot','LIVE laden')).json()).snapshotBytes);await rec.getByText('LIVE',{exact:true}).waitFor();const ack=head.events.find(e=>e.kind==='TARGET_RENDERED'&&e.taskId.startsWith('display:'));assert.ok(ack.payload.proofRef);await seq.selectOption(String(ack.seq));await read('read','Historie lesen');await rec.getByText('HISTORIE · Sequenz '+ack.seq,{exact:true}).waitFor();
+  const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(join(f.root,'native-ui-displays-v2/resource-budget.sqlite'));try{assert.equal(db.prepare('DELETE FROM workspace_ui_context_proofs_v1 WHERE proof_id=?').run(ack.payload.proofRef).changes,1);assert.ok(db.prepare("SELECT 1 FROM workspace_ui_context_proofs_v1 WHERE task_id=? AND kind='PAN597_DOCUMENT_ACCEPTED'").get(ack.taskId));}finally{db.close();}
+  const business=f.business(),profile=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
+  const r=await read('read','Beleg für diesen Schritt lesen');assert.equal(r.status(),200,'a verified step with an unavailable reference must be distinct from an unauthorized step');const d=await r.json();assert.equal(d.eventDigest,ack.eventDigest);assert.deepEqual(d.proof,{present:false,reason:'REFERENCED_PROOF_UNAVAILABLE'});await rec.getByText('Dieser Schritt verweist auf einen Zielbeleg. Das Original ist beim Lesen nicht verfügbar.',{exact:true}).waitFor();assert.equal(await rec.locator('code').count(),0);assert.deepEqual(posts,['/t/tenant-a/workspace/context-projection/read']);assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('701 historical inspection shows RUNNING only after explicit native owner resume',async()=>{
  const f=await nativeViewBrowserFixture546({surfaces:true,subjectId:'synthetic:erv-reviewer'});try{
   const {createNativeWorkspaceUiTaskProjectionV2,nativeWorkspaceUiTaskOwnerConnectionV2}=await import('../../src/pan548/native-ui-task-projection-v2.mjs');
