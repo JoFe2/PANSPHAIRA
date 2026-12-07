@@ -11,6 +11,13 @@ test("PAN528 non-admin browser requests a bound native abort without claiming ch
     const abort = f.page.getByRole("button", { name: "Abort starter", exact: true });
     assert.equal(await abort.count(), 1, "PAN528_OPERABLE_BOUND_ABORT_REQUIRED: native abort alone is not a browser action");
     const native = f.guidance.nativeOwner("tenant-a");
+    // Hold only the real owner observation of child close, not the abort acknowledgement.
+    let releaseClose;const heldClose=new Promise(ok=>releaseClose=ok);
+    await f.page.route('**/guided/status',async route=>{
+      const response=await f.page.context().request.get(route.request().url(),{ignoreHTTPSErrors:true});
+      const state=await response.json();if(state.abortAcknowledged&&state.childCompleted&&state.status==='OUTCOME_UNKNOWN')await heldClose;
+      await route.fulfill({response});
+    });
     const started = f.page.waitForResponse(r => r.url().endsWith("/guided/command") && r.request().postDataJSON().action === "RUN_STARTER");
     await f.page.getByRole("button", { name: "Run starter", exact: true }).click();
     assert.equal((await started).status(), 200);
@@ -18,7 +25,7 @@ test("PAN528 non-admin browser requests a bound native abort without claiming ch
     await f.page.waitForFunction(()=>!document.getElementById('abort-starter').disabled);await assertStarterControls(f.page,{run:[true,/already|under way/i],abort:[false,/request/i],reset:[true,/still unknown/i]});
     await abort.press('Enter'); const acknowledged = await response; assert.equal(acknowledged.status(), 200);
     const ack = await acknowledged.json(); assert.equal(ack.abortAcknowledged, true); assert.equal(ack.childCompleted, false); assert.equal(ack.status, "OUTCOME_UNKNOWN");
-    await f.page.waitForFunction(()=>document.getElementById('abort-reason')?.textContent.includes('acknowledged'));await assertStarterControls(f.page,{run:[true,/already|under way/i],abort:[true,/acknowledged.*not.*completion/i],reset:[true,/still unknown/i]});
+    await f.page.waitForFunction(()=>document.getElementById('abort-reason')?.textContent.includes('acknowledged'));await assertStarterControls(f.page,{run:[true,/^The starter is already under way\. Use Refresh status\.$/],abort:[true,/^Abort acknowledged; this is not confirmation of completion\. Use Refresh status\.$/],reset:[true,/^The business effect is still unknown\. Use Refresh status; do not start or reset the operation again\.$/]});releaseClose();
     await native.owner.waitForChildCompletion();
     await f.page.getByRole("button", { name: "Refresh status", exact: true }).click();
     await f.page.waitForFunction(() => document.getElementById("progress").textContent.includes("unresolved"));
@@ -26,7 +33,7 @@ test("PAN528 non-admin browser requests a bound native abort without claiming ch
     assert.match(await f.page.getByTestId("native-starter-result").innerText(), /OUTCOME_UNKNOWN/, "PAN528_ABORT_EVIDENCE_REQUIRED: an aborted real dispatch must not still say Not run");
     assert.equal(await f.page.getByTestId("technical-first-value-ms").innerText(), "Not measured");
     assert.equal(await f.page.getByRole("button", { name: "Reset own starter", exact: true }).isDisabled(), true);
-    await f.page.waitForFunction(()=>document.getElementById('abort-reason').textContent.includes('finished'));await assertStarterControls(f.page,{run:[true,/effect.*unknown/i],abort:[true,/finished/i],reset:[true,/still unknown/i]});
+    await f.page.waitForFunction(()=>document.getElementById('abort-reason').textContent.includes('finished'));await assertStarterControls(f.page,{run:[true,/^The business effect is unknown\. Use Refresh status\.$/],abort:[true,/^The child process has finished\. There is nothing to abort\.$/],reset:[true,/^The business effect is still unknown\. Use Refresh status; do not start or reset the operation again\.$/]});
     const reason="The business effect is still unknown. Use Refresh status; do not start or reset the operation again.";
     const commands=[];const track=r=>{if(r.url().endsWith('/guided/command'))commands.push(r.method());};f.page.on('request',track);
     const reset=f.page.getByRole('button',{name:'Reset own starter',exact:true});const ax=await f.page.context().newCDPSession(f.page);const tree=await ax.send('Accessibility.getFullAXTree');await ax.detach();assert.equal(tree.nodes.find(n=>n.role?.value==='button'&&n.name?.value==='Reset own starter')?.description?.value,reason,'disabled reset must expose its current reason');assert.ok(await f.page.getByText(reason,{exact:true}).isVisible());assert.ok(await reset.isDisabled());const refresh=f.page.getByRole('button',{name:'Refresh status',exact:true});await refresh.focus();assert.ok(await refresh.evaluate(e=>document.activeElement===e));assert.deepEqual(commands,[]);f.page.off('request',track);

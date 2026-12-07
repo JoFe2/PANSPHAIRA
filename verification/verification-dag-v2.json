@@ -9809,7 +9809,7 @@
         {
           "path": "tests/pan528/guided-abort-browser.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "5631590be1b02cf1e6100473585ce8504168310849bbbc6874146d05307e370c"
+          "sha256": "5fcb9d82c4f18441372bde4a6edf220649c6cede85498c98696eb52ed20e71c6"
         },
         {
           "path": "tests/pan528/guided-abort-native.test.mjs",
