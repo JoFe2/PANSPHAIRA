@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "c00cd28231253e5b3962a3651292e99a3fae44ad7b38a5e079061957447cdfcd"
+        "sha256": "9bf9dd9c88daaa293da232804066e5488dd2c848ebe344c23486d439ba060bcf"
       }
     ]
   },
@@ -1027,6 +1027,22 @@
       "fromSha256": "f15b40d069506770649f99f96c25a3f40ca8bbe78512c9201e3e6ae70a24fa60",
       "toSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
       "reason": "Register the separately pinned v2 preview recipient with its existing owners. Preserve the v1 source obligations and exclude the new pair from the legacy runnable payload."
+    },
+    {
+      "migrationId": "PAN798-LOCAL-OFFER/INTEGRITY-GENERATOR/V117",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 117,
+      "fromSha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
+      "toSha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+      "reason": "Bind the repository-only local offer inputs to their existing bound business-task owner, preserving shell membership and transitive verification."
+    },
+    {
+      "migrationId": "PAN798-LOCAL-OFFER/GATE-PROFILE/V11",
+      "path": "demo/runtime/enforcement-gate.mjs",
+      "profileVersion": 11,
+      "fromSha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea",
+      "toSha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35",
+      "reason": "Bind the exact reviewed local offer approval, scope and readback routing bytes; ordinary operations do not resolve the optional offer contract."
     }
   ],
   "scanScope": {
@@ -1069,24 +1085,24 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1320,
+    "filesScanned": 1321,
     "declarationSites": 37,
     "declarationFiles": 37,
-    "importSites": 355,
-    "importFiles": 354,
+    "importSites": 356,
+    "importFiles": 355,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2890,
-    "ledgerUniquePaths": 2890
+    "ledgerEntries": 2892,
+    "ledgerUniquePaths": 2892
   },
   "profiles": [
     {
       "file": "demo/runtime/enforcement-gate.mjs",
-      "line": 30,
+      "line": 31,
       "classification": "implementation",
       "owner": "demo",
       "pinned": true,
-      "sha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea"
+      "sha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35"
     },
     {
       "file": "packages/contracts/src/asf-synthetic-lifecycle-harness.ts",
@@ -1150,7 +1166,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b"
+      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1646,6 +1662,11 @@
       "importFiles": 3
     },
     {
+      "owner": "pan704",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
       "owner": "procurement-434",
       "importSites": 3,
       "importFiles": 3
@@ -1896,7 +1917,7 @@
   "byteObligations": [
     {
       "path": "demo/runtime/enforcement-gate.mjs",
-      "sha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea",
+      "sha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35",
       "basis": "profile-version-migration"
     },
     {
@@ -1961,7 +1982,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "972c8975f5272751b936fc8684e328b930ac1aaccb813bdbd2c70b406f1cda2b",
+      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
       "basis": "profile-version-migration"
     },
     {
