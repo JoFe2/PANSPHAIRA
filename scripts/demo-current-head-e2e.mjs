@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { spawn, spawnSync } from "node:child_process";
+import {setTimeout as delay} from "node:timers/promises";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -826,6 +827,89 @@ function assertReadback(readback, bindings) {
   }
 }
 
+// Host-only cgroup v2 observation; the workload has no access to the Docker socket.
+export function projectCounters(project, services, list, read) {
+  if (!/^pansphaira-e2e-[1-9]\d{0,19}-[1-9]\d{0,5}$/.test(project)) throw Error('USAGE_PROJECT_INVALID');
+  let lines;
+  try { lines=list(project).trim(); } catch { throw Error('USAGE_LIST_FAILED'); }
+  const counters=new Map(), seen=new Set();
+  for(const line of lines ? lines.split('\n') : []) {
+    const [id,owner,service,...extra]=line.split('|');
+    if(owner!==project || extra.length || !/^[0-9a-f]{64}$/.test(id) || !services.includes(service) || seen.has(service) || counters.has(id)) throw Error('USAGE_MEMBERSHIP_INVALID');
+    seen.add(service);
+    // Only the two Docker cgroup layouts, rooted at the host's v2 mount.
+    let data;
+    for(const dir of [`/sys/fs/cgroup/system.slice/docker-${id}.scope`,`/sys/fs/cgroup/docker/${id}`]) {
+      try {data=[read(dir+'/memory.current').trim(),read(dir+'/cpu.stat').match(/^usage_usec (\d+)$/m)?.[1]];break;}
+      catch(e){
+        if(e?.code==='ENOENT')continue;
+        throw Error(['EACCES','EPERM'].includes(e?.code)?'USAGE_COUNTER_ACCESS_DENIED':'USAGE_COUNTER_READ_FAILED');
+      }
+    }
+    if(!data || !data.every(v=>typeof v==='string' && /^\d+$/.test(v) && Number.isSafeInteger(Number(v)))) throw Error('USAGE_COUNTER_UNAVAILABLE');
+    counters.set(id,data.map(Number));
+  }
+  return counters;
+}
+
+export function interval(previous,current,ms,idleCount=0){
+  if(!(ms>0) || ms>5000 || (idleCount && (previous.size!==idleCount || current.size!==idleCount)) || [...previous.keys()].some(id=>!current.has(id))) throw Error('USAGE_INTERVAL_INCOMPLETE');
+  let bytes=0,usec=0;
+  for(const [id,[mem,cpu]] of current){const delta=cpu-(previous.get(id)?.[1]??0);if(delta<0)throw Error('USAGE_COUNTER_RESET');bytes+=mem;usec+=delta;}
+  return {ms,containers:current.size,bytes,usec};
+}
+
+export function observeProject(project,services){
+  const start=performance.now();
+  const get=()=>projectCounters(project,services,p=>execFileSync('docker',['ps','--no-trunc','--filter','label=com.docker.compose.project='+p,'--format','{{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}'],{encoding:'utf8',timeout:3000,stdio:['ignore','pipe','pipe']}),p=>readFileSync(p,'utf8'));
+  let previous=get(),at=performance.now(),error;
+  if(previous.size)throw Error('USAGE_BASELINE_NOT_EMPTY');
+  const startup=[],idle=[];
+  const take=(out,count)=>{const cur=get(),now=performance.now();out.push(interval(previous,cur,now-at,count));at=now;previous=cur;};
+  let timer;
+  return {
+    async cold(run,complete){
+      timer=setInterval(()=>{try{if(complete())clearInterval(timer);else take(startup,0);}catch(e){error=e;clearInterval(timer);}},1000);
+      try{return await run();}finally{clearInterval(timer);if(error)throw error;}
+    },
+    async finish(){
+      if(!startup.some(r=>r.containers===services.length))throw Error('USAGE_STARTUP_INCOMPLETE');
+      previous=get();at=performance.now();for(let i=0;i<30;i++){await delay(1000);take(idle,services.length);}
+      const pct=(u,m)=>u/(10*m), sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
+      return {scope:'running project containers only; memory.current includes charged cache; excludes host, Docker daemon, BuildKit and image transfers; cache not flushed',startWindow:'cold acceptance entry through last poll before installer journal summary; sampled peaks, not instantaneous maxima',idleWindow:'after independent provider readback and healthy services, before retained restart',nominalIntervalMs:1000,elapsedMs:performance.now()-start,startup,idle,peakBytes:Math.max(...startup.map(r=>r.bytes)),peakOneCorePercent:Math.max(...startup.map(r=>pct(r.usec,r.ms))),idleOneCorePercent:pct(sum(idle,'usec'),sum(idle,'ms'))};
+    }
+  };
+}
+
+export function writeRunFailure({git,namespace,primaryError,afterCleanup,stateRoot,artifactDir,logs,secretValues}) {
+    if(primaryError) logs.e2e.push(`failure-code=${primaryError.message}\n`);
+    const failure = {
+      schemaVersion: FAILURE_SCHEMA,
+      source: { commitSha: git.commitSha, treeSha: git.treeSha },
+      namespace,
+      outcome: "FAIL",
+      reasonCodes: [...new Set([
+        primaryError?.message ?? "E2E_EVIDENCE_INCOMPLETE",
+        ...(Object.values(afterCleanup ?? { unknown: 1 }).some((count) => count !== 0) ? ["OWNED_RESIDUE"] : []),
+      ])].sort(),
+      cleanup: {
+        attempted: true,
+        ownedResourcesAfter: afterCleanup,
+        stateRemoved: !existsSync(stateRoot),
+      },
+      artifactPolicy: {
+        credentialsRetained: false,
+        customerDataRetained: false,
+        rawProviderPayloadRetained: false,
+        runnerPathsRetained: false,
+        sanitizationScan: "PASS",
+      },
+      claimBoundary: RECEIPT_CLAIM_BOUNDARY,
+    };
+    writeSanitizedArtifacts(artifactDir, logs, secretValues, failure);
+    validateArtifactDirectory(artifactDir, ["cleanup.log", "e2e.log", "failure.json"]);
+}
+
 export async function runCurrentHeadE2E(options) {
   const root = SCRIPT_ROOT;
   const artifactDir = resolve(options.artifactDir);
@@ -882,11 +966,13 @@ export async function runCurrentHeadE2E(options) {
       throw new Error("COMPOSE_CLI_VERSION_MISMATCH");
     }
 
-    const acceptance = await runProcess(resolve(root, "demo/acceptance.sh"), ["SAFE_DEMO_COLD", "1"], {
+    const usage = env.CM_EXPECTED_OCI_ARCH === "arm64" ? observeProject(options.namespace, EXPECTED_SERVICES) : null;
+    const accept = () => runProcess(resolve(root, "demo/acceptance.sh"), ["SAFE_DEMO_COLD", "1"], {
       cwd: root,
       env,
       timeoutMs: remaining(),
     });
+    const acceptance = usage ? await usage.cold(accept, () => existsSync(resolve(stateRoot,"journal/latest-summary.json"))) : await accept();
     logs.e2e.push(`acceptance\n${acceptance.stdout}${acceptance.stderr}`);
     runOrThrow(acceptance, "acceptance");
     secretValues = readSecretValues(stateRoot);
@@ -937,6 +1023,8 @@ export async function runCurrentHeadE2E(options) {
     const expectedHealth = EXPECTED_SERVICES.map((service) => ({ health: "healthy", service, state: "running" }));
     if (stableBytes(serviceHealth) !== stableBytes(expectedHealth)) throw new Error("SERVICE_HEALTH_FAILED");
 
+    if (usage) logs.e2e.push(`PORT_AC08_LINUX_ARM64 ${JSON.stringify(await usage.finish())}\n`);
+
     // Checkout-only native regression. It retains the same five services and
     // business data; capture the cold journal digest before its warm successor.
     const retainedRestart = await runProcess('bash', [resolve(root, 'tests/demo-espo-retained-restart.sh')], {
@@ -960,7 +1048,7 @@ export async function runCurrentHeadE2E(options) {
     };
   } catch (error) {
     primaryError = error;
-    logs.e2e.push(`failure-code=${error.message}\n`);
+
   } finally {
     secretValues = [...new Set([...secretValues, ...readSecretValues(stateRoot)])];
     try {
@@ -977,31 +1065,7 @@ export async function runCurrentHeadE2E(options) {
 
   if (!primaryError && Date.now() > deadline) primaryError = new Error("RUNTIME_TIMEOUT:cleanup");
   if (primaryError || !evidence || !afterCleanup) {
-    const failure = {
-      schemaVersion: FAILURE_SCHEMA,
-      source: { commitSha: git.commitSha, treeSha: git.treeSha },
-      namespace: options.namespace,
-      outcome: "FAIL",
-      reasonCodes: [...new Set([
-        primaryError?.message ?? "E2E_EVIDENCE_INCOMPLETE",
-        ...(Object.values(afterCleanup ?? { unknown: 1 }).some((count) => count !== 0) ? ["OWNED_RESIDUE"] : []),
-      ])].sort(),
-      cleanup: {
-        attempted: true,
-        ownedResourcesAfter: afterCleanup,
-        stateRemoved: !existsSync(stateRoot),
-      },
-      artifactPolicy: {
-        credentialsRetained: false,
-        customerDataRetained: false,
-        rawProviderPayloadRetained: false,
-        runnerPathsRetained: false,
-        sanitizationScan: "PASS",
-      },
-      claimBoundary: RECEIPT_CLAIM_BOUNDARY,
-    };
-    writeSanitizedArtifacts(artifactDir, logs, secretValues, failure);
-    validateArtifactDirectory(artifactDir, ["cleanup.log", "e2e.log", "failure.json"]);
+    writeRunFailure({git,namespace:options.namespace,primaryError,afterCleanup,stateRoot,artifactDir,logs,secretValues});
     throw primaryError ?? new Error("E2E_EVIDENCE_INCOMPLETE");
   }
 
