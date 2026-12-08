@@ -4900,7 +4900,7 @@
         {
           "path": "demo/install.sh",
           "role": "SECURITY",
-          "sha256": "2572d1649352b91f43e2b8c5d3822b0c258ba010ce8a2c9c78c2722799dc1a62"
+          "sha256": "99362b6d599433fa1e7614591db0da7417a04eb1231a640aaf22ad490a4b5d43"
         },
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
@@ -4910,7 +4910,7 @@
         {
           "path": "demo/README.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "48275823a8a533ad3da3f65095867d019659c307f7ec8d210ec7d5a2b1d29165"
+          "sha256": "b5e98777d1320ff690ce3cfa503385b9bb0a3931a84b3407d5fcf914fa5e90d6"
         },
         {
           "path": "demo/uninstall.sh",
@@ -5130,7 +5130,7 @@
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7e0812df921d94ed649c8bce13168ddb8f5274e04d5519d822e25228d7c76e8e"
+          "sha256": "61fc33f4189992b89a2bbe4a84ac95ba9cc85ab1e2ef5013597a93abf1ce959c"
         },
         {
           "path": "tests/demo-current-head-e2e-uninstall.test.mjs",
@@ -9268,7 +9268,7 @@
         {
           "path": "tests/pan527/local-compatibility.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "681f0bc5790c11eb8ca8790583a68f0b7ab0bdf9ea77318df75142923feee4a4"
+          "sha256": "e6f03576c23ccd9ff6e49a1bdd0d020b0b7cccb4ab738946e71cbf231143aec4"
         },
         {
           "path": "tests/pan527/native-https-ingress.test.mjs",

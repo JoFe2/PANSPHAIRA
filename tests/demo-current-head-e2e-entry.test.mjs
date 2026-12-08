@@ -66,8 +66,12 @@ function executeInteraction(fixture, extraEnv = {}) {
 }
 
 // Exercise the real entry only up to selection; synthetic identities do not qualify platforms.
-for (const [label, os, arch, engine, compose, admitted, warned, distro = '', kernel = '6.8.0-generic'] of [
-  ['verified carrier', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3+ds1-0ubuntu1~24.04.1', true, false],
+for (const [label, os, arch, engine, compose, admitted, warned, distro = '', kernel = '6.8.0-generic', engineOs = 'Ubuntu 24.04.3 LTS', context = 'default'] of [
+  ['verified carrier', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3+ds1-0ubuntu1~24.04.1', true, false, '', '6.8.0-generic', 'Ubuntu 24.04.3 LTS', 'desktop-linux'],
+  ['native arm64 CI carrier', 'Linux', 'aarch64', 'linux/aarch64', '2.40.3', true, false],
+  ['Docker Desktop on Linux', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3', true, true, '', '6.8.0-generic', 'Docker Desktop', 'desktop-linux'],
+  ['Desktop under renamed context', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3', true, true, '', '6.8.0-generic', 'Docker Desktop', 'local'],
+  ['unidentified engine', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3', true, true, '', '6.8.0-generic', ''],
   ['WSL2 Docker Desktop', 'Linux', 'x86_64', 'linux/x86_64', '2.40.3', true, true, 'Ubuntu', '6.6.87.2-microsoft-standard-WSL2'],
   ['other shell', 'Darwin', 'arm64', 'linux/aarch64', 'v2.40.3', true, true],
   ['other engine', 'Linux', 'x86_64', 'linux/aarch64', '2.40.3', true, true],
@@ -76,9 +80,10 @@ for (const [label, os, arch, engine, compose, admitted, warned, distro = '', ker
   ['Compose v1', 'Linux', 'x86_64', 'linux/amd64', '1.29.2', false, false],
 ]) test(`PORT-AC03 preflight: ${label}`, () => {
   const f=installerInteractionFixture();try {
+    writeFileSync(join(f.root,'bin/sed'), `#!/bin/sh\nif [ \"$3\" = /etc/os-release ]; then printf \"%s\\n\" '\"Ubuntu 24.04.3 LTS\"'; else exec /usr/bin/sed \"$@\"; fi\n`, {mode:0o700});
     writeFileSync(join(f.root,'bin/uname'), `#!/bin/sh\ncase "$1" in -s) echo '${os}';; -m) echo '${arch}';; -r) echo '${kernel}';; *) exec /usr/bin/uname "$@";; esac\n`, {mode:0o700});
-    writeFileSync(join(f.root,'bin/docker'), `#!/bin/sh\ncase "$*" in 'volume ls --format {{.Name}}') exit 0;; 'info'*) [ -n '${engine}' ] || exit 1; echo '${engine}';; 'compose version'*) [ -n '${compose}' ] || exit 1; echo '${compose}';; --version) echo docker;; *) exit 99;; esac\n`, {mode:0o700});
-    const r=executeInteraction(f,{CM_DEMO_MODE:'stop-at-selection',WSL_DISTRO_NAME:distro,WSL_INTEROP:''});
+    writeFileSync(join(f.root,'bin/docker'), `#!/bin/sh\ncase "$*" in 'volume ls --format {{.Name}}') exit 0;; 'info'*) [ -n '${engine}' ] || exit 1; case "$3" in '{{.OSType}}/{{.Architecture}}') echo '${engine}';; '{{.OSType}}/{{.Architecture}}|{{.OperatingSystem}}|{{.KernelVersion}}') echo '${engine}|${engineOs}|${kernel}';; *) exit 99;; esac;; 'compose version'*) [ -n '${compose}' ] || exit 1; echo '${compose}';; --version) echo docker;; *) exit 99;; esac\n`, {mode:0o700});
+    const r=executeInteraction(f,{CM_DEMO_MODE:'stop-at-selection',WSL_DISTRO_NAME:distro,WSL_INTEROP:'',DOCKER_CONTEXT:context});
     assert.equal(r.status,1);assert.equal(r.stderr.includes('mode must be complete or minimal'),admitted,r.stderr);
     assert.equal(r.stderr.includes('WARNING: unverified demo carrier'),warned,r.stderr);
     if(!admitted) assert.match(r.stderr,engine?/Docker Compose v2 is required/:/Docker daemon is unavailable/);

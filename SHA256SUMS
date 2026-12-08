@@ -144,7 +144,7 @@ f0a37f30d200b8bf9ce914fbe2ab26b0bd9170eb31311b413a7b54e82715103c  ./contracts/tr
 fcff403d002b1b877a895e0c8c1b4c9532e9785acdc300310e997fe76835f85e  ./contracts/trade/pan520-projection-contract-v1.json
 bb2b2943f816a7e0150a49285294f76fa55f97e87e23f5510b1ef88c669cc766  ./contracts/trade/pan616-erv-reference-v1.json
 bdc57ee9dcebd007e70b1f24b06cf8d794a4fbccfa2e145e1b541cd75c8c0a5e  ./contracts/workspace-analysis/pan549-early-candidate-v1.json
-48275823a8a533ad3da3f65095867d019659c307f7ec8d210ec7d5a2b1d29165  ./demo/README.md
+b5e98777d1320ff690ce3cfa503385b9bb0a3931a84b3407d5fcf914fa5e90d6  ./demo/README.md
 4be10663afc4b09a955140f96fa203916172bfd3066077abf655e90f0f471b13  ./demo/acceptance.sh
 f5aefb464ed928920ec8ec63587e2b0b2ef54e00c57b41fc74801038cef93a33  ./demo/app/index.html
 50c7bcf86f924cfc2f258f4d22ef322c3d16701fd446f7f4b04186759cea1d47  ./demo/approval-workbench-smoke.sh
@@ -180,7 +180,7 @@ c1cdbfd235ffc3648a6aa439d3b06ac627d2b4807140ad44642c2446ef552919  ./demo/company
 52179cb7a9c98c45c130dcb485626a48f62d7b3f5954b05fc4f2699591e097ae  ./demo/dev-worker/m1a-bootstrap.example.json
 e77c0709f53cbfea1f17a4ebe7f8828e948ea3574ebcc68f381e81515e092266  ./demo/dev-worker/opencode-adapter-v1.json
 d34841c489d28033ff7780c35b4fdfce1caab321704e2240abbff2c51e431177  ./demo/identity-bootstrap.sh
-2572d1649352b91f43e2b8c5d3822b0c258ba010ce8a2c9c78c2722799dc1a62  ./demo/install.sh
+99362b6d599433fa1e7614591db0da7417a04eb1231a640aaf22ad490a4b5d43  ./demo/install.sh
 aa958a8edc51cd83693c461d66baf3e11f9db223fa0ac5ac5e926d0289f641eb  ./demo/knowledge-quality/Dockerfile
 a4e73af678a7830ea8de48523c3ea70cae5d56d4e42f4ff7441e382b73a48dd2  ./demo/knowledge-quality/api.mjs
 b678875b24890ea52ea34636643c8578db90c24d6521c7ae24e31a16b580fecc  ./demo/knowledge-quality/compose.yaml
@@ -1730,7 +1730,7 @@ aa4b2915d443a0fb6f46561b9a16d1960a7be3d4b45f1ae2d5dc8e4ec7abc27f  ./tests/delive
 9c66323902b85d2c3eed9776da1e659a30acaa4058ab9096f35367def2f20059  ./tests/demo-admin-ai-poc.test.mjs
 47ff3663d94f000cde58fd4fdf2d73a2a0fe322911934eb73d3d549a5d89d885  ./tests/demo-approval-workbench.test.mjs
 fafb64246fd56a4baff65cce8859e7d3fda49b8a5d873e9e9440952052808775  ./tests/demo-current-head-e2e-delivery.test.mjs
-7e0812df921d94ed649c8bce13168ddb8f5274e04d5519d822e25228d7c76e8e  ./tests/demo-current-head-e2e-entry.test.mjs
+61fc33f4189992b89a2bbe4a84ac95ba9cc85ab1e2ef5013597a93abf1ce959c  ./tests/demo-current-head-e2e-entry.test.mjs
 861162270aa583677cdef5ebef83c70dc20d2b7bf1e19a4045899ae0ae198ecc  ./tests/demo-current-head-e2e-uninstall.test.mjs
 254c92213d2a6db3ac880a7b28b2f4b884869a6fce5ca17ca1b2effbf8eba948  ./tests/demo-current-head-e2e.test.mjs
 7008d94365118fe01861190c6f461eb10b67461810bf889d13f79cf9b2fe8b74  ./tests/demo-enforcement-gate.test.mjs
@@ -2392,7 +2392,7 @@ b01dd9fd36969ee2b0c3e9d4486051111d99b303e0bbe37bf078fc9bebb3c4d7  ./tests/pan527
 70557cad0af7c26e070de9d2f460dc4280fa8e3baef6ef9056ed45dc8d30714f  ./tests/pan527/csrf-native-mutation.test.mjs
 5b44745316832d014bb5b3b1b01735a74bf26035380043b9a8225324cd6f5585  ./tests/pan527/delayed-body-native.test.mjs
 196efd4e7996898b54b5ad7c482bb531ab1387b52437e81203f99ee9e450777c  ./tests/pan527/helpers.mjs
-681f0bc5790c11eb8ca8790583a68f0b7ab0bdf9ea77318df75142923feee4a4  ./tests/pan527/local-compatibility.test.mjs
+e6f03576c23ccd9ff6e49a1bdd0d020b0b7cccb4ab738946e71cbf231143aec4  ./tests/pan527/local-compatibility.test.mjs
 9cdc2c5b2a867bbcd23e61973e00a70f2cecff54b9590e3dff90bdf3ffa255ac  ./tests/pan527/native-https-ingress.test.mjs
 ebb0cf87cac0bf9d5562a31111f89940e8b261020890d8cb1fb5395bb39e72c3  ./tests/pan527/origin-session.test.mjs
 58378e301f01a25b8de35b24f7b067d8229e123a4e6970a2865df8cb4c8a068f  ./tests/pan527/redirect-native.test.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-fa5a561c7176019840f86b0d3f68bedd2978a3474d5ee4d6e28b202d271b7629  ./verification/verification-dag-v2.json
+4cf756dc221b3e458c8cb0d7bbb2d02e44725a2a44421727abc6886a325d3ec2  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

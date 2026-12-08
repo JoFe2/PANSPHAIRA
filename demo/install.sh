@@ -107,14 +107,19 @@ fi
 
 journal_phase_start preflight "$(journal_sha_text "$(uname -s):$(uname -m)")"
 command -v docker >/dev/null || fail "docker is required"
-engine_platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail "Docker daemon is unavailable"
+engine_info=$(docker info --format '{{.OSType}}/{{.Architecture}}|{{.OperatingSystem}}|{{.KernelVersion}}') || fail "Docker daemon is unavailable"
+IFS='|' read -r engine_platform engine_os engine_kernel <<< "$engine_info"
 compose_version=$(docker compose version --short) || fail "Docker Compose v2 is required"
 [[ "$compose_version" =~ ^v?2\.[0-9]+\.[0-9]+([+~-][A-Za-z0-9.+~_-]+)?$ ]] || fail "Docker Compose v2 is required"
-carrier=native
+carrier=unidentified
+host_os=$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true)
+host_os=${host_os#\"}; host_os=${host_os%\"}
+if [[ -n "$host_os" && "$engine_os" == "$host_os" && -n "$engine_kernel" && "$engine_kernel" == "$(uname -r)" ]]; then carrier=native; fi
+case "$engine_os:$engine_kernel" in *[Dd]ocker\ [Dd]esktop*|*linuxkit*) carrier=desktop;; esac
 if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} || $(uname -r) =~ [Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]|[Ww][Ss][Ll] ]]; then carrier=wsl; fi
 case "$carrier:$(uname -s)/$(uname -m):$engine_platform" in
-  native:Linux/x86_64:linux/x86_64|native:Linux/x86_64:linux/amd64) ;;
-  *) printf >&2 'WARNING: unverified demo carrier (shell %s/%s; engine %s). Continuing; only Linux x86_64 is verified. Platform qualification is not implied.\n' "$(uname -s)" "$(uname -m)" "$engine_platform" ;;
+  native:Linux/x86_64:linux/x86_64|native:Linux/x86_64:linux/amd64|native:Linux/aarch64:linux/aarch64|native:Linux/aarch64:linux/arm64) ;;
+  *) printf >&2 'WARNING: unverified demo carrier (%s; shell %s/%s; engine %s). Continuing; native Linux amd64 and arm64 are verified in CI, not Docker Desktop/WSL2.\n' "$carrier" "$(uname -s)" "$(uname -m)" "$engine_platform" ;;
 esac
 command -v openssl >/dev/null || fail "openssl is required"
 journal_phase_complete "$(journal_sha_text "$(docker --version):$(docker compose version --short)")"
