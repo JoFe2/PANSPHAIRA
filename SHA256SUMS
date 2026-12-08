@@ -2579,7 +2579,7 @@ ca8d841936fb3598334cfcfe4c870dbff4ce7bcc7c5004fd8dd9ac56e0b91d7e  ./tests/pan575
 f4dfe7e13412bd7c2f86479146580109506c6062db36ef7fe97bbed662a018e5  ./tests/pan575/registration.test.mjs
 180118e8b674f553bb050fc17c600c3822095221b5113db88da1da27c5cdecc6  ./tests/pan575/tool-transcript.test.mjs
 71aab3eaf787c230513b469bddfd7d49005e4379bf863074b8df62a5675f7784  ./tests/pan591/admission.test.mjs
-711b309b6e62c6b914ef55323c6c6dee79f9f14813183f00534ece0695f4ebce  ./tests/pan592/browser-durable.test.mjs
+37645da7e2494b1c862090163efc6d4fc5bf516c552abf64ac8aa49ac615243f  ./tests/pan592/browser-durable.test.mjs
 86358268fe07b5b91cf2c09e94b6f33c959a574663bf4ea237edee8350e5e869  ./tests/pan592/native-durable.test.mjs
 534b28560c01b76741efcc54a7fa2756585de8f7b44b603ef53bba15ead11bbe  ./tests/pan592/native-fixture.mjs
 203fc27176c3b109f0c8c9b42e87d85fb0a754273c65d9cf714b75bf00b0778a  ./tests/pan592/process-worker.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-65550b929d827d52a5ddf5d090b6a5af2cdf3509e48a5d683d390718b54e72c1  ./verification/verification-dag-v2.json
+a57bc8392e745af6045e508a58fc9474532301d905362710d7892cbf0c29a938  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
