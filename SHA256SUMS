@@ -825,7 +825,7 @@ a045d16fc3a055c6a95c978534e529f6da8369f50b937f19828b24c3faa9652a  ./packages/bro
 fa9122fa6c660b2fe5f718c7ccef86033130c9777756b8f064ebf115d51057ac  ./packages/browser-workspace/src/plugin-erv-v1.ts
 f8dcc776f05a95a8a3ec33baa198caf397b564d76b4d949df7bce661940b8613  ./packages/browser-workspace/src/plugin-knowledge-v1.ts
 c04f3eb6b558f25608ad6af7d62369d677095243bcac5ba3ee71e9cbe01093f6  ./packages/browser-workspace/src/plugin-setup-v1.ts
-7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b  ./packages/browser-workspace/src/profile-editor-v1.ts
+8c8982d01e60cfcc6fb47d2c21557223c60993ec626c76c653ce783442d35cff  ./packages/browser-workspace/src/profile-editor-v1.ts
 d45191d6321301ecde981d81e27017ea49c2af03ac504bf6707f30477a0cbe32  ./packages/browser-workspace/src/workspace-administration-v1.css
 b9e7cc464fc8146fe8a0842efd144ce9877e790265766d5eca4b97dbf0e186e2  ./packages/browser-workspace/src/workspace-administration-v1.ts
 ba227df803a7654fd9ac495e90a175ebd426e6664dc25660b46c50e5682f1b0d  ./packages/browser-workspace/src/workspace-agent-panel-v1.css
@@ -2468,7 +2468,7 @@ cb6f40097941b7a50808901040ba646c1d28ba9327df96b56a951863c3f7d250  ./tests/pan546
 3b58ad3c613f51320bb2f19069f2bc9513383c5983e0bd4c21cd63b44edf20dd  ./tests/pan546/browser-human-combined.test.mjs
 0c7cd1e960a0ea4c48b31e50d5ccc62936deba7af108d8cd3b8109873f8df016  ./tests/pan546/browser-human.test.mjs
 b5509f58db32e562db634a611e88c9fb1f674080ea12b4e93f2ca47cee302d8c  ./tests/pan546/browser-navigation.test.mjs
-8026dea66e680db89a8783e8ae4cef83de91911e165d0fbfa072c9bd18d9255f  ./tests/pan546/browser-view.test.mjs
+5b4e866101e029c27f12ae03241f5ac3555cac5e858d8887294c3bb7a1978389  ./tests/pan546/browser-view.test.mjs
 5002e1cf01f45e5fc6b2ea638e7c211324fd69301fee3b050c56a2f293762ab1  ./tests/pan546/module-view.test.mjs
 76faadef8d3fde1173d6c4243f2035a5fd28f4fa73a34f256d92ac2e02fac5ed  ./tests/pan546/native-association.test.mjs
 f9e130d33b355a0d502b977bec7b02f163a81b9318a948d62057d75405e0dce3  ./tests/pan546/native-fixture.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-5af97c27cbb6f9509780b2a4a4b1587becb64275c0f819d696f080db95dfd973  ./verification/verification-dag-v2.json
+65550b929d827d52a5ddf5d090b6a5af2cdf3509e48a5d683d390718b54e72c1  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

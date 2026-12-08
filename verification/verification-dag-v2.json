@@ -10281,7 +10281,7 @@
         {
           "path": "packages/browser-workspace/src/profile-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b"
+          "sha256": "8c8982d01e60cfcc6fb47d2c21557223c60993ec626c76c653ce783442d35cff"
         },
         {
           "path": "packages/contracts/src/browser-profile-v1.ts",
@@ -10476,7 +10476,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "8026dea66e680db89a8783e8ae4cef83de91911e165d0fbfa072c9bd18d9255f"
+          "sha256": "5b4e866101e029c27f12ae03241f5ac3555cac5e858d8887294c3bb7a1978389"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
