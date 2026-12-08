@@ -4910,7 +4910,7 @@
         {
           "path": "demo/README.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "bb06628ec557fd3b0c951169e24989c83a907297a72e3a40c743428d97d4a710"
+          "sha256": "b5e98777d1320ff690ce3cfa503385b9bb0a3931a84b3407d5fcf914fa5e90d6"
         },
         {
           "path": "demo/uninstall.sh",

@@ -144,7 +144,7 @@ f0a37f30d200b8bf9ce914fbe2ab26b0bd9170eb31311b413a7b54e82715103c  ./contracts/tr
 fcff403d002b1b877a895e0c8c1b4c9532e9785acdc300310e997fe76835f85e  ./contracts/trade/pan520-projection-contract-v1.json
 bb2b2943f816a7e0150a49285294f76fa55f97e87e23f5510b1ef88c669cc766  ./contracts/trade/pan616-erv-reference-v1.json
 bdc57ee9dcebd007e70b1f24b06cf8d794a4fbccfa2e145e1b541cd75c8c0a5e  ./contracts/workspace-analysis/pan549-early-candidate-v1.json
-bb06628ec557fd3b0c951169e24989c83a907297a72e3a40c743428d97d4a710  ./demo/README.md
+b5e98777d1320ff690ce3cfa503385b9bb0a3931a84b3407d5fcf914fa5e90d6  ./demo/README.md
 4be10663afc4b09a955140f96fa203916172bfd3066077abf655e90f0f471b13  ./demo/acceptance.sh
 f5aefb464ed928920ec8ec63587e2b0b2ef54e00c57b41fc74801038cef93a33  ./demo/app/index.html
 50c7bcf86f924cfc2f258f4d22ef322c3d16701fd446f7f4b04186759cea1d47  ./demo/approval-workbench-smoke.sh
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-8c94bf0d0ae71ea2d16dec8b1122781824a7c329c16f859b48d319ed3bbd8231  ./verification/verification-dag-v2.json
+4cf756dc221b3e458c8cb0d7bbb2d02e44725a2a44421727abc6886a325d3ec2  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

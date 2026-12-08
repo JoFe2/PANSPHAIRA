@@ -74,7 +74,7 @@ authorized package administrator can run `apt-get update` then
 
 Continue only if all tools are present, the intended engine reports `linux/...`
 and Compose reports v2. Extract the source tarball **inside the distribution's
-Linux home**, not on `/mnt/c`. From the extracted directory containing
+Linux home**, not on a mounted Windows drive. From the extracted directory containing
 `SHA256SUMS`, run:
 
 ```bash
