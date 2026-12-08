@@ -37,7 +37,7 @@ real provider transaction/ETag, live LLM or production owner identity.
 
 ## Requirements
 
-- A reachable Docker Engine and Docker Compose v2 are required to start. Native Linux x86_64 with a Linux amd64 engine is the verified carrier. WSL is outside that matrix even when both shell and engine report Linux x86_64. Other shell/engine combinations may start with an explicit warning; admission does not qualify the platform or guarantee that pinned images can run there.
+- A reachable Docker Engine and Docker Compose v2 are required to start. The native Linux amd64 and arm64 CI jobs each verified installation, business readback and purge. Other carriers, including WSL2, may start with a warning; the Linux results do not qualify Docker Desktop.
 - Run the installer in Bash. All tool, clock, isolation and semantic readback checks still apply; `READY_VERIFIED` describes the selected run, not the carrier matrix.
 - `jq`, `curl`, OpenSSL and `sha256sum`;
 - permission to build the local demo image and create installer-owned Docker
@@ -47,6 +47,43 @@ real provider transaction/ETag, live LLM or production owner identity.
 
 Do not use production credentials or real customer data. Initial installation
 may download the pinned container images declared in `compose.yaml`.
+
+### Windows: use Bash in an integrated WSL2 distribution (not yet qualified)
+
+In PowerShell, run `wsl --list --verbose` and check that your Ubuntu distribution
+shows version **2**. Use Docker Desktop in Linux-container mode with its WSL2
+engine and integration already enabled for that distribution (Settings →
+Resources → WSL Integration). If these prerequisites are missing, stop and
+contact the operator; do not install a second Docker daemon or grant socket access.
+Open the distribution with `wsl -d Ubuntu` (use its listed name). Use its Bash,
+not PowerShell or a helper container: this preserves the existing installer,
+Linux file modes and Compose bind paths without mounting the Docker socket.
+
+In Ubuntu, `sha256sum` comes from `coreutils`. If tools are missing, an already
+authorized package administrator can run `apt-get update` then
+`apt-get install bash coreutils jq curl openssl tar gzip`. Check from that Bash:
+
+```bash
+(
+  set -e
+  for tool in bash jq sha256sum curl openssl tar gzip; do command -v "$tool"; done
+  docker info --format '{{.OSType}}/{{.Architecture}}'
+  docker compose version --short
+)
+```
+
+Continue only if all tools are present, the intended engine reports `linux/...`
+and Compose reports v2. Extract the source tarball **inside the distribution's
+Linux home**, not on `/mnt/c`. From the extracted directory containing
+`SHA256SUMS`, run:
+
+```bash
+sha256sum --strict --check SHA256SUMS && bash demo/install.sh && bash demo/readback.sh
+```
+
+Keep the `SAFE_GUIDED` default. A successful preflight is not a Windows test:
+the actual installation must reach `READY_VERIFIED` and the readback must confirm
+the synthetic CRM-to-ERP flow before claiming success on that carrier.
 
 ## Install
 
