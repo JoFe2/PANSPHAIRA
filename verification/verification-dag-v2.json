@@ -5240,7 +5240,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "0d56b488f33c5ad2f2f1ec424282046cc94ab0d883163ed18154aefa428abf86"
+          "sha256": "d93b7fbc4e868e142958160fd76583c873d0e9d9e0758854da52c0f847014245"
         },
         {
           "path": "tests/release-governance.test.mjs",
@@ -10176,7 +10176,7 @@
         {
           "path": "packages/browser-workspace/src/workspace.css",
           "role": "SOURCE",
-          "sha256": "71dd7b88de0497bbb501d32f337c5701216f9dba2b5982fec5dc9d1052bde61d"
+          "sha256": "cee6364bea3b318e7eae4b24beabe2eadb5ac9716bc91e2c88ede44fad845bc0"
         },
         {
           "path": "packages/browser-workspace/src/workspace.html",
@@ -10431,7 +10431,7 @@
         {
           "path": "tests/pan546/browser-navigation.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "b26613cb21a72f38c14c048cf37ac107032f3fafd8116def51f70995901b30ab"
+          "sha256": "147254a2c282fcd7130c9f3042044a66e1e3c5157218e18f645ef3470a2a5c68"
         },
         {
           "path": "scripts/run-pan546-native-view-human-tests.mjs",
