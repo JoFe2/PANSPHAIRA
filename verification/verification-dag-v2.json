@@ -11864,7 +11864,7 @@
         {
           "path": "tests/pan592/browser-durable.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "711b309b6e62c6b914ef55323c6c6dee79f9f14813183f00534ece0695f4ebce"
+          "sha256": "37645da7e2494b1c862090163efc6d4fc5bf516c552abf64ac8aa49ac615243f"
         },
         {
           "path": "tests/pan592/registration.test.mjs",
