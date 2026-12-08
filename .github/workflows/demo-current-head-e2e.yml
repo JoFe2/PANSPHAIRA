@@ -69,9 +69,10 @@ jobs:
           test "$(uname -sm)" = 'Linux aarch64'
           tmp=$(mktemp -d "$RUNNER_TEMP/port-ac08.XXXXXXXX")
           trap 'rm -rf -- "$tmp"' EXIT
+          repository=$(jq -er '.repository' release/governance.json)
           curl -q --proto '=https' --fail --silent --show-error --max-time 180 \
-            "https://codeload.github.com/JoFe2/PANSPHAIRA/tar.gz/$TARGET_SHA" -o "$tmp/public.tgz"
-          git archive --prefix="PANSPHAIRA-$TARGET_SHA/" "$TARGET_SHA" > "$tmp/reference.tar"
+            "https://codeload.github.com/$repository/tar.gz/$TARGET_SHA" -o "$tmp/public.tgz"
+          git archive --prefix="${repository##*/}-$TARGET_SHA/" "$TARGET_SHA" > "$tmp/reference.tar"
           python3 - "$tmp" <<'PY'
           import hashlib, pathlib, sys, tarfile
           root = pathlib.Path(sys.argv[1])

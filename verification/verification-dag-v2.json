@@ -4810,7 +4810,7 @@
         {
           "path": ".github/workflows/demo-current-head-e2e.yml",
           "role": "SECURITY",
-          "sha256": "1b033230bd7f87ce895a9daa3a42dfc0ea59b530a133265042f8cbf3093d0777"
+          "sha256": "ae3609550ea2c989d864ca0de63a955690d4725140d1f33e97be80ebc9b85113"
         },
         {
           "path": ".github/workflows/paired-analytics-parity.yml",
