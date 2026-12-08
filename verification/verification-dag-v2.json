@@ -4810,7 +4810,7 @@
         {
           "path": ".github/workflows/demo-current-head-e2e.yml",
           "role": "SECURITY",
-          "sha256": "ae3609550ea2c989d864ca0de63a955690d4725140d1f33e97be80ebc9b85113"
+          "sha256": "4ed045a3f5280df7880f2517201d19aafdccb99209619c7636d859970cd4e8e3"
         },
         {
           "path": ".github/workflows/paired-analytics-parity.yml",
@@ -5065,7 +5065,7 @@
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "f8fdbdac151edc2a08ad0448d107ec6dc14e6e360d232f2f50d07cd6a5afdb6b"
+          "sha256": "aac2936c5fc71a1071410eef468b22cf4b4cce2651c3307091c4c7da075a8c6d"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5140,7 +5140,7 @@
         {
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1d3cd757ba0590c2546ebb1609580bbd971e08c4e2defaec0f5aeb30f88b1922"
+          "sha256": "254c92213d2a6db3ac880a7b28b2f4b884869a6fce5ca17ca1b2effbf8eba948"
         },
         {
           "path": "tests/demo-espo-retained-restart.sh",

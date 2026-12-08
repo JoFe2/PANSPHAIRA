@@ -60,13 +60,14 @@ jobs:
           install -d -m 700 "$CM_E2E_ARTIFACT_DIR"
 
       - name: Measure exact public source archive
-        if: matrix.arch == 'arm64'
         id: source_size
+        env:
+          MACHINE: ${{ matrix.machine }}
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$TARGET_SHA"
-          test "$(uname -sm)" = 'Linux aarch64'
+          test "$(uname -sm)" = "Linux $MACHINE"
           tmp=$(mktemp -d "$RUNNER_TEMP/port-ac08.XXXXXXXX")
           trap 'rm -rf -- "$tmp"' EXIT
           repository=$(jq -er '.repository' release/governance.json)
@@ -165,7 +166,7 @@ jobs:
             --now-ms "$(date +%s000)"
 
       - name: Retain verified source sizes in existing architecture log
-        if: matrix.arch == 'arm64' && steps.source_size.outcome == 'success' && !cancelled()
+        if: steps.source_size.outcome == 'success' && !cancelled()
         env:
           MEASUREMENT: ${{ steps.source_size.outputs.measurement }}
         run: printf 'PORT_AC08_SOURCE_ARCHIVE %s\n' "$MEASUREMENT" >> "$CM_E2E_ARTIFACT_DIR/e2e.log"

@@ -859,6 +859,10 @@ export function interval(previous,current,ms,idleCount=0){
   return {ms,containers:current.size,bytes,usec};
 }
 
+export function usageLogLabel(arch) {
+  return arch === 'amd64' || arch === 'arm64' ? `PORT_AC08_LINUX_${arch.toUpperCase()}` : null;
+}
+
 export function observeProject(project,services){
   const start=performance.now();
   const get=()=>projectCounters(project,services,p=>execFileSync('docker',['ps','--no-trunc','--filter','label=com.docker.compose.project='+p,'--format','{{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}'],{encoding:'utf8',timeout:3000,stdio:['ignore','pipe','pipe']}),p=>readFileSync(p,'utf8'));
@@ -966,7 +970,8 @@ export async function runCurrentHeadE2E(options) {
       throw new Error("COMPOSE_CLI_VERSION_MISMATCH");
     }
 
-    const usage = env.CM_EXPECTED_OCI_ARCH === "arm64" ? observeProject(options.namespace, EXPECTED_SERVICES) : null;
+    const usageLabel = usageLogLabel(env.CM_EXPECTED_OCI_ARCH);
+    const usage = usageLabel ? observeProject(options.namespace, EXPECTED_SERVICES) : null;
     const accept = () => runProcess(resolve(root, "demo/acceptance.sh"), ["SAFE_DEMO_COLD", "1"], {
       cwd: root,
       env,
@@ -1023,7 +1028,7 @@ export async function runCurrentHeadE2E(options) {
     const expectedHealth = EXPECTED_SERVICES.map((service) => ({ health: "healthy", service, state: "running" }));
     if (stableBytes(serviceHealth) !== stableBytes(expectedHealth)) throw new Error("SERVICE_HEALTH_FAILED");
 
-    if (usage) logs.e2e.push(`PORT_AC08_LINUX_ARM64 ${JSON.stringify(await usage.finish())}\n`);
+    if (usage) logs.e2e.push(`${usageLabel} ${JSON.stringify(await usage.finish())}\n`);
 
     // Checkout-only native regression. It retains the same five services and
     // business data; capture the cold journal digest before its warm successor.

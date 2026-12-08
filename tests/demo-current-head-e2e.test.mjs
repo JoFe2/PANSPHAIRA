@@ -55,6 +55,18 @@ for(const [kind,expected] of [['list','USAGE_LIST_FAILED'],['read','USAGE_COUNTE
 });
 test('AC08 archive observation precedes installation and reaches architecture log',()=>{
   const y=readFileSync(WORKFLOW_PATH,'utf8'), at=y.indexOf('Measure exact public source archive');assert.ok(at>0 && at<y.indexOf('Set up pinned Node.js'));assert.match(y,/PORT_AC08_SOURCE_ARCHIVE/);
+  const measure=y.slice(at,y.indexOf('Set up pinned Node.js',at));
+  const retain=y.slice(y.indexOf('Retain verified source sizes'),y.indexOf('Purge only this run'));
+  assert.doesNotMatch(measure+retain,/matrix\.arch == 'arm64'|Linux aarch64/,'amd64 must measure and retain its own archive');
+  assert.match(measure,/MACHINE: \$\{\{ matrix\.machine \}\}/);
+  assert.match(measure,/test "\$\(uname -sm\)" = "Linux \$MACHINE"/);
+});
+test('AC08 selects architecture-specific runtime evidence only for the native CI matrix',async()=>{
+  const {usageLogLabel}=await import('../scripts/demo-current-head-e2e.mjs');
+  assert.equal(usageLogLabel('amd64'),'PORT_AC08_LINUX_AMD64');
+  assert.equal(usageLogLabel('arm64'),'PORT_AC08_LINUX_ARM64');
+  assert.equal(usageLogLabel(undefined),null);
+  assert.equal(usageLogLabel('other'),null);
 });
 
 const HEAD = "1".repeat(40);
