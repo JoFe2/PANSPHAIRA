@@ -6,7 +6,7 @@ bc9b83b752e2d2196cf1a3b0aba43e12ab7f3485cfbdc96d2c072f92b59356a4  ./.github/ISSU
 8d4dc55523a85a46a7b50f53c53995e44b495f126dbe797e0216050239b4b8f7  ./.github/PULL_REQUEST_TEMPLATE.md
 ca9b347173be30ca175aa3ced4a831579d6b9a72997dcceae045ac1c0ad8efa3  ./.github/workflows/ci.yml
 3cb93d13f4a3ed8f4666fbd68d033aa5446d473ddd35a39b12fad8e57e29b00a  ./.github/workflows/daily-poc-candidate.yml
-ae3609550ea2c989d864ca0de63a955690d4725140d1f33e97be80ebc9b85113  ./.github/workflows/demo-current-head-e2e.yml
+4ed045a3f5280df7880f2517201d19aafdccb99209619c7636d859970cd4e8e3  ./.github/workflows/demo-current-head-e2e.yml
 9d4ce3ce2b2ceeb992b6f31ebfd9e7e0fbcd8ff5b4e9b40c1888c11c71be55cf  ./.github/workflows/docs-pages.yml
 1dbae84b32b5f24f6f9fe5be28995d67718832f5070d3d2e6229fed6f1ec43f8  ./.github/workflows/paired-analytics-parity.yml
 bb489808febfd6773d4307ea970647ff65ba139fdf591236f647ccf02f64f549  ./.github/workflows/pan396-native-proof.yml
@@ -1242,7 +1242,7 @@ a6a6fd01f19bbf5cc45ec6aaa55dd1b4967c6b26617008dce60490fe8e5f815a  ./scripts/cks-
 be2458f3ac8e9cbf4f00f5ee3f6db83cef53c143f1c491f7c1412770ba643777  ./scripts/cks-09-score-synthetic-proof.mjs
 8108ab7941f12f603c556a2830883c556386eea296f5eb77d2f2c29eafa1185a  ./scripts/cks-09-validate-public-readback.mjs
 9dfa75c197150b38331eda7293c754275ba58b53121c9665a9267f1260786016  ./scripts/daily-poc.mjs
-f8fdbdac151edc2a08ad0448d107ec6dc14e6e360d232f2f50d07cd6a5afdb6b  ./scripts/demo-current-head-e2e.mjs
+aac2936c5fc71a1071410eef468b22cf4b4cce2651c3307091c4c7da075a8c6d  ./scripts/demo-current-head-e2e.mjs
 d45f133d7b467c3b083e8586c43931263e9e6988b972d31ed5effeb643ca1c43  ./scripts/evaluate-product-purpose-semantic-v1.mjs
 1808c1e1cee543d2fc0dd2760bc7265ff46cc2452a75b02b6a45ad8c1e474282  ./scripts/extension-dynamic-process-lifecycle.mjs
 2d23e9862f0b36e72b48347e27010afbb213ee5f05d98e14705c2519f86f6d28  ./scripts/extension-dynamic-synthetic.mjs
@@ -1732,7 +1732,7 @@ aa4b2915d443a0fb6f46561b9a16d1960a7be3d4b45f1ae2d5dc8e4ec7abc27f  ./tests/delive
 fafb64246fd56a4baff65cce8859e7d3fda49b8a5d873e9e9440952052808775  ./tests/demo-current-head-e2e-delivery.test.mjs
 7e0812df921d94ed649c8bce13168ddb8f5274e04d5519d822e25228d7c76e8e  ./tests/demo-current-head-e2e-entry.test.mjs
 861162270aa583677cdef5ebef83c70dc20d2b7bf1e19a4045899ae0ae198ecc  ./tests/demo-current-head-e2e-uninstall.test.mjs
-1d3cd757ba0590c2546ebb1609580bbd971e08c4e2defaec0f5aeb30f88b1922  ./tests/demo-current-head-e2e.test.mjs
+254c92213d2a6db3ac880a7b28b2f4b884869a6fce5ca17ca1b2effbf8eba948  ./tests/demo-current-head-e2e.test.mjs
 7008d94365118fe01861190c6f461eb10b67461810bf889d13f79cf9b2fe8b74  ./tests/demo-enforcement-gate.test.mjs
 7e7866139c7f2af573f5a1a7626dd916bfc72a26493985f46fdb5f8ce4a53743  ./tests/demo-espo-retained-restart.sh
 85011403921880eca4fd6da531d29f7dbc355578fc1efc7e57edc2f755124107  ./tests/demo-fixture-manifest.test.ts
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-f2c3a5c8cf047135a3307e2b1764d590eb86fd9e2150756213a0c94e77fd8ea8  ./verification/verification-dag-v2.json
+fa5a561c7176019840f86b0d3f68bedd2978a3474d5ee4d6e28b202d271b7629  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
