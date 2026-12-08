@@ -59,6 +59,44 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=no)"
           install -d -m 700 "$CM_E2E_ARTIFACT_DIR"
 
+      - name: Measure exact public source archive
+        if: matrix.arch == 'arm64'
+        id: source_size
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          test "$(uname -sm)" = 'Linux aarch64'
+          tmp=$(mktemp -d "$RUNNER_TEMP/port-ac08.XXXXXXXX")
+          trap 'rm -rf -- "$tmp"' EXIT
+          repository=$(jq -er '.repository' release/governance.json)
+          curl -q --proto '=https' --fail --silent --show-error --max-time 180 \
+            "https://codeload.github.com/$repository/tar.gz/$TARGET_SHA" -o "$tmp/public.tgz"
+          git archive --prefix="${repository##*/}-$TARGET_SHA/" "$TARGET_SHA" > "$tmp/reference.tar"
+          python3 - "$tmp" <<'PY'
+          import hashlib, pathlib, sys, tarfile
+          root = pathlib.Path(sys.argv[1])
+          def inventory(path):
+              result = {}
+              with tarfile.open(path) as archive:
+                  for entry in archive:
+                      if entry.name in result or not (entry.isfile() or entry.isdir() or entry.issym()):
+                          sys.exit('ARCHIVE_ENTRY_DENIED')
+                      payload = hashlib.file_digest(archive.extractfile(entry), 'sha256').digest() if entry.isfile() else entry.linkname
+                      result[entry.name] = (entry.type, entry.mode & 0o111, payload)
+              return result
+          if inventory(root/'public.tgz') != inventory(root/'reference.tar'):
+              sys.exit('ARCHIVE_EXPORT_MISMATCH')
+          PY
+          mkdir "$tmp/source"
+          tar --extract --gzip --file="$tmp/public.tgz" --strip-components=1 --directory="$tmp/source"
+          digest=$(sha256sum "$tmp/public.tgz" | cut -d' ' -f1)
+          bytes=$(stat -c %s "$tmp/public.tgz")
+          allocated=$(du -s -B1 "$tmp/source" | cut -f1)
+          logical=$(du -sb "$tmp/source" | cut -f1)
+          printf 'measurement=commit=%s arch=%s sha256=%s downloadBytes=%s allocatedBytes=%s apparentBytes=%s\n' \
+            "$TARGET_SHA" "$(uname -m)" "$digest" "$bytes" "$allocated" "$logical" >> "$GITHUB_OUTPUT"
+
       - name: Set up pinned Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -125,6 +163,12 @@ jobs:
             --target-sha "$TARGET_SHA" \
             --target-tree "$(git rev-parse HEAD^{tree})" \
             --now-ms "$(date +%s000)"
+
+      - name: Retain verified source sizes in existing architecture log
+        if: matrix.arch == 'arm64' && steps.source_size.outcome == 'success' && !cancelled()
+        env:
+          MEASUREMENT: ${{ steps.source_size.outputs.measurement }}
+        run: printf 'PORT_AC08_SOURCE_ARCHIVE %s\n' "$MEASUREMENT" >> "$CM_E2E_ARTIFACT_DIR/e2e.log"
 
       - name: Purge only this run's owned namespace again
         if: always()

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import test from "node:test";
 import {
   ARTIFACT_RETENTION_DAYS,
@@ -15,6 +15,7 @@ import {
   assertNativeArchitecture,
   artifactSafetyIssues,
   buildSuccessReceipt,
+  projectCounters, interval, writeRunFailure,
   immutableRuntimeImageDigest,
   receiptFileSha256,
   runBoundedProcess,
@@ -29,6 +30,31 @@ test("PORT-AC06 native evidence rejects mismatched runner tools, daemon or image
     assert.doesNotThrow(() => assertNativeArchitecture(arch, `linux/${host}`, `linux/${arch}`, `linux-${host}`));
     for (const args of [[arch, `linux/${other}`, `linux/${arch}`, `linux-${host}`], [arch, `linux/${host}`, `linux/${other}`, `linux-${host}`], [arch, `linux/${host}`, `linux/${arch}`, "linux-other"]]) assert.throws(() => assertNativeArchitecture(...args), /NATIVE_ARCHITECTURE_MISMATCH/);
   }
+});
+
+test("AC08 counts only this project, sums charged memory and measured CPU deltas", () => {
+  const id="a".repeat(64), project="pansphaira-e2e-1-1", services=["chimpmaera"];
+  const sample=(owner,read)=>projectCounters(project, services, p=>{assert.equal(p,project);return `${id}|${owner}|chimpmaera`;}, read);
+  const cur=sample(project,p=>p.endsWith("memory.current")?"123":"usage_usec 1250000");
+  assert.deepEqual(interval(new Map([[id,[0,250000]]]),cur,500,1),{ms:500,containers:1,bytes:123,usec:1000000});
+  assert.throws(()=>sample("foreign",()=>assert.fail("read foreign cgroup")),/MEMBERSHIP_INVALID/);
+  assert.throws(()=>sample(project,()=>""),/COUNTER_UNAVAILABLE/);
+  assert.throws(()=>interval(cur,new Map(),1000,1),/INTERVAL_INCOMPLETE/);
+  assert.throws(()=>interval(cur,cur,6000),/INTERVAL_INCOMPLETE/);
+  assert.throws(()=>interval(cur,new Map([[id,[123,1]]]),1000),/COUNTER_RESET/);
+});
+
+for(const [kind,expected] of [['list','USAGE_LIST_FAILED'],['read','USAGE_COUNTER_ACCESS_DENIED']]) test(`AC08 ${kind} failure retains only stable code in actual failure artifacts`,()=>{
+  const dir=mkdtempSync(`${process.env.TMPDIR ?? process.env.RUNNER_TEMP}/usage-review-`), namespace='pansphaira-e2e-1-1', id='b'.repeat(64);
+  const fail=()=>{throw Object.assign(Error(`Docker stderr /sys/fs/cgroup/${id}/memory.current`),{code:'EACCES'});};
+  try {
+    let primaryError;try {projectCounters(namespace,['chimpmaera'],kind==='list'?fail:()=>`${id}|${namespace}|chimpmaera`,fail);}catch(e){primaryError=e;}
+    assert.ok(primaryError);writeRunFailure({git:{commitSha:'1'.repeat(40),treeSha:'2'.repeat(40)},namespace,primaryError,afterCleanup:{containers:0},stateRoot:dir+'/absent',artifactDir:dir,logs:{e2e:[],cleanup:[]},secretValues:[]});
+    const text=readFileSync(dir+'/e2e.log','utf8'),failure=JSON.parse(readFileSync(dir+'/failure.json','utf8'));assert.equal(text.trim(),'failure-code='+expected);assert.equal(failure.outcome,'FAIL');assert.deepEqual(failure.reasonCodes,[expected]);assert.doesNotMatch(JSON.stringify(failure)+text,/Docker stderr|sys\/fs|bbbbbbbb/);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('AC08 archive observation precedes installation and reaches architecture log',()=>{
+  const y=readFileSync(WORKFLOW_PATH,'utf8'), at=y.indexOf('Measure exact public source archive');assert.ok(at>0 && at<y.indexOf('Set up pinned Node.js'));assert.match(y,/PORT_AC08_SOURCE_ARCHIVE/);
 });
 
 const HEAD = "1".repeat(40);

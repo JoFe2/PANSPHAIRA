@@ -4810,7 +4810,7 @@
         {
           "path": ".github/workflows/demo-current-head-e2e.yml",
           "role": "SECURITY",
-          "sha256": "09662c3003a371aac8191c449238c411c319a91b1f1619cf496ff1191bbb1897"
+          "sha256": "ae3609550ea2c989d864ca0de63a955690d4725140d1f33e97be80ebc9b85113"
         },
         {
           "path": ".github/workflows/paired-analytics-parity.yml",
@@ -5065,7 +5065,7 @@
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "6f19ee174a291df5dd8c936ff6794c329c1636ad7d4eb70aac9255a1a96de624"
+          "sha256": "f8fdbdac151edc2a08ad0448d107ec6dc14e6e360d232f2f50d07cd6a5afdb6b"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5140,7 +5140,7 @@
         {
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "996bb3fbbbe2577e73846f14ffbcdc59e0147b1edf1072b56ef1c14ef9ec74c9"
+          "sha256": "1d3cd757ba0590c2546ebb1609580bbd971e08c4e2defaec0f5aeb30f88b1922"
         },
         {
           "path": "tests/demo-espo-retained-restart.sh",
@@ -10281,7 +10281,7 @@
         {
           "path": "packages/browser-workspace/src/profile-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b"
+          "sha256": "8c8982d01e60cfcc6fb47d2c21557223c60993ec626c76c653ce783442d35cff"
         },
         {
           "path": "packages/contracts/src/browser-profile-v1.ts",
@@ -10476,7 +10476,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "8026dea66e680db89a8783e8ae4cef83de91911e165d0fbfa072c9bd18d9255f"
+          "sha256": "5b4e866101e029c27f12ae03241f5ac3555cac5e858d8887294c3bb7a1978389"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
