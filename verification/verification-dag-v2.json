@@ -4810,7 +4810,7 @@
         {
           "path": ".github/workflows/demo-current-head-e2e.yml",
           "role": "SECURITY",
-          "sha256": "58b7743dc986a6f4c9faf661ab9a774446f02bf3d215315578d041af0ca477e4"
+          "sha256": "ae3609550ea2c989d864ca0de63a955690d4725140d1f33e97be80ebc9b85113"
         },
         {
           "path": ".github/workflows/paired-analytics-parity.yml",
@@ -4905,7 +4905,7 @@
         {
           "path": "demo/manifests/supply-chain/artifact-lock-v1.json",
           "role": "CONTRACT",
-          "sha256": "c067a2ef2b8695e9cee9d839d8fad7690da7e17694e3caea3ffc278886f6bc70"
+          "sha256": "3d31da88a62e3488809b30b6f40f78526218a104d32c7b5a2c1dee220c2b83a8"
         },
         {
           "path": "demo/README.md",
@@ -5065,7 +5065,7 @@
         {
           "path": "scripts/demo-current-head-e2e.mjs",
           "role": "SECURITY",
-          "sha256": "5ea08c47143c56b15b34ddc742c5845558c2e1a5261d57f33c96c3e6b6590896"
+          "sha256": "f8fdbdac151edc2a08ad0448d107ec6dc14e6e360d232f2f50d07cd6a5afdb6b"
         },
         {
           "path": "scripts/paired-analytics-execution.mjs",
@@ -5140,7 +5140,7 @@
         {
           "path": "tests/demo-current-head-e2e.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7d1b9e6cf8faba4198c9950d8d1be16feb2e0562d23002b2035f11e681566e25"
+          "sha256": "1d3cd757ba0590c2546ebb1609580bbd971e08c4e2defaec0f5aeb30f88b1922"
         },
         {
           "path": "tests/demo-espo-retained-restart.sh",
@@ -10281,7 +10281,7 @@
         {
           "path": "packages/browser-workspace/src/profile-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "7b80882bde6ed603ee4a7bfc108157362c5e316f6f8fc4281b9c465688c4098b"
+          "sha256": "8c8982d01e60cfcc6fb47d2c21557223c60993ec626c76c653ce783442d35cff"
         },
         {
           "path": "packages/contracts/src/browser-profile-v1.ts",
@@ -10476,7 +10476,7 @@
         {
           "path": "tests/pan546/browser-view.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "8026dea66e680db89a8783e8ae4cef83de91911e165d0fbfa072c9bd18d9255f"
+          "sha256": "5b4e866101e029c27f12ae03241f5ac3555cac5e858d8887294c3bb7a1978389"
         },
         {
           "path": "tests/pan546/browser-human.test.mjs",
@@ -11864,7 +11864,7 @@
         {
           "path": "tests/pan592/browser-durable.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "711b309b6e62c6b914ef55323c6c6dee79f9f14813183f00534ece0695f4ebce"
+          "sha256": "37645da7e2494b1c862090163efc6d4fc5bf516c552abf64ac8aa49ac615243f"
         },
         {
           "path": "tests/pan592/registration.test.mjs",
