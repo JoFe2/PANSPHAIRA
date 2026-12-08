@@ -626,3 +626,35 @@ test('701 AC02 selected offer preparation shows its recorded policy reason, sepa
   fs.unlinkSync(file);await rec.getByLabel('Aufgezeichnete Ownersequenz').selectOption(String(pair[1].seq));await rec.getByRole('button',{name:'Historie lesen',exact:true}).click();await rec.getByText('Schritt nicht verfügbar.',{exact:true}).waitFor();assert.equal(await rec.getByText(proposal.reasonCodes[0],{exact:true}).count(),0);assert.equal(fs.existsSync(file),false);
  }finally{await f.close();}
 });
+
+test('565 regular bootstrap selects only the owner-mapped synthetic reference and rereads it without a transport',async()=>{
+ const {nativeFixture527,request527}=await import('../pan527/helpers.mjs');
+ const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {mkdirSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const {launch549}=await import('../pan549/browser-fixture.mjs');
+ const tls=await nativeFixture527();let app,b;
+ const tenantId='tenant-a',subjectId='owner:local-demo',base='/t/tenant-a/workspace/model-connection';
+ const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});
+ Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
+ const id=summary.connectionId;
+ try {
+  await new Promise(r=>tls.gateway.server.close(r));const root=join(tls.root,'reference-only');mkdirSync(root,{mode:0o700});
+  app=createProtectedBrowserBootstrapV1({optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId,proofTtlMs:60000,sessionTtlMs:180000,modelReference:{tenantId,subjectId,summary}});await app.listen();
+  const issue=(s,who)=>s.issueOwnerSession({subjectId:who,role:'reader',expiresAtMs:Date.now()+120000});
+  b=await launch549({tls,issue:()=>issue(app.sessions,subjectId)});const p=b.context.pages()[0];p.setDefaultTimeout(7500);
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  const independent=()=>p.waitForResponse(r=>new URL(r.url()).pathname===base&&r.request().method()==='GET');
+  const writes=[];p.on('request',r=>{if(r.url().includes(base)&&r.method()==='POST')writes.push(new URL(r.url()).pathname);});
+  await p.goto(tls.origin+app.workspacePath);const [first]=await Promise.all([independent(),open()]);const available=await first.json();assert.deepEqual(available.connections.map(c=>c.connectionId),[id]);assert.equal(available.selectedConnectionId,null);
+  await p.locator('#pan565-connection-choice').selectOption(id);assert.deepEqual(writes,[]);
+  const [persisted]=await Promise.all([independent(),p.getByRole('button',{name:'Genau diese Referenz setzen',exact:true}).click()]);assert.equal((await persisted.json()).revision,1);
+  await p.reload();const [fresh]=await Promise.all([independent(),open()]);const saved=await fresh.json();assert.equal(fresh.status(),200);assert.equal(saved.binding.subjectId,subjectId);assert.equal(saved.selectedConnectionId,id);assert.equal(saved.persisted,true);assert.equal(saved.revision,1);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.inferenceOffer,null);assert.equal(saved.readyForInference,false);assert.ok(Object.values(saved.checks).every(c=>c.state==='NOT_RUN'));await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();assert.equal(await p.locator('#pan565-probe-REACHABILITY').isDisabled(),true);assert.deepEqual(writes,[base+'/select']);
+  await p.locator('#pan565-confirmed-reference').scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'565-reference-only.png')});
+  const select={schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:id};
+  const call=(issued,path,body)=>request527(tls,path,{cookie:issued.cookieHeader,origin:tls.origin,'x-pan565-session':'session:'+createHash('sha256').update(issued.cookieHeader).digest('hex')},body?'POST':'GET',body);
+  const other=issue(app.sessions,'synthetic:other');const visible=JSON.parse((await call(other,base)).body);assert.deepEqual(visible.connections,[]);assert.equal(visible.selectedConnectionId,null);assert.equal((await call(other,base+'/select',select)).status,409);assert.equal((await call(other,base+'/select',{...select,subjectId,tenantId})).status,400);assert.equal(JSON.parse((await call(other,base)).body).revision,0);
+  const foreign=issue(tls.gateway.sessionAdapter('tenant-b'),subjectId);for(const [path,body] of [[base,undefined],[base+'/select',select]]){const r=await call(foreign,path,body);assert.ok([401,403].includes(r.status));assert.ok(!r.body.includes(id));}
+  const denied=await call(b.who,base+'/probe',{schemaVersion:'pansphaira.workspace-model-connection/probe/v1',expectedRevision:1,identityDigest:saved.identityDigest,phase:'REACHABILITY'});assert.equal(denied.status,400);assert.equal(JSON.parse((await call(b.who,base)).body).revision,1);
+ } finally {await b?.context.close();await app?.close();await tls.close();}
+});

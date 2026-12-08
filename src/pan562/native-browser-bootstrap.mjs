@@ -5,6 +5,7 @@ import {createNativeAnalysisReadAdapterV1} from '../pan549/native-analysis-read.
 import {mkdirSync,lstatSync,realpathSync,readFileSync} from 'node:fs';
 import {isAbsolute,resolve,join} from 'node:path';
 import {readProtectedOwnerSecretFileV1,createOptionalHttpsProductIngressV1,mountProtectedWorkspaceBootstrapV1,protectedGuidedOwnerContextV1} from '../pan527/origin-session-adapter.mjs';
+import {attachSyntheticModelReferenceV1} from '../pan565/native-model-connection.mjs';
 import {enableWorkspaceBrowserV1} from '../pan541/workspace-browser.mjs';
 import {createUnconfiguredNativeErvReadAdapterV1} from '../pan541/native-erv-read-adapter.mjs';
 import {createAgentConfigurationDraftStoreV1} from '../pan563/draft-store.mjs';
@@ -53,7 +54,7 @@ function localKnowledge(instanceRoot,identity){
 // One native composition of existing installer/runtime identity, optional527
 // ingress,541 shell,550 admin and563 leading draft. No new auth/credential store.
 export function createProtectedBrowserBootstrapV1(options){
- exact(options,['optIn','origin','tls','identity','root','subjectId','proofTtlMs','sessionTtlMs'],['nativeReader']);
+ exact(options,['optIn','origin','tls','identity','root','subjectId','proofTtlMs','sessionTtlMs'],['nativeReader','modelReference']);
  if(options.optIn!==true)throw new Error('BROWSER_BOOTSTRAP_OWNER_DENIED');
  const instanceRoot=root(options.root),identity=validateRuntimeIdentityV1(options.identity),tenantId=identity.tenantId;
  if(identity.componentId!=='pansphaira-local-demo'||identity.authorityProfile!=='SAFE_GUIDED')throw new Error('BROWSER_BOOTSTRAP_OWNER_DENIED');
@@ -70,6 +71,7 @@ export function createProtectedBrowserBootstrapV1(options){
   const referenceAssets=Object.fromEntries(['html','script','style'].map((key,index)=>[key,readFileSync(new URL(['../pan528/screen.html','../pan528/app.js','../pan528/style.css'][index],import.meta.url),'utf8')]));
   referenceDocument=mountProtectedGuidedDocumentV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,...referenceAssets,journey:createGuidedHelperBrokerV1({optIn:true,identity:owner.identity,nativeClient:referenceOwner.client})});
   workspace=enableWorkspaceBrowserV1({...stock,...localOffer(instanceRoot,identity,sessions,productRoot,options.subjectId),optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??createUnconfiguredNativeErvReadAdapterV1(tenantId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
+  if(Object.hasOwn(options,'modelReference'))attachSyntheticModelReferenceV1(workspace.modelConnectionOwnerV1(),options.modelReference);
   bootstrap=mountProtectedWorkspaceBootstrapV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,subjectId:options.subjectId,proofTtlMs:options.proofTtlMs,sessionTtlMs:options.sessionTtlMs,html:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.html',import.meta.url),'utf8'),style:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.css',import.meta.url),'utf8'),script:readFileSync(new URL('../../dist/browser-workspace/workspace-bootstrap.js',import.meta.url),'utf8')});
   let closed=false;
   return Object.freeze({gateway,sessions,store,root:instanceRoot,stateRoot,productRoot,identity,browserPath:'/t/'+tenantId+'/bootstrap',workspacePath:'/t/'+tenantId+'/workspace',read(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.read();},issueFirst(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.issueFirst();},issueResume(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');return bootstrap.issueResume();},async listen(){if(closed)throw new Error('BROWSER_BOOTSTRAP_CLOSED');const url=new URL(options.origin);await new Promise((resolve,reject)=>{gateway.server.once('error',reject);gateway.server.listen(Number(url.port||443),'127.0.0.1',resolve);});},async close(){if(closed)return;closed=true;bootstrap.close();workspace.close();referenceDocument.close();await referenceOwner.owner.suspend();store.close();gateway.server.closeAllConnections();if(gateway.server.listening)await new Promise(resolve=>gateway.server.close(resolve));}});
