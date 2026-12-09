@@ -92,10 +92,17 @@ jobs:
           # Ubuntu primary archive publication of the same pinned binary, not a PPA or a cache.
           fetch_deb() {
             curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
-              --retry 2 --retry-max-time 60 --connect-timeout 10 --max-time 30 \
+              --connect-timeout 8 --max-time 12 \
               --output "$tooling/nss.deb" "$1"
           }
-          fetch_deb "$PAN527_NSS_URL" || fetch_deb 'https://launchpad.net/ubuntu/+archive/primary/+files/libnss3-tools_3.98-1ubuntu0.2_amd64.deb'
+          # Alternate sources: at most six 12s transfers and five 3s pauses.
+          launchpad='https://launchpad.net/ubuntu/+archive/primary/+files/libnss3-tools_3.98-1ubuntu0.2_amd64.deb'
+          for attempt in 1 2 3 4 5 6; do
+            if (( attempt % 2 )); then url="$PAN527_NSS_URL"; else url="$launchpad"; fi
+            if fetch_deb "$url"; then break; else status=$?; fi
+            if (( attempt == 6 )); then exit "$status"; fi
+            sleep 3
+          done
           printf '%s  %s\n' "$PAN527_NSS_SHA256" "$tooling/nss.deb" \
             | sha256sum --check -
           dpkg-deb -x "$tooling/nss.deb" "$tooling/extracted"
