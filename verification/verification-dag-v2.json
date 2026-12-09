@@ -10501,7 +10501,7 @@
         {
           "path": "tests/pan546/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "eae6d633e3f5008febcbc33db2ffa3387b348582c035e1eca6c75c8631df747a"
+          "sha256": "86e7455399cf167daf1cf5ee6fa37303d6c70ad5909397f877d28253b2b02ca2"
         },
         {
           "path": "tests/pan546/native-profile-reservation-probe.mjs",
@@ -10951,12 +10951,12 @@
         {
           "path": "packages/browser-workspace/src/configuration-proposal-v1.ts",
           "role": "SOURCE",
-          "sha256": "948a0da31118d299dc90fc1958396932b499a3c0cf23cde84d7450c726f7a6d4"
+          "sha256": "529e1e83e19e0e03572c29581e16a66705bd523f47b167ee5174f55a883c2755"
         },
         {
           "path": "src/pan567/configuration-proposal-owner.mjs",
           "role": "SECURITY",
-          "sha256": "a2ab03784dd7d5fc365603046fce8d5fcbe955bb8e576ec925aa267ebaa11efc"
+          "sha256": "049d91b05c9018f22ca03a1a0b2f200f135e24ee2c42782b8ec1680c4ace1c2c"
         },
         {
           "path": "scripts/run-pan567-configuration-proposal-tests.mjs",
@@ -10981,7 +10981,7 @@
         {
           "path": "tests/pan567/browser-proposal.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c1791b251a437bc89e00bc9f0f06493feabc2971f3c3ecce3b921cd69eae979a"
+          "sha256": "1fccaffa6c62b1609ae3876000afbdc0663e9996f9c5a25e93fc3abe3c4072f2"
         },
         {
           "path": "tests/pan567/registration.test.mjs",
@@ -11061,7 +11061,7 @@
         {
           "path": "packages/browser-workspace/src/configuration-draft-view-v1.ts",
           "role": "SOURCE",
-          "sha256": "5343920345cd0d0e02c4ad39a76ee11ede2e4f2b9a966b5eb0cbba010f8aeef1"
+          "sha256": "1e487482e987b802d81bad9344d1c261edf7e6db29d079e89e7b2ffb3e26a501"
         },
         {
           "path": "packages/browser-workspace/src/configuration-transfer-v1.ts",
