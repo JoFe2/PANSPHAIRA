@@ -69,7 +69,7 @@ async function confirm(f){await f.page.locator(view).getByRole('button',{name:'G
 // same-origin protocol peer stays the only model-speaking party — no fake
 // native response, no polling), and maxTimeMs raises only this fixture's own
 // already-closed grant limit for the held-window test. Nothing else changes.
-async function connectedFixture({taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false}={}){
+async function connectedFixture({taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
  const privateRoot=mkdtempSync(join(tmpdir(),'pan548-browser-native-owner-'));
  const credentialFile=join(privateRoot,'existing-local-test-secret');
  writeFileSync(credentialFile,syntheticCredential565,{mode:0o600});
@@ -99,6 +99,10 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
    for(const m of body?.messages??[])if(m?.role==='assistant'&&Array.isArray(m.tool_calls))for(const c of m.tool_calls)if(typeof c?.function?.name==='string')declared.push(c.function.name);
    assert.ok(declared.length>0&&declared.every(n=>wireNamesPeer548.includes(n)),'PAN548_SYNTHETIC_PEER_OUTGOING_NOT_CLOSED_WIRE:'+JSON.stringify(declared));
    const result=await peer.providerCall({request:body},new AbortController().signal);
+   if(compactProposal){ // Controlled peer response for the connected shrink journey; never a model decision.
+    if(result.toolCalls.length)result.toolCalls.find(c=>c.name==='ui.view.propose').arguments.operations[0].size='compact';
+    else {const final=JSON.parse(result.text);final.text='Synthetische Vorschau: Karte kleiner. Nicht gespeichert.';result.text=JSON.stringify(final);}
+   }
    if(unknown&&!result.toolCalls.length){const final=JSON.parse(result.text);final.answers[0].sum=0;result.text=JSON.stringify(final);}
    // Echo the advertised aliases; call IDs, arguments and content are preserved.
    const echoNames=result.toolCalls.map(c=>{const alias=wireAliasPeer548[c.name];assert.ok(typeof alias==='string','PAN548_SYNTHETIC_PEER_UNEXPECTED_NATIVE_TOOL:'+String(c.name));return alias;});
@@ -270,13 +274,13 @@ async function runReadJourneyV162(f,name,expectedPhase,expectedFacts){
  writeFileSync(join(evidence(),name+'.journey.json'),JSON.stringify(meta,null,2)+'\n');
 }
 test('DUI09 internal connected browser native565 dynamic selection -> exact unchecked purpose/payload offer -> once-only actual HTTP/two native tools -> separate546 preview/CAS/read/Undo/reload; NOT LLM',async()=>{
- const f=await connectedFixture();try{
+ const f=await connectedFixture({compactProposal:true});try{
   const before=f.business();await open(f);await selectConnectedView(f);await connect(f);
   const p=await boundPlan(f),start=f.page.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}),consent=f.page.locator('#pan548-agent-inference-consent');
   assert.equal(await consent.isChecked(),false);assert.equal(await start.isDisabled(),true);assert.equal(count(f,'start'),0);
   for(const value of [p.inferenceConsentOffer.routeId,p.inferenceConsentOffer.model,p.inferenceConsentOffer.payloadDigest,p.inferenceConsentOffer.offerDigest])assert.ok((await f.page.locator(root).innerText()).includes(value));
   await connectedCapture(f,'desktop-native-task-offer-unchecked-no-dispatch');
-  await consent.check();await f.page.locator('#pan548-agent-intent').fill('Nur dieses ausgewählte Element größer, erst Vorschlag.');
+  await consent.check();await f.page.locator('#pan548-agent-intent').fill('Karte kleiner');
   assert.equal(await consent.isChecked(),false);assert.equal(count(f,'start'),0);assert.equal(f.posts(),0);
   const fresh=await boundPlan(f);assert.notEqual(fresh.inferenceConsentOffer.payloadDigest,p.inferenceConsentOffer.payloadDigest);
   await f.page.setViewportSize({width:390,height:844});await connectedCapture(f,'390-native-task-bound-offer-all-caps');
@@ -296,8 +300,19 @@ test('DUI09 internal connected browser native565 dynamic selection -> exact unch
   assert.equal((f.responses.filter(r=>(r.path.endsWith('/agent-run/start')||r.path.endsWith('/agent-run/read'))&&r.status===200).at(-1).value).modelMode,'OWNER_BOUND_PROVIDER');
   await f.page.setViewportSize({width:1280,height:900});assert.ok(!(await f.page.locator(root).innerText()).includes('Fehlerdiagnose'),'RESULT_READY_MUST_NOT_SHOW_FAILURE_DIAGNOSIS');await connectedCapture(f,'desktop-native-owner-result-preview-only');
   await preview(f);assert.equal(f.readPersisted().revision,0);await connectedCapture(f,'desktop-native-owner-separate546-before-after');
+  const size=v=>v.instances.find(i=>i.instanceId==='invoice-value').size;
+  const original=f.readPersisted();assert.equal(size(original.view),'regular');
   await confirm(f);assert.equal(f.readPersisted().revision,1);assert.equal(f.business(),before);
-  await showCurrentViewDetailsUI(f.page);await f.page.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await confirm(f);
+  const readView=()=>f.page.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/module-view'&&r.request().method()==='GET'&&r.status()===200);
+  const [savedResponse]=await Promise.all([readView(),f.page.reload()]);const saved=await savedResponse.json();
+  assert.deepEqual([saved.independentNativeRead,saved.revision,size(saved.view)],[true,1,'compact']);
+  await f.page.locator(view+'[data-revision="1"] [data-instance="invoice-value"][data-size="compact"]').waitFor({state:'attached'});
+  await showCurrentViewDetailsUI(f.page);await f.page.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await f.flushResponses();
+  const undo=f.responses.filter(r=>r.path.endsWith('/module-view/undo-preview')&&r.status===200).at(-1).value;
+  assert.deepEqual([undo.kind,undo.expectedRevision,undo.beforeDigest,undo.afterDigest,undo.persistenceProduced,f.readPersisted().revision],['UNDO',1,saved.viewDigest,original.viewDigest,false,1]);
+  const [restoredResponse]=await Promise.all([readView(),confirm(f)]);const restored=await restoredResponse.json();
+  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored.view),restored.viewDigest,restored.confirmedCandidateDigest],[true,2,'regular',original.viewDigest,undo.candidateDigest]);
+  writeFileSync(join(evidence(),'k1-reload-before-undo.json'),JSON.stringify({runId:fresh.runId,saved:{revision:saved.revision,size:size(saved.view),digest:saved.viewDigest},undo:{expectedRevision:undo.expectedRevision,wrote:undo.persistenceProduced},restored:{revision:restored.revision,size:size(restored.view),digest:restored.viewDigest},originalDigest:original.viewDigest},null,2));
   await f.page.locator(view+'[data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"]').waitFor();assert.equal(f.readPersisted().revision,2);
   await f.page.reload();await showCurrentContextDetailsUI(f.page);await f.page.locator('[id="shell.context-selection"][data-module="pan.erv"][data-state="CURRENT_CONTEXT"]').waitFor();await state(f,'RESULT_READY');
   await runReadJourneyV162(f,'desktop-native-owner-result-ready-reload-readback','RESULT_READY',agentFactsV162.terminal);
