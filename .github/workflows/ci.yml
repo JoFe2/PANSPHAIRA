@@ -84,28 +84,13 @@ jobs:
       - name: Prepare exact private PAN527 browser and NSS tooling
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pan527-browsers
-          PAN527_NSS_URL: https://snapshot.ubuntu.com/ubuntu/20261022T080000Z/pool/main/n/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb
           PAN527_NSS_SHA256: e5b42390b02c21851bc04e9557ec48539a913f9b09637220c4b1db0d1386b3fb
         run: |
           tooling="$RUNNER_TEMP/pan527-nss"
           install -d -m 700 "$tooling"
-          # Ubuntu primary archive publication of the same pinned binary, not a PPA or a cache.
-          fetch_deb() {
-            curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
-              --connect-timeout 8 --max-time 12 \
-              --output "$tooling/nss.deb" "$1"
-          }
-          # Alternate sources: at most six 12s transfers and five 3s pauses.
-          launchpad='https://launchpad.net/ubuntu/+archive/primary/+files/libnss3-tools_3.98-1ubuntu0.2_amd64.deb'
-          for attempt in 1 2 3 4 5 6; do
-            if (( attempt % 2 )); then url="$PAN527_NSS_URL"; else url="$launchpad"; fi
-            if fetch_deb "$url"; then break; else status=$?; fi
-            if (( attempt == 6 )); then exit "$status"; fi
-            sleep 3
-          done
-          printf '%s  %s\n' "$PAN527_NSS_SHA256" "$tooling/nss.deb" \
-            | sha256sum --check -
-          dpkg-deb -x "$tooling/nss.deb" "$tooling/extracted"
+          deb=".github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb"
+          printf '%s  %s\n' "$PAN527_NSS_SHA256" "$deb" | sha256sum --check -
+          dpkg-deb -x "$deb" "$tooling/extracted"
           test -x "$tooling/extracted/usr/bin/certutil"
           node node_modules/playwright/cli.js install chromium
           printf 'PLAYWRIGHT_BROWSERS_PATH=%s\n' "$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"

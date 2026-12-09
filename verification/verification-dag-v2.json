@@ -5932,7 +5932,27 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "1b4022d9350e51405224da92871971d8546e9a7bf717152685a3225d547a504a"
+          "sha256": "39409724d48962d5ca790cc4a0f0a2688ec0d27d5256bf68f444540e8c40fc82"
+        },
+        {
+          "path": ".github/ci-tools/nss/MPL-2.0",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "a20c1a32d1f8102432360b42e932869f7c11c7cdbacf9cac554c422132af47f4"
+        },
+        {
+          "path": ".github/ci-tools/nss/README.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "27bbafef62101c87d8cab6aac203ab1fd85705507f65ceeddabf1d4a5e2a268a"
+        },
+        {
+          "path": ".github/ci-tools/nss/copyright",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "3f450f9453233852b3a469a36a897cc68fb87be3e8b3a5ba64f63a7904528408"
+        },
+        {
+          "path": ".github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb",
+          "role": "TOOLCHAIN",
+          "sha256": "e5b42390b02c21851bc04e9557ec48539a913f9b09637220c4b1db0d1386b3fb"
         }
       ],
       "ownedTests": [

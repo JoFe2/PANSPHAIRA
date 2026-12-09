@@ -4,7 +4,11 @@ be11d10c855ee8c64ac199042dbe0aa3b86954c992a047e74faad0d56b185cf5  ./.github/ISSU
 b26d1df4ca91d7d4265db817d2fd528f76b595e5c6a7d2fe6b28401fa1a7df6a  ./.github/ISSUE_TEMPLATE/delivery-contract.yml
 bc9b83b752e2d2196cf1a3b0aba43e12ab7f3485cfbdc96d2c072f92b59356a4  ./.github/ISSUE_TEMPLATE/feature-request.yml
 8d4dc55523a85a46a7b50f53c53995e44b495f126dbe797e0216050239b4b8f7  ./.github/PULL_REQUEST_TEMPLATE.md
-1b4022d9350e51405224da92871971d8546e9a7bf717152685a3225d547a504a  ./.github/workflows/ci.yml
+a20c1a32d1f8102432360b42e932869f7c11c7cdbacf9cac554c422132af47f4  ./.github/ci-tools/nss/MPL-2.0
+27bbafef62101c87d8cab6aac203ab1fd85705507f65ceeddabf1d4a5e2a268a  ./.github/ci-tools/nss/README.md
+3f450f9453233852b3a469a36a897cc68fb87be3e8b3a5ba64f63a7904528408  ./.github/ci-tools/nss/copyright
+e5b42390b02c21851bc04e9557ec48539a913f9b09637220c4b1db0d1386b3fb  ./.github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb
+39409724d48962d5ca790cc4a0f0a2688ec0d27d5256bf68f444540e8c40fc82  ./.github/workflows/ci.yml
 3cb93d13f4a3ed8f4666fbd68d033aa5446d473ddd35a39b12fad8e57e29b00a  ./.github/workflows/daily-poc-candidate.yml
 4ed045a3f5280df7880f2517201d19aafdccb99209619c7636d859970cd4e8e3  ./.github/workflows/demo-current-head-e2e.yml
 9d4ce3ce2b2ceeb992b6f31ebfd9e7e0fbcd8ff5b4e9b40c1888c11c71be55cf  ./.github/workflows/docs-pages.yml
@@ -2888,5 +2892,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-2f29ccd8584dd1cce1f5c6c01b6afb90c7947dd7b5dbe3ab81ec3bc140b20130  ./verification/verification-dag-v2.json
+4e5610912b283161d20f81e7a548cbb4b7a6e2f8c4160bcef1905d307e949004  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
