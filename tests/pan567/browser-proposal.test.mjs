@@ -10,6 +10,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { nativeViewBrowserFixture546 } from '../pan546/browser-fixture.mjs';
+import { request527 } from '../pan527/helpers.mjs';
 import { localModelServer565, connectionOptions565, syntheticCredential565 } from '../pan565/native-fixture.mjs';
 import { MODEL_CONNECTION_PROPOSAL_PURPOSE_V1 } from '../../src/pan565/native-model-connection.mjs';
 const section = '[data-configuration-proposal]';
@@ -354,11 +355,47 @@ test('K2 #617: one synthetic #567 threshold proposal to a confirmed, independent
   await p.locator(section+' [data-proposal-intent]').fill('Beim Zwei-Prozent-Abgleich bitte zusätzliche Freigabe über 95 Euro verlangen.');
   const response=p.waitForResponse(r=>r.url().endsWith('/configuration-proposal')&&r.request().method()==='POST');await click('Begrenzten Vorschlag anfragen');const proposed=await(await response).json();assert.equal(proposed.outcome,'PROPOSED',JSON.stringify({outcome:proposed.outcome,reason:proposed.reason}));
   const pick=p.locator(section+' [data-proposal-field="'+field+'"]');await pick.waitFor({state:'visible'});assert.match(await pick.locator('..').innerText(),/offen.*9500.*EUR-Cent/);assert.equal(await pick.isChecked(),false);await p.locator(section+' [data-proposal-answer]').click();assert.equal(await p.locator('[data-goal-question="'+field+'"] input').evaluate(el=>el===document.activeElement),true);await pick.check();assert.equal((await readGoal()).revision,before.revision);await p.screenshot({path:join(evidence(),'k2-617-diff.png')});
-  const adopted=p.waitForResponse(r=>r.url().endsWith('/configuration-proposal')&&r.request().method()==='POST');await click('Ausgewählte Felder bestätigen und Entwurf speichern');assert.equal((await(await adopted).json()).outcome,'APPLIED');const draft=await readGoal();assert.equal(draft.revision,before.revision+1);assert.equal(draft.configuration.approvalThresholdMinor,9500);assert.equal(draft.configuration.authorityGranted,false);
+  // Live, unconsumed ERV proposal: B has its own authenticated session, same role and tenant, not A's scope.
+  const foreign=f.sessions.issueOwnerSession({subjectId:'synthetic:erv-approver',role:'reviewer',expiresAtMs:Date.now()+60000});
+  const base='/t/tenant-a/workspace',bHeaders={cookie:foreign.cookieHeader,origin:f.tls.origin};
+  const bRead=async path=>{const r=await request527(f.tls,base+path,bHeaders);assert.equal(r.status,200);return JSON.parse(r.body);};
+  const bContext=await bRead('/context'),bBefore=await bRead('/configuration-goals');assert.equal(bBefore.authorityContext.subjectId,'synthetic:erv-approver');assert.notEqual(bBefore.authorityContext.subjectId,before.authorityContext.subjectId);assert.equal(bBefore.authorityContext.authenticatedRole,before.authorityContext.authenticatedRole);assert.equal(bBefore.authorityContext.tenantId,before.authorityContext.tenantId);
+  const pendingCommand={schemaVersion:'pansphaira.agent-configuration/proposal-confirm/v1',expectedRevision:before.revision,proposalDigest:proposed.proposal.proposalDigest,acceptedFields:[field],confirm:true};
+  const bReply=await request527(f.tls,base+'/configuration-proposal',{...bHeaders,'x-pan563-context':bContext.sessionId},'POST',pendingCommand);assert.equal(bReply.status,200);const denied=JSON.parse(bReply.body);
+  assert.deepEqual([denied.outcome,denied.reason,denied.proposal,denied.newRevision],['PROPOSAL_STALE','PROPOSAL_STALE_OR_CONSUMED',null,null]);
+  assert.deepEqual(await bRead('/configuration-goals'),bBefore);assert.deepEqual(await readGoal(),before);assert.equal(f.server.post(),1);
+  const adopted=p.waitForResponse(r=>r.url().endsWith('/configuration-proposal')&&r.request().method()==='POST');await click('Ausgewählte Felder bestätigen und Entwurf speichern');assert.deepEqual((await adopted).request().postDataJSON(),pendingCommand);assert.equal((await(await adopted).json()).outcome,'APPLIED');const draft=await readGoal();assert.equal(draft.revision,before.revision+1);assert.equal(draft.configuration.approvalThresholdMinor,9500);assert.equal(draft.configuration.authorityGranted,false);
   await p.locator('[data-configuration-steps]').getByRole('button',{name:'Plan und Ergebnis',exact:true}).click();const phase=s=>p.locator('[data-configuration-application][data-phase="'+s+'"]').waitFor();
   await click('Einrichtungsplan vorbereiten');await phase('PENDING');assert.ok(await p.getByRole('button',{name:'Bestätigten synthetischen Plan einmal anwenden',exact:true}).isDisabled());await click('Genau diesen synthetischen Plan bestätigen');await phase('CONFIRMED');await click('Bestätigten synthetischen Plan einmal anwenden');await phase('AWAITING_RESULT_RECONCILIATION');await click('Fachresultat unabhängig prüfen und Bindung bestätigen');await phase('VERIFIED');
   await p.getByRole('link',{name:'Registriertes Referenz-Fachresultat im bestehenden Modul öffnen',exact:true}).click();const target=p.waitForResponse(r=>r.url().endsWith('/configuration-application')&&r.request().method()==='POST'&&r.request().postDataJSON().operation==='READ');await click('Bestätigtes ERV-Referenzprofil unabhängig lesen');const read=await target;assert.equal(read.status(),200);const data=await read.json(),actual=data.result.observed;
   assert.deepEqual([actual.profileId,actual.invoiceAmountMinor,actual.deltaMinor,actual.toleranceMinor,actual.outcome,actual.approvalRequired],[goal,10000,150,200,'MATCHED',true]);assert.equal(data.qualified.normalized.approvalThresholdMinor,9500);assert.deepEqual(actual,data.result.expected);assert.equal(data.realModelInference,false);await p.locator('[data-configured-erv-reference][data-outcome="VERIFIED_REFERENCE_READ"]').waitFor();await p.screenshot({path:join(evidence(),'k2-617-result.png')});assert.equal(f.server.post(),1);assert.deepEqual(f.errors,[]);
   writeFileSync(join(evidence(),'k2-617-result.json'),JSON.stringify({beforeRevision:before.revision,adoptedRevision:draft.revision,thresholdMinor:9500,actual,modelInference:false,syntheticPeerPosts:f.server.post(),source:'OWN_SYNTHETIC_ERV_REFERENCE'},null,2));
+  // Interrupt the actual browser interaction; keep only the authenticated profile.
+  // No old page, field value or proposal digest is supplied to the resume request.
+  const oldConfirm=(await adopted).request().postDataJSON();await p.close();
+  const resumed=await f.context.newPage();resumed.setDefaultTimeout(10000);
+  await resumed.goto(f.tls.origin+'/t/tenant-a/workspace#/workspace/configuration');
+  await resumed.locator('[data-configuration-steps] button[data-step="profile"]').click();
+  const prompt='Bitte prüfe den zuletzt bestätigten Stand.';
+  const intent=resumed.locator(section+' [data-proposal-intent]');assert.equal(await intent.inputValue(),'');await intent.fill(prompt);
+  const proposalReply=resumed.waitForResponse(r=>r.url().endsWith('/configuration-proposal')&&r.request().method()==='POST');
+  await resumed.getByRole('button',{name:'Begrenzten Vorschlag anfragen',exact:true}).click();
+  const reply=await proposalReply,cmd=reply.request().postDataJSON(),rb=await reply.json();
+  assert.deepEqual(cmd,{schemaVersion:'pansphaira.agent-configuration/proposal-request/v1',expectedRevision:draft.revision,confirm:true,intent:prompt});
+  // The controlled peer still returns the ORIGINAL response. It must not be a new candidate.
+  assert.equal(reply.status(),200);assert.deepEqual([rb.outcome,rb.reason,rb.proposal],['PROPOSAL_INVALID','PROPOSAL_REVISION_DENIED',null]);
+  const replay=await resumed.evaluate(async body=>{const context=await fetch('/t/tenant-a/workspace/context',{cache:'no-store'});if(!context.ok)throw Error('RESUME_CONTEXT_DENIED');const {sessionId}=await context.json();const r=await fetch('/t/tenant-a/workspace/configuration-proposal',{method:'POST',headers:{'content-type':'application/json','x-pan563-context':sessionId},body:JSON.stringify(body)});return {status:r.status,...await r.json()};},oldConfirm);
+  assert.deepEqual([replay.status,replay.outcome,replay.reason,replay.newRevision],[200,'PROPOSAL_STALE','PROPOSAL_STALE_OR_CONSUMED',null]);
+  await resumed.locator('[data-configuration-steps]').getByRole('button',{name:'Plan und Ergebnis',exact:true}).click();
+  await resumed.getByRole('button',{name:'Anwendungsstand unabhängig lesen',exact:true}).click();
+  await resumed.getByRole('link',{name:'Registriertes Referenz-Fachresultat im bestehenden Modul öffnen',exact:true}).click();
+  const reread=resumed.waitForResponse(r=>r.url().endsWith('/configuration-application')&&r.request().method()==='POST'&&r.request().postDataJSON().operation==='READ');
+  await resumed.getByRole('button',{name:'Bestätigtes ERV-Referenzprofil unabhängig lesen',exact:true}).click();
+  const http=await reread,final=await http.json();assert.equal(http.status(),200);assert.equal(final.phase,'VERIFIED');assert.deepEqual(final.qualified,data.qualified);assert.deepEqual(final.result,data.result);
+  const current=await resumed.evaluate(async()=>{const r=await fetch('/t/tenant-a/workspace/configuration-goals',{cache:'no-store'});if(!r.ok)throw Error('RESUME_DRAFT_DENIED');return r.json();});
+  assert.deepEqual([current.revision,current.configurationDigest,current.configuration.approvalThresholdMinor],[draft.revision,draft.configurationDigest,9500]);
+  await resumed.locator('[data-configured-erv-reference][data-outcome="VERIFIED_REFERENCE_READ"]').waitFor();
+  writeFileSync(join(evidence(),'k2-617-foreign.json'),JSON.stringify({case:'foreign subject before original confirmation',http:bReply.status,outcome:denied.outcome,reason:denied.reason,foreignRevision:bBefore.revision,originRevisionBefore:before.revision,originRevisionAfterOwnConfirmation:draft.revision,foreignBusinessSuccess:false},null,2));
+  writeFileSync(join(evidence(),'k2-617-resume.json'),JSON.stringify({interruption:'original tab closed; new tab, same authenticated profile',prompt,staleAnswer:rb.reason,staleConfirmation:replay.reason,revision:current.revision,configurationDigest:current.configurationDigest,resultDigest:final.result.resultDigest,thresholdMinor:current.configuration.approvalThresholdMinor,observed:final.result.observed,modelInference:final.realModelInference},null,2));
  }finally{await f.close();}
 });

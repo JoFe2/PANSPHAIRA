@@ -10981,7 +10981,7 @@
         {
           "path": "tests/pan567/browser-proposal.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1fccaffa6c62b1609ae3876000afbdc0663e9996f9c5a25e93fc3abe3c4072f2"
+          "sha256": "44a16e708ef6e2c7d806a47c5ed95a96b660139cb63297dcba57bf26c980dbb3"
         },
         {
           "path": "tests/pan567/registration.test.mjs",
@@ -10996,7 +10996,7 @@
         {
           "path": "docs/architecture/confirmed-configuration-native-first-result-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "f8677d544972ae6e0463b1fda2eefc37a5ab32b15d4e66aead20e6840a570476"
+          "sha256": "6afa8eb8777cb1dc56483c3f43130c34077643dd81f9c548c2f876d4990dabde"
         },
         {
           "path": "scripts/run-pan566-confirmed-configuration-application-tests.mjs",

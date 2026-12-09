@@ -370,7 +370,7 @@ e40b72fce2d8402ca6f7c56b048c22759148fd27f188b1b6647a04dc00863205  ./docs/archite
 0a9ab538073a6eecb4986025a43de138dee86bed185acd42b92708cacba1b718  ./docs/architecture/cks-12-top-level-envelope-policy-v1.md
 8359bf9bba216727bf61e417995f628b2a0614de66ed7e4e7cdba0eb1c595ffc  ./docs/architecture/cks-m1/closure-v1.md
 4226d79e10ec53b14d8405518961ddddaa09bf527de0836775b56e094450a888  ./docs/architecture/cks-m1/criterion-traceability-v1.json
-f8677d544972ae6e0463b1fda2eefc37a5ab32b15d4e66aead20e6840a570476  ./docs/architecture/confirmed-configuration-native-first-result-v1.md
+6afa8eb8777cb1dc56483c3f43130c34077643dd81f9c548c2f876d4990dabde  ./docs/architecture/confirmed-configuration-native-first-result-v1.md
 4a34f16ea6123e8b527db0db60b6faa4104d4a201285f98d60ca7dfc9f15afae  ./docs/architecture/connected-provider-free-onboarding-foundation-v1.md
 817a889e5f6b0232e02b54f899254f5975d8a644c0c732b149811b25bd78ef60  ./docs/architecture/cscl-01-protocol-v1.md
 71b322b28e4b420afc451e7a0642deb0b9781fd0247ca4983d37ab80577ecfc4  ./docs/architecture/cscl-07-semantic-evidence-matrix-v1.md
@@ -2552,7 +2552,7 @@ b4e4c06f09964fe6daa71e538f7ae7dcfef7f2a6a216eac2a943ef7a67b04e4c  ./tests/pan566
 661004be5832735060bb1a5c28ccbcbaf12fb820ea1f32b938b58c8243787cdf  ./tests/pan566/helpers.mjs
 750c8a35818fb7814a2094651768317550e9e45c1f676dbf33502df03307bda6  ./tests/pan566/native-application.test.mjs
 91c49484751e44a54e418fe722c4687c4a3d6adca324f0f6f5cae0ed579352b4  ./tests/pan566/registration.test.mjs
-1fccaffa6c62b1609ae3876000afbdc0663e9996f9c5a25e93fc3abe3c4072f2  ./tests/pan567/browser-proposal.test.mjs
+44a16e708ef6e2c7d806a47c5ed95a96b660139cb63297dcba57bf26c980dbb3  ./tests/pan567/browser-proposal.test.mjs
 091ac414778577c4b982dee502a15dda99187f2fae5d0919535bf3d76ccc5980  ./tests/pan567/confirmation-semantics.test.mjs
 c54c353ab49b0a4418cde386f0879377c8dc16b9cb2e41bc7b4fcd524c18b8c2  ./tests/pan567/owner-dialogue.test.mjs
 d932ece1be0a03d0369677c26ef083d9b343a188e52f704e3a161666da1700f1  ./tests/pan567/proposal-contract.test.mjs
@@ -2888,5 +2888,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-c9c0b43e48a2d2f1b330283ad7be25da8e68a23120a0b50fa1b8bae3224ca95b  ./verification/verification-dag-v2.json
+abe618d1f82d7761178b6ae6fc02ba24a33419b77ed36b81655f690f997f8881  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
