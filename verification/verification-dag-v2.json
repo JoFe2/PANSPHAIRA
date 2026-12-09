@@ -4930,7 +4930,7 @@
         {
           "path": "docs/architecture/canonical-json-profile-inventory.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "e40b72fce2d8402ca6f7c56b048c22759148fd27f188b1b6647a04dc00863205"
+          "sha256": "a492963ae5b93333429e939599b6f7c269f572ce0e12dd26e431245c229562e7"
         },
         {
           "path": "docs/architecture/native-reference-rights-contract-v1.md",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "9bf9dd9c88daaa293da232804066e5488dd2c848ebe344c23486d439ba060bcf"
+          "sha256": "1a2d59d998c7a1f0bfed279f45777d51307cb4e3c8be04fcaa67eccf70cac938"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "48d0a0f8e6049223ce2f6e88c97991322015624599facddd13d5e371d2005797"
+          "sha256": "e6c3ca237f98aa9506a7d650e622ed2642b249ec8339cd93bfdf1e1eb08d0bba"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -5932,7 +5932,27 @@
         {
           "path": ".github/workflows/ci.yml",
           "role": "ENVIRONMENT",
-          "sha256": "ca9b347173be30ca175aa3ced4a831579d6b9a72997dcceae045ac1c0ad8efa3"
+          "sha256": "39409724d48962d5ca790cc4a0f0a2688ec0d27d5256bf68f444540e8c40fc82"
+        },
+        {
+          "path": ".github/ci-tools/nss/MPL-2.0",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "a20c1a32d1f8102432360b42e932869f7c11c7cdbacf9cac554c422132af47f4"
+        },
+        {
+          "path": ".github/ci-tools/nss/README.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "27bbafef62101c87d8cab6aac203ab1fd85705507f65ceeddabf1d4a5e2a268a"
+        },
+        {
+          "path": ".github/ci-tools/nss/copyright",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "3f450f9453233852b3a469a36a897cc68fb87be3e8b3a5ba64f63a7904528408"
+        },
+        {
+          "path": ".github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb",
+          "role": "TOOLCHAIN",
+          "sha256": "e5b42390b02c21851bc04e9557ec48539a913f9b09637220c4b1db0d1386b3fb"
         }
       ],
       "ownedTests": [
@@ -10526,7 +10546,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.ts",
           "role": "SOURCE",
-          "sha256": "55aabfbfc720fef88885b026b3b443cc780578b79f7715515a6cb9d0efb4065f"
+          "sha256": "e635b127bc37f398c92eb9c5974bdd4ef31d5390a1e94644afa96a908fddf0be"
         },
         {
           "path": "packages/browser-workspace/src/workspace-model-connection-v1.css",
@@ -10751,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "568a0073a7551b2b15a20181c74f2a4180bc74dec65744f00250f7272f16c1b6"
+          "sha256": "fc93e4075e2fe02bac7e034ca6de314818feea5e53f2eb79fc4033943a4f4c4e"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
