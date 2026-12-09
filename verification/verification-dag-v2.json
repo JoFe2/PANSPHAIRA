@@ -4930,7 +4930,7 @@
         {
           "path": "docs/architecture/canonical-json-profile-inventory.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "e40b72fce2d8402ca6f7c56b048c22759148fd27f188b1b6647a04dc00863205"
+          "sha256": "a492963ae5b93333429e939599b6f7c269f572ce0e12dd26e431245c229562e7"
         },
         {
           "path": "docs/architecture/native-reference-rights-contract-v1.md",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "9bf9dd9c88daaa293da232804066e5488dd2c848ebe344c23486d439ba060bcf"
+          "sha256": "1a2d59d998c7a1f0bfed279f45777d51307cb4e3c8be04fcaa67eccf70cac938"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "48d0a0f8e6049223ce2f6e88c97991322015624599facddd13d5e371d2005797"
+          "sha256": "e6c3ca237f98aa9506a7d650e622ed2642b249ec8339cd93bfdf1e1eb08d0bba"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",

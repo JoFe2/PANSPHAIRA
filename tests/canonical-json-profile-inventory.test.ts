@@ -1108,7 +1108,7 @@ const EXPECTED_COUNTS = {
   "byteObligations": 21,
   "pinnedProfileFiles": 13
 } as const;
-const EXPECTED_LEDGER = {"entries":2892,"uniquePaths":2892,"duplicatePaths":0} as const;
+const EXPECTED_LEDGER = {"entries":2896,"uniquePaths":2896,"duplicatePaths":0} as const;
 
 type Classification = "implementation" | "alias" | "wrapper";
 
@@ -1847,6 +1847,12 @@ test("fresh mechanical scan reproduces the census counts on admitted Main", () =
   assert.equal(scan.importFiles, EXPECTED_COUNTS.importFiles);
   assert.equal(scan.reexports.length, EXPECTED_COUNTS.reexportSites);
   assert.equal(scan.similar.length, EXPECTED_COUNTS.similarShapeSites);
+  assert.deepEqual([...ledger.entries.keys()].filter(file => file.startsWith(".github/ci-tools/nss/")).sort(), [
+    ".github/ci-tools/nss/MPL-2.0",
+    ".github/ci-tools/nss/README.md",
+    ".github/ci-tools/nss/copyright",
+    ".github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb",
+  ]);
   assert.equal(ledger.lineCount, EXPECTED_LEDGER.entries);
   assert.equal(ledger.uniquePaths, EXPECTED_LEDGER.uniquePaths);
   assert.equal(ledger.duplicatePathCount, EXPECTED_LEDGER.duplicatePaths);
