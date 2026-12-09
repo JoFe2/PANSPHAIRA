@@ -11584,7 +11584,7 @@
         {
           "path": "tests/pan548/browser-agent-panel.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "45d4e62f4c88a9694adc6150a3e7439709271bed8e8da0558c1165d17434aa33"
+          "sha256": "9a0b8f0a0f2b1ecf495bf5ede0d96d6ae7e54cd200a79c8533415a38e1f1de3b"
         },
         {
           "path": "src/pan548/native-ui-task-projection-v2.mjs",
