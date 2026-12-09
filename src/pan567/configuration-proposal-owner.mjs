@@ -69,7 +69,17 @@ export function createNativeConfigurationProposalOwnerV1(options) {
     // — before the draft is read, before the transport, before any pending
     // state could be written or consumed.
     const key = keyFor(principal, headers);
-    const read = drafts.read(principal);
+    let read = drafts.read(principal);
+    // Only the registered two-percent profile, after explicit semantic confirmation.
+    // The existing goal owner supplies the open question and its integer limits.
+    const goal = drafts.goals(principal);
+    const field = 'erv:approval-threshold-minor';
+    const question = goal.selectedGoal === 'erv-three-way-2pct/v1' && goal.outcome === 'NEEDS_CLARIFICATION'
+      && goal.revision === read.revision && goal.questions.length === 1 && goal.questions[0].questionId === field
+      && goal.questions[0].answerType === 'INTEGER' ? goal.questions[0] : null;
+    const goalBinding = question ? {goalId:goal.selectedGoal,bindingDigest:goal.bindingDigest} : null;
+    if(question) read = {...read, outcome:goal.outcome, policyDigest:goal.bindingDigest, questions:[{...question,field}],
+      definitions:{[field]:{type:'INTEGER',allowedValues:question.allowedValues,dependencies:[]}}};
     // Context/tenant/session/revision, the bounded user intent and current
     // rights are checked here server-side against the authenticated principal
     // and the fresh draft — never against a browser-supplied projection.
@@ -103,7 +113,7 @@ export function createNativeConfigurationProposalOwnerV1(options) {
     let lateKey = null; try { lateKey = keyFor(principal, headers); } catch { /* session gone or claim moved */ }
     if (lateKey !== key) return readback('MODEL_CONNECTION_DENIED', 'PROPOSAL_SESSION_LOST_AFTER_COMPLETION', read.revision);
     if (run.outcome === 'PROPOSED') {
-      pending.set(key, { expectedRevision: read.revision, proposal: run.proposal, expiresAtMs: Date.now() + 300000, usageState: run.usageState, identity: run.identity });
+      pending.set(key, { expectedRevision: read.revision, goalBinding, proposal: run.proposal, expiresAtMs: Date.now() + 300000, usageState: run.usageState, identity: run.identity });
       return readback('PROPOSED', run.evidenceReason ?? 'PROPOSAL_RECEIVED_NOT_MODEL_ACCEPTANCE', read.revision, run.proposal);
     }
     if (run.outcome === 'INVALID_FORMAT') return readback('PROPOSAL_INVALID', run.reason, read.revision);
@@ -126,7 +136,10 @@ export function createNativeConfigurationProposalOwnerV1(options) {
     let commitKey = null; try { commitKey = keyFor(principal, headers); } catch { /* session gone between checks */ }
     if (commitKey !== key || drafts.read(principal).revision !== record.expectedRevision) return readback('PROPOSAL_STALE', 'DRAFT_MOVED_OR_SESSION_LOST_BEFORE_COMMIT', input.expectedRevision, record.proposal);
     const answers = agentConfigurationProposalAnswersV1(record.proposal, input.acceptedFields, input.expectedRevision);
-    const saved = drafts.save(answers, principal); // existing CAS + full policy revalidation at commit
+    const saved = record.goalBinding ? drafts.goals(principal, {schemaVersion:'pansphaira.agent-configuration/goal-command/v1',
+      operation:'ANSWER',expectedRevision:record.expectedRevision,...record.goalBinding,
+      answers:answers.answers.map(({field:questionId,value,confirmation})=>({questionId,value,confirmation}))})
+      : drafts.save(answers, principal); // existing CAS + full policy revalidation at commit
     return readback('APPLIED', 'PROPOSAL_DELTA_PERSISTED', input.expectedRevision, record.proposal, saved.revision);
   }
   const owner = Object.freeze({
