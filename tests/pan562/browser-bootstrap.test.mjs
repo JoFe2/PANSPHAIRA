@@ -627,6 +627,38 @@ test('701 AC02 selected offer preparation shows its recorded policy reason, sepa
  }finally{await f.close();}
 });
 
+test('565 AC02 regular connection dialog explains owner availability without setting a reference',async()=>{
+ const {nativeFixture527,request527}=await import('../pan527/helpers.mjs');
+ const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {launch549}=await import('../pan549/browser-fixture.mjs');
+ const {mkdirSync}=await import('node:fs');
+ const tls=await nativeFixture527(),tenantId='tenant-a',subjectId='owner:local-demo';let app,b;
+ try {
+  await new Promise(r=>tls.gateway.server.close(r));const root=join(tls.root,'reference-only');mkdirSync(root,{mode:0o700});
+  const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});
+  Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
+  app=createProtectedBrowserBootstrapV1({optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId,proofTtlMs:60000,sessionTtlMs:180000,modelReference:{tenantId,subjectId,summary}});await app.listen();
+  b=await launch549({tls,issue:()=>app.sessions.issueOwnerSession({subjectId,role:'reader',expiresAtMs:Date.now()+120000})});
+  const p=b.context.pages()[0],writes=[],base='/t/tenant-a/workspace/model-connection';
+  p.on('request',r=>{if(new URL(r.url()).pathname.startsWith(base)&&r.method()!=='GET')writes.push(r.method());});
+  await p.goto(tls.origin+app.workspacePath);await p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await p.locator('#pan565-connection-choice').selectOption(summary.connectionId);
+  const panel=p.locator('#pan565-choice-capabilities');await panel.waitFor({timeout:3000});
+  const {createHash}=await import('node:crypto');
+  const response=await request527(tls,base,{origin:tls.origin,cookie:b.who.cookieHeader,'x-pan565-session':'session:'+createHash('sha256').update(b.who.cookieHeader).digest('hex')});assert.equal(response.status,200);
+  const saved=JSON.parse(response.body);assert.equal(saved.connections.length,1);const [c]=saved.connections;
+  assert.equal(c.connectionId,summary.connectionId);assert.deepEqual(c.availability,summary.availability);assert.equal(c.authMethod,'NONE_LOCAL');
+  assert.equal(saved.selectedConnectionId,null);assert.equal(saved.revision,0);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.readyForInference,false);
+  assert.deepEqual(await panel.locator('dt').allTextContents(),['Runtime','Provider','Authverfahren','Modell','Funktionen']);
+  assert.equal(saved.reason,'REFERENCE_ONLY');assert.ok(Object.values(saved.checks).every(check=>check.state==='NOT_RUN'));
+  assert.deepEqual(await panel.locator('dd').allTextContents(),['Nicht geprüft',c.provider+' · Nicht geprüft','Keine Anmeldung (lokal) · Nicht geprüft',c.model+' · Nicht geprüft','Nicht geprüft']);
+  assert.ok(await panel.getByText('Referenz ohne Transport. Die tatsächliche Verfügbarkeit wurde nicht geprüft.',{exact:true}).isVisible());
+  for(const [width,zoom] of [[1280,1],[390,1],[390,2]]){await p.setViewportSize({width,height:900});await p.evaluate(z=>{document.body.style.zoom=String(z);},zoom);await panel.scrollIntoViewIfNeeded();assert.ok(await panel.evaluate(el=>[...el.querySelectorAll('dt,dd')].every(x=>x.offsetHeight>0&&x.scrollWidth<=x.clientWidth+1)));await panel.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`565-ac02-${width}-${zoom}.png`)});}
+  await p.locator('#pan565-connection-choice').selectOption('');assert.equal(await panel.isVisible(),false);assert.deepEqual(writes,[]);
+ } finally {await b?.context.close();await app?.close();await tls.close();}
+});
+
 test('565 regular bootstrap selects only the owner-mapped synthetic reference and rereads it without a transport',async()=>{
  const {nativeFixture527,request527}=await import('../pan527/helpers.mjs');
  const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
