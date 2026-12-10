@@ -10,11 +10,12 @@ const flags=new Map([['--root','root'],['--origin','origin'],['--identity-file',
 let app,closing=false,phase='ARGUMENTS';
 async function close(){if(closing)return;closing=true;await app?.close();if(process.connected)process.disconnect();}
 try{
- const opts={};let optIn=false,resume=false;
+ const opts={};let optIn=false,resume=false,syntheticModelReference=false;
  const args=process.argv.slice(2);
  for(let i=0;i<args.length;i++){
   if(args[i]==='--opt-in-existing-owner'){if(optIn)throw Error('BOOTSTRAP_CLI_ARGUMENTS_DENIED');optIn=true;continue;}
   if(args[i]==='--resume-grant'){if(resume)throw Error('BOOTSTRAP_CLI_ARGUMENTS_DENIED');resume=true;continue;}
+  if(args[i]==='--synthetic-model-reference'){if(syntheticModelReference)throw Error('BOOTSTRAP_CLI_ARGUMENTS_DENIED');syntheticModelReference=true;continue;}
   const key=flags.get(args[i]);if(!key||Object.hasOwn(opts,key)||!args[i+1]||args[i+1].startsWith('--'))throw Error('BOOTSTRAP_CLI_ARGUMENTS_DENIED');opts[key]=args[++i];
  }
  if(!optIn||['root','origin','identityPath','keyPath','certPath'].some(k=>!Object.hasOwn(opts,k)))throw Error('BOOTSTRAP_CLI_ARGUMENTS_DENIED');
@@ -26,7 +27,14 @@ try{
  const git=(...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
  if(identity.sourceCommit!==git('rev-parse','HEAD')||identity.sourceTree!==git('rev-parse','HEAD^{tree}'))throw Error('BOOTSTRAP_SOURCE_BINDING_DENIED');
  phase='COMPOSE';
- app=createProtectedBrowserBootstrapV1({optIn:true,origin:opts.origin,tls:{keyPath:resolve(opts.keyPath),certPath:resolve(opts.certPath)},identity,root:resolve(opts.root),subjectId:'owner:local-demo',proofTtlMs:opts.proofTtlMs===undefined?60000:Number(opts.proofTtlMs),sessionTtlMs:opts.sessionTtlMs===undefined?1800000:Number(opts.sessionTtlMs)});
+ const subjectId='owner:local-demo',root=resolve(opts.root);let modelReference;
+ if(syntheticModelReference){
+  const m=JSON.parse(readProtectedOwnerSecretFileV1(resolve(root,'workspace-model-reference-owner-v1.json')).toString('utf8'));
+  if(!m||Object.getPrototypeOf(m)!==Object.prototype||Object.keys(m).sort().join(',')!=='generation,instanceId,schemaVersion,subjectId,summary,tenantId'||m.schemaVersion!=='pansphaira.workspace-model/synthetic-file-reference/v1'||m.tenantId!==identity.tenantId||m.instanceId!==identity.instanceId||m.generation!==identity.generation||m.subjectId!==subjectId)throw Error('BOOTSTRAP_MODEL_REFERENCE_DENIED');
+  // Only the #565 snapshot is retained. Neither file name nor target is supplied by the browser or manifest.
+  modelReference={tenantId:identity.tenantId,subjectId,connection:{summary:m.summary,credentialFile:resolve(root,'workspace-model-synthetic-reference-v1'),target:{origin:'http://127.0.0.1',allowedAddresses:['127.0.0.1'],localOnly:true},pricing:null,productGrant:null}};
+ }
+ app=createProtectedBrowserBootstrapV1({optIn:true,origin:opts.origin,tls:{keyPath:resolve(opts.keyPath),certPath:resolve(opts.certPath)},identity,root,subjectId,...(modelReference?{modelReference}:{}),proofTtlMs:opts.proofTtlMs===undefined?60000:Number(opts.proofTtlMs),sessionTtlMs:opts.sessionTtlMs===undefined?1800000:Number(opts.sessionTtlMs)});
  phase='LISTEN';
  await app.listen();
  phase='OWNER_READ';

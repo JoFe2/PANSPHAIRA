@@ -12,6 +12,40 @@ import {MODEL_CONNECTION_TEST_DATA_DIGEST_V1} from '../../src/pan565/native-mode
 import {request527} from '../pan527/helpers.mjs';
 const root='[id="shell.model-connection"]',schema='pansphaira.workspace-model-connection/';
 const sha=b=>createHash('sha256').update(b).digest('hex');
+test('A4-AC01 assign a scoped owner-file handle from the dialog without a listener or model service',async()=>{
+ const {chromium}=await import('playwright');
+ const {shapeIdentity527}=await import('../pan527/helpers.mjs');
+ const {connectionOptions565}=await import('./native-fixture.mjs');
+ const {createProtectedSessionAdapterV1}=await import('../../src/pan527/origin-session-adapter.mjs');
+ const {createBrowserProfileStoreV1}=await import('../../src/pan543/profile-store.mjs');
+ const {createNativeModelConnectionV1,attachSyntheticModelReferenceV1}=await import('../../src/pan565/native-model-connection.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'ac01-synthetic-')),origin='https://pan565.test:4443',tenantId='tenant-a',subjectId='synthetic:owner';let browser,profiles,owner;
+ try{
+  const file=join(dir,'synthetic-only');writeFileSync(file,syntheticCredential565,{mode:0o600});
+  const connection=connectionOptions565({origin:'http://127.0.0.1'},file,{grant:false}),{connectionId,secretReference}=connection.summary;
+  const sessions=createProtectedSessionAdapterV1({optIn:true,origin,identity:shapeIdentity527(tenantId),stateRoot:dir});
+  profiles=createBrowserProfileStoreV1({root:dir,catalog:()=>[]});owner=createNativeModelConnectionV1({sessions,profiles,root:dir,connections:[]});
+  attachSyntheticModelReferenceV1(owner,{tenantId,subjectId,connection});
+  const login=who=>{const cookie=sessions.issueOwnerSession({subjectId:who,role:'reader',expiresAtMs:Date.now()+120000}).cookieHeader;return {cookie,origin,'x-pan565-session':'session:'+sha(cookie)};},headers=login(subjectId);
+  assert.deepEqual(owner.read(login('synthetic:other')).connections,[]);
+  // Only the browser I/O boundary is replaced. Fetches reach the same native
+  // select/read methods; no socket, provider, probe or authority is attached.
+  browser=await chromium.launch({args:['--disable-background-networking']});const p=await browser.newPage({serviceWorkers:'block'}),writes=[];p.setDefaultTimeout(5000);
+  const base='/t/tenant-a/workspace';await p.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());assert.equal(u.origin,origin);
+   if(u.pathname===base)return route.fulfill({contentType:'text/html',body:'<main id="profile.canvas"></main><script type="module" src="./workspace/model-connection/app.js"></script>'});
+   if(u.pathname===base+'/model-connection/app.js')return route.fulfill({contentType:'application/javascript',body:readFileSync(new URL('../../dist/browser-workspace/workspace-model-connection.js',import.meta.url))});
+   if(u.pathname===base+'/context')return route.fulfill({json:{tenantId,sessionId:headers['x-pan565-session']}});
+   if(u.pathname===base+'/model-connection/select'){const body=req.postDataJSON();writes.push(body);return route.fulfill({json:owner.select(headers,body)});}
+   assert.equal(u.pathname,base+'/model-connection');assert.equal(req.method(),'GET');return route.fulfill({json:owner.read(headers)});
+  });
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();await p.goto(origin+base);await open();await p.locator('#pan565-connection-choice').selectOption(connectionId);
+  assert.ok(await p.locator('#pan565-choice-capabilities').getByText(secretReference,{exact:true}).isVisible());assert.deepEqual(writes,[]);
+  await p.getByRole('button',{name:'Diese Secretreferenz zuordnen',exact:true}).click();await p.locator('#pan565-confirmed-reference').filter({hasText:connectionId}).waitFor();await p.reload();await open();await p.locator('#pan565-confirmed-reference').filter({hasText:connectionId}).waitFor();
+  assert.deepEqual(writes,[{schemaVersion:schema+'select/v1',expectedRevision:0,connectionId}]);const r=owner.read(headers);assert.equal(r.revision,1);assert.equal(r.selectedConnectionId,connectionId);assert.equal(r.connections[0].secretReference,secretReference);assert.equal(r.consent,'NOT_GRANTED');assert.equal(r.inferenceOffer,null);assert.equal(r.readyForInference,false);assert.ok(Object.values(r.checks).every(c=>c.state==='NOT_RUN'));
+  const db=new DatabaseSync(join(dir,'browser-profiles.sqlite'),{readOnly:true});try{const state=db.prepare('SELECT state FROM workspace_model_connections').get().state;assert.equal(JSON.parse(state).connectionId,connectionId);for(const data of [state,JSON.stringify(r),await p.locator('body').innerText()])for(const forbidden of [file,syntheticCredential565])assert.ok(!data.includes(forbidden));}finally{db.close();}
+  rmSync(file);assert.equal(owner.read(headers).selectedConnectionId,null);assert.equal(owner.read(headers).connections[0].selectable,false);assert.throws(()=>owner.select(headers,{...writes[0],expectedRevision:1}),/MODEL_CONNECTION_UNAVAILABLE/);
+ }finally{await browser?.close();owner?.close();profiles?.close();rmSync(dir,{recursive:true,force:true});}
+});
 const posts=(f,suffix)=>f.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/model-connection/'+suffix));
 function evidence(){assert.ok(process.env.PAN565_BROWSER_EVIDENCE,'PAN565 actual evidence required, never skip');mkdirSync(process.env.PAN565_BROWSER_EVIDENCE,{recursive:true,mode:0o700});return process.env.PAN565_BROWSER_EVIDENCE;}
 async function fixture({grant=false,empty=false,two=false,ownerBound=false}={}){const server=await localModelServer565(),privateRoot=mkdtempSync(join(tmpdir(),'pan565-browser-existing-secret-')),credentialFile=join(privateRoot,'existing-model-credential');writeFileSync(credentialFile,syntheticCredential565+'\n',{mode:0o600});const identity=connectionTransportIdentityV1(),summary={connectionId:'connection:synthetic-v1',routeId:'route:synthetic-openai-chat-completions',provider:'provider:synthetic-model',model:'model:synthetic-v1',protocol:'OPENAI_CHAT_COMPLETIONS',authMethod:'EXISTING_SECRET_REFERENCE',secretReference:'credential-handle:synthetic-model-v1',evidenceClass:'SYNTHETIC_ONLY',availability:{runtime:true,provider:true,auth:true,model:true,functions:true},selectable:true,identity:{...identity,deploymentId:'deployment:synthetic-local-v1',configurationRevision:1}};if(ownerBound)Object.assign(summary,{evidenceClass:'OWNER_BOUND_NOT_QUALIFIED',provider:'provider:local-owner-test'});const options={summary,target:{origin:server.origin,allowedAddresses:['127.0.0.1'],localOnly:true},credentialFile,pricing:ownerBound?{currency:'EUR',revision:1,inputMicrosPerMillionTokens:0,outputMicrosPerMillionTokens:0}:null,productGrant:grant?{limits:limits565,testDataDigest:MODEL_CONNECTION_TEST_DATA_DIGEST_V1,expiresAtMs:Date.now()+180000}:null};let f;const connections=[options];if(two){options.summary={...summary,connectionId:'connection:synthetic-common-prefix-aaaaaaaaaaaa-first-v1'};connections.push({...options,summary:{...options.summary,connectionId:'connection:synthetic-common-prefix-aaaaaaaaaaaa-second-v1'}});}try{f=await nativeViewBrowserFixture546({modelConnections:empty?[]:connections});}catch(e){await server.close();rmSync(privateRoot,{recursive:true,force:true});throw e;}return {...f,server,credentialFile,async close(){try{await f.close();}finally{await server.close();rmSync(privateRoot,{recursive:true,force:true});}}};}
