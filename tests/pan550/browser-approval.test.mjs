@@ -5,6 +5,20 @@ async function approve(f){await f.page.locator('#pan550-proposal-confirmation').
 async function execute(f){await f.page.locator('#pan550-effect-confirmation').check();await f.page.getByRole('button',{name:'Signierten lokalen Auftrag genau einmal ausführen',exact:true}).click();await f.page.locator('[data-approval-state="OUTCOME_UNCONFIRMED"]').waitFor();}
 async function reread(f,phase){await f.page.getByRole('button',{name:'Freigabe und persistiertes Fachziel unabhängig lesen',exact:true}).click();await f.page.locator('[data-approval-state="'+phase+'"]').waitFor();}
 
+test('703 reviewer distinguishes no consent, proposal-only consent and a separately authorized bounded rule',async()=>{
+ const f=await browserFixture550({approval:true});try{
+  await prepare(f);const area=card(f),status=area.getByRole('status');
+  assert.match(await status.innerText(),/Keine Freigabe/);
+  const rule=area.getByText(/^Begrenzte Regel:/);assert.equal(await rule.isVisible(),true);
+  assert.match(await rule.innerText(),/nicht eingerichtet.*Erweiterung.*neue ausdrückliche Zustimmung/);
+  const journal=()=>Object.values(JSON.parse(readFileSync(f.approvalRuntime.workbench.receiptPath,'utf8')).decisions);
+  assert.equal(journal().length,0);await approve(f);await f.page.reload();await f.page.locator('[data-approval-state="APPROVED"]').waitFor();
+  const response=f.page.waitForResponse(r=>r.url().endsWith('/administration/approval')&&r.request().postDataJSON().operation==='READ');await reread(f,'APPROVED');const v=await (await response).json();
+  assert.equal(v.activationAuthorized,false);assert.equal(v.decision.ownerDecision,'APPROVE');assert.equal(v.authority.kind,'OWNER_ESCALATION_LEASE_HMAC_V1');assert.equal(v.decision.receiptDigest,journal()[0].receipt.receiptDigest);
+  assert.match(await status.innerText(),/Einmalzustimmung.*nur für diesen Vorschlag/);assert.equal(await rule.isVisible(),true);assert.equal(journal().length,1);assert.equal(f.counts.mutations,0);assert.equal(existsSync(f.orderTarget),false);
+  await status.scrollIntoViewIfNeeded();await capture550(f,'703-einmalzustimmung-und-regelgrenze');
+ }finally{await f.close();}
+});
 test('730 authorized administration tour explains three current targets without dispatch',async()=>{const f=await browserFixture550();try{const p=f.page;await openAdministration550(f);const title='Hilfe zur Administration',trigger=p.getByRole('button',{name:title,exact:true}),d=p.getByRole('dialog',{name:title});assert.equal(await trigger.count(),1,'authorized administration needs its own help');const before=JSON.stringify(f.status()),requests=f.requests.length;await trigger.press('Enter');for(const [i,label] of ['Einrichtungsstand','Berechtigung','Wiederaufnahme'].entries()){if(i)await d.getByRole('button',{name:'Weiter'}).press('Enter');const step=d.locator('[aria-current=step]');await step.filter({hasText:new RegExp(label)}).waitFor();assert.doesNotMatch(await step.innerText(),/nicht zur Verfügung/);}await p.keyboard.press('Escape');assert.ok(await trigger.evaluate(e=>document.activeElement===e));await trigger.press('?');await d.getByText(/^Schritt 1 von 3/).waitFor();assert.equal(f.requests.length,requests);assert.equal(JSON.stringify(f.status()),before);}finally{await f.close();}});
 test('704 explicitly approve one synthetic local offer line and reopen its version-bound sources',async()=>{
  const f=await browserFixture550({approval:true,localOfferDraft:true});try{await openAdministration550(f);await f.page.locator('[data-approval-state="EMPTY"]').waitFor();const btn=n=>f.page.getByRole('button',{name:n,exact:true}),file=join(f.approvalRuntime.dir,'offer-draft-line-v1.json');assert.equal(await btn('Lokalen Angebotsentwurf prüfen').count(),1,'separate offer draft path required');
