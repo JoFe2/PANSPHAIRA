@@ -1,6 +1,34 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('565 AC01 regular starter assigns only the existing private file reference; reload, rotation and explicit reassignment',async()=>{
+ const {connectionOptions565,syntheticCredential565}=await import('../pan565/native-fixture.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const subjectId='owner:local-demo',handle='credential-handle:synthetic-model-v1';let file,id;
+ function prepareInstance({root,identity}){
+  file=join(root,'workspace-model-synthetic-reference-v1');writeFileSync(file,syntheticCredential565,{mode:0o600,flag:'wx'});
+  const {summary}=connectionOptions565({origin:'unused'},file,{grant:false});id=summary.connectionId;
+  writeFileSync(join(root,'workspace-model-reference-owner-v1.json'),JSON.stringify({schemaVersion:'pansphaira.workspace-model/synthetic-file-reference/v1',tenantId:identity.tenantId,subjectId,instanceId:identity.instanceId,generation:identity.generation,summary}),{mode:0o600,flag:'wx'});
+ }
+ const path='/t/tenant-a/workspace/model-connection';
+ // The same files alone must not enable anything in the ordinary starter.
+ const off=await processBrowserFixture562({prepareInstance});try{
+  const p=off.page;await login(p,off,off.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [response]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET'),p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click()]);assert.equal(response.status(),200);assert.deepEqual((await response.json()).connections,[]);
+ }finally{await off.close();}
+ const f=await processBrowserFixture562({syntheticModelReference:true,prepareInstance});try{
+  const p=f.page,read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [first]=await Promise.all([read(),open()]);const initial=await first.json();assert.deepEqual(initial.connections.map(c=>c.secretReference),[handle]);assert.equal(initial.revision,0);assert.equal(initial.binding.subjectId,subjectId);assert.equal(initial.binding.tenantId,f.identity.tenantId);
+  await p.locator('#pan565-connection-choice').selectOption(id);assert.ok(await p.locator('#pan565-choice-capabilities').getByText(handle,{exact:true}).isVisible());
+  const [write,independent]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname===path+'/select'),read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);assert.equal(write.status(),200);assert.deepEqual(write.request().postDataJSON(),{schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:id});assert.equal((await independent.json()).revision,1);
+  const reload=async(revision=1)=>{await p.reload();const [resp]=await Promise.all([read(),open()]);assert.equal(resp.status(),200);const r=await resp.json();assert.equal(r.revision,revision);assert.equal(r.consent,'NOT_GRANTED');assert.equal(r.inferenceOffer,null);assert.equal(r.readyForInference,false);assert.ok(Object.values(r.checks).every(c=>c.state==='NOT_RUN'));return r;};
+  const saved=await reload();assert.equal(saved.selectedConnectionId,id);assert.equal(saved.connections[0].secretReference,handle);await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();
+  const db=new DatabaseSync(join(f.root,'existing-product','browser-profiles.sqlite'),{readOnly:true});try{const rows=db.prepare('SELECT tenant,subject,revision,state FROM workspace_model_connections').all();assert.equal(rows.length,1);assert.equal(rows[0].tenant,f.identity.tenantId);assert.equal(rows[0].subject,subjectId);assert.equal(rows[0].revision,1);assert.equal(JSON.parse(rows[0].state).connectionId,id);for(const data of [rows[0].state,JSON.stringify(saved),await p.locator('body').innerText(),...f.stdout,...f.stderr])for(const forbidden of [file,syntheticCredential565])assert.ok(!data.includes(forbidden));}finally{db.close();}
+  writeFileSync(file,'SYNTHETIC_ROTATED_NOT_A_REAL_CREDENTIAL');const r=await reload();assert.equal(r.selectedConnectionId,null);assert.equal(r.identityDigest,null);assert.equal(r.connections[0].selectable,true);await p.locator('#pan565-confirmed-reference').filter({hasText:'keine persistierte Referenz bestätigt'}).waitFor();
+  await p.locator('#pan565-connection-choice').selectOption(id);const [second]=await Promise.all([read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);assert.equal((await second.json()).revision,2);assert.equal((await reload(2)).selectedConnectionId,id);await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();
+  assert.deepEqual(f.requests.filter(r=>r.path.startsWith(path)&&r.method==='POST').map(r=>r.path),[path+'/select',path+'/select']);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('605 AC04: explicitly place own second window on a selected virtual display',async()=>{
  const f=await processBrowserFixture562(); let c;
  try {

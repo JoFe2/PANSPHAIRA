@@ -60,17 +60,22 @@ export function createNativeModelConnectionV1(value){
  // probe, consent, reconciliation and task paths cannot resolve it to an executor.
  let reference=null;
  function attachReference(value){
-  const r=exact(value,['tenantId','subjectId','summary']),summary=validateModelConnectionSummaryV1(r.summary);
-  if(closed||reference||map.size||r.tenantId!==sessions.binding.tenantId||typeof r.subjectId!=='string'||!r.subjectId||summary.evidenceClass!=='SYNTHETIC_ONLY'||summary.provider!=='provider:synthetic-model'||summary.model!=='model:synthetic-v1'||summary.authMethod!=='NONE_LOCAL'||summary.secretReference!==null||!summary.selectable||Object.values(summary.availability).some(Boolean))fail('MODEL_CONNECTION_OWNER_DENIED');
-  reference=Object.freeze({tenantId:r.tenantId,subjectId:r.subjectId,summary,digest:hash({purpose:'reference-only',binding:sessions.binding,subjectId:r.subjectId,summary})});
+  const backed=Object.hasOwn(value??{},'connection'),r=exact(value,['tenantId','subjectId',backed?'connection':'summary']);
+  if(closed||reference||map.size||r.tenantId!==sessions.binding.tenantId||typeof r.subjectId!=='string'||!r.subjectId)fail('MODEL_CONNECTION_OWNER_DENIED');
+  // Keep only the existing file-backed snapshot capability, never its dispatch methods.
+  const bound=backed?bindModelConnectionTransportV1(r.connection):null;
+  const summary=bound?validateModelConnectionSummaryV1({...bound.summary,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}}):validateModelConnectionSummaryV1(r.summary);
+  if(summary.evidenceClass!=='SYNTHETIC_ONLY'||summary.provider!=='provider:synthetic-model'||summary.model!=='model:synthetic-v1'||!summary.selectable||Object.values(summary.availability).some(Boolean)||(bound?bound.productGrant!==null||summary.authMethod!=='EXISTING_SECRET_REFERENCE':summary.authMethod!=='NONE_LOCAL'))fail('MODEL_CONNECTION_OWNER_DENIED');
+  reference=Object.freeze({tenantId:r.tenantId,subjectId:r.subjectId,summary,snapshot:bound?.snapshot,digest:hash({purpose:'reference-only',binding:sessions.binding,subjectId:r.subjectId,summary})});
  }
  function referenceFor(a){return reference&&reference.tenantId===a.p.tenantId&&reference.subjectId===a.p.subjectId?reference:null;}
  function projection(headers){
   const a=principal(headers),row=profiles.readModelConnection(a.p),t=map.get(row.state?.connectionId),d=t?identity(t):null,snap=t?.snapshot(),valid=!!t&&snap.summary.selectable&&row.state.identityDigest===d&&row.state.secretFingerprint===snap.secretFingerprint;
   const ref=referenceFor(a);
   if(ref){
-   const selected=row.state?.connectionId===ref.summary.connectionId&&row.state.identityDigest===ref.digest;
-   if(selected||!row.state)return freeze(validateModelConnectionReadbackV1({schemaVersion:'pansphaira.workspace-model-connection/readback/v1',binding:{tenantId:a.p.tenantId,subjectId:a.p.subjectId,instanceId:a.p.instanceId,generation:a.p.generation,sessionId:a.sessionId},revision:row.revision,persisted:row.persisted,connections:[ref.summary],selectedConnectionId:selected?ref.summary.connectionId:null,identityDigest:selected?ref.digest:null,checks:emptyChecks(),reason:'REFERENCE_ONLY',consent:'NOT_GRANTED',consentExpiresAtMs:null,readyForInference:false,realModelAcceptance:false,inferenceOffer:null,unknownUsage:null}));
+   const snapshot=ref.snapshot?.(),selectable=snapshot?.summary.selectable??true,matches=row.state?.connectionId===ref.summary.connectionId&&row.state.identityDigest===ref.digest;
+   const selected=matches&&selectable&&row.state.secretFingerprint===(snapshot?.secretFingerprint??null);
+   if(matches||!row.state)return freeze(validateModelConnectionReadbackV1({schemaVersion:'pansphaira.workspace-model-connection/readback/v1',binding:{tenantId:a.p.tenantId,subjectId:a.p.subjectId,instanceId:a.p.instanceId,generation:a.p.generation,sessionId:a.sessionId},revision:row.revision,persisted:row.persisted,connections:[{...ref.summary,selectable}],selectedConnectionId:selected?ref.summary.connectionId:null,identityDigest:selected?ref.digest:null,checks:emptyChecks(),reason:'REFERENCE_ONLY',consent:'NOT_GRANTED',consentExpiresAtMs:null,readyForInference:false,realModelAcceptance:false,inferenceOffer:null,unknownUsage:null}));
   }
   let checks=row.state?.checks??emptyChecks(),reason=row.state?'REFERENCE_SELECTED_NOT_INFERENCE':'NO_CONNECTION_SELECTED';
   if(!valid&&row.state){checks=Object.fromEntries(MODEL_CONNECTION_PHASES_V1.map(p=>[p,{...checks[p],state:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE':checks[p].state==='NOT_RUN'?'NOT_RUN':'STALE',reason:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE_RETAINED':'IDENTITY_OR_SECRET_CHANGED'}]));reason='IDENTITY_OR_SECRET_CHANGED';}
@@ -96,7 +101,9 @@ export function createNativeModelConnectionV1(value){
   const ref=referenceFor(a);
   if(ref&&c.connectionId===ref.summary.connectionId){
    if(c.schemaVersion!=='pansphaira.workspace-model-connection/select/v1'||c.expectedRevision!==row.revision||row.state&&row.state.identityDigest!==ref.digest)fail('MODEL_CONNECTION_REVISION_CONFLICT');
-   profiles.writeModelConnection(a.p,row.revision,{connectionId:c.connectionId,identityDigest:ref.digest,secretFingerprint:null,checks:emptyChecks(),grant:null,lastOperation:null},()=>{const b=principal(headers,true);return b.sessionId===a.sessionId&&referenceFor(b)===ref;});return projection(headers);
+   const snapshot=ref.snapshot?.();if(snapshot&&!snapshot.summary.selectable)fail('MODEL_CONNECTION_UNAVAILABLE');
+   const fingerprint=snapshot?.secretFingerprint??null;
+   profiles.writeModelConnection(a.p,row.revision,{connectionId:c.connectionId,identityDigest:ref.digest,secretFingerprint:fingerprint,checks:emptyChecks(),grant:null,lastOperation:null},()=>{const b=principal(headers,true);return b.sessionId===a.sessionId&&referenceFor(b)===ref&&(ref.snapshot?.().secretFingerprint??null)===fingerprint;});return projection(headers);
   }
   if(c.schemaVersion!=='pansphaira.workspace-model-connection/select/v1'||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision!==row.revision||!t)fail('MODEL_CONNECTION_REVISION_CONFLICT');
   const snap=t.snapshot(),d=identity(t);if(!snap.summary.selectable||Object.values(snap.summary.availability).some(v=>!v))fail('MODEL_CONNECTION_UNAVAILABLE');

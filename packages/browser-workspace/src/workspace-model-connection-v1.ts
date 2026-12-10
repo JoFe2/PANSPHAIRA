@@ -37,7 +37,10 @@ let lostReadV1=false;
   if(referenceOnly)capabilities.append(text('p','Referenz ohne Transport. Die tatsächliche Verfügbarkeit wurde nicht geprüft.'));
   capabilities.append(rows);
   function showCapabilities(c:typeof value.connections[number]|undefined){
+   const assign=referenceOnly&&!!c?.secretReference;
+   save.textContent=assign?'Diese Secretreferenz zuordnen':'Genau diese Referenz setzen';
    capabilities.hidden=!c;rows.replaceChildren();if(!c)return;
+   if(assign)rows.append(text('dt','Serverseitig hinterlegte Secretreferenz'),text('dd',c.secretReference!),text('dt','Zuordnung'),text('dd','Speichert nur die Zuordnung zu dieser Verbindung. Kein Schlüssel nötig; keine Prüfung oder Inferenz wird gestartet.'));
    const status=(available:boolean)=>referenceOnly?'Nicht geprüft':available?'Unterstützt':'Nicht verfügbar',a=c.availability;
    for(const [label,detail] of [['Runtime',status(a.runtime)],['Provider',c.provider+' · '+status(a.provider)],
     ['Authverfahren',(c.authMethod==='NONE_LOCAL'?'Keine Anmeldung (lokal)':'Vorhandene Secretreferenz')+' · '+status(a.auth)],
