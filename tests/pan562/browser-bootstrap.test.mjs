@@ -1,6 +1,31 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('605 AC04: explicitly place own second window on a selected virtual display',async()=>{
+ const f=await processBrowserFixture562(); let c;
+ try {
+  const {chromium}=await import(process.env.PAN527_BROWSER_MODULE);
+  c=await chromium.launchPersistentContext(f.root+'/placement-profile',{headless:true,channel:'chromium',viewport:null,env:{...process.env,HOME:f.root+'/isolated-browser-home'},args:['--no-proxy-server','--disable-background-networking']});
+  await c.route('**/*',r=>new URL(r.request().url()).origin===f.tls.origin?r.continue():r.abort());
+  const p=c.pages()[0], d=await c.newCDPSession(p); p.setDefaultTimeout(6000);
+  const primary=(await d.send('Emulation.getScreenInfos')).screenInfos[0];
+  const {screenInfo:target}=await d.send('Emulation.addScreen',{left:primary.left+primary.width,top:0,width:1600,height:1000,label:'AC04 Virtual Right'});
+  await p.goto(f.tls.origin+'/t/tenant-a/bootstrap');await p.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(f.grants[0].grant.proof);await p.locator('form button').press('Enter');await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const a=p.locator('.workspace-surfaces');await a.getByRole('link',{name:'Arbeitsplatz-Adresse für das zweite Fenster'}).waitFor();
+  const state=()=>p.evaluate(async()=>({capability:typeof window.getScreenDetails,extended:screen.isExtended,permission:(await navigator.permissions.query({name:'window-management'})).state}));
+  const before=await state();console.log({primary,target,before});assert.deepEqual(before,{capability:'function',extended:true,permission:'prompt'});
+  const consent=a.getByRole('button',{name:'Bildschirmauswahl erlauben',exact:true}); assert.ok(await consent.isVisible(),'surface owner missing explicit placement consent');
+  // Accept the browser permission only for this synthetic origin/profile, not a native prompt UI test.
+  await d.send('Browser.setPermission',{permission:{name:'window-management'},setting:'granted',origin:f.tls.origin});
+  assert.equal((await state()).permission,'granted');assert.equal(await a.getByLabel('Zielbildschirm',{exact:true}).isVisible(),false);await consent.click();
+  const pick=a.getByLabel('Zielbildschirm',{exact:true});await pick.waitFor();assert.equal(await pick.inputValue(),'');assert.equal(c.pages().length,1);await pick.selectOption({label:'AC04 Virtual Right'});
+  const [q]=await Promise.all([c.waitForEvent('page'),a.getByRole('button',{name:'Persönliches Fenster auf Zielbildschirm öffnen',exact:true}).click()]);await q.locator('.workspace-surfaces').getByRole('link',{name:'Arbeitsplatz-Adresse für das zweite Fenster'}).waitFor();
+  const bounds=async page=>(await (await c.newCDPSession(page)).send('Browser.getWindowForTarget'));const parent=await bounds(p),child=await bounds(q);
+  const observed=await q.evaluate(async()=>{const s=(await window.getScreenDetails()).currentScreen;return {label:s.label,x:screenX,y:screenY,w:outerWidth,h:outerHeight,noOpener:opener===null};});console.log(JSON.stringify({version:c.browser().version(),parent,child,observed}));
+  assert.notEqual(parent.windowId,child.windowId);assert.ok(parent.bounds.left<target.left);assert.equal(q.url(),f.tls.origin+'/t/tenant-a/workspace');assert.equal(observed.label,target.label);assert.ok(observed.noOpener);assert.equal(child.bounds.left,observed.x);assert.equal(child.bounds.top,observed.y);assert.ok(observed.w>0&&observed.h>0&&observed.x>=target.left&&observed.y>=target.top&&observed.x+observed.w<=target.left+target.width&&observed.y+observed.h<=target.top+target.height);
+ } finally {await c?.close();await f.close();}
+});
+
 test('540 saved draft: stale verify gives manual recovery only; reload, administration and Back reread revision one',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page, button=name=>p.getByRole('button',{name,exact:true}), panel=p.locator('[id="shell.agent-panel"]');
