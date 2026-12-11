@@ -69,13 +69,23 @@ export function createNativeModelConnectionV1(value){
   reference=Object.freeze({tenantId:r.tenantId,subjectId:r.subjectId,summary,snapshot:bound?.snapshot,digest:hash({purpose:'reference-only',binding:sessions.binding,subjectId:r.subjectId,summary})});
  }
  function referenceFor(a){return reference&&reference.tenantId===a.p.tenantId&&reference.subjectId===a.p.subjectId?reference:null;}
+ // A configuration revision can advance without changing the assigned reference.
+ // Prove the immediately preceding reference-only identity from the same owner
+ // binding and summary. A similar transport ID or an unrelated stored row is
+ // not evidence of this transition. Never discard a grant or usage record.
+ function previousReferenceRevision(ref,state){
+  const {summary}=ref,revision=summary.identity.configurationRevision;
+  if(!state||revision<2||state.connectionId!==summary.connectionId||state.grant!==null||state.lastOperation!==null||MODEL_CONNECTION_PHASES_V1.some(p=>state.checks[p].state!=='NOT_RUN'))return false;
+  const prior={...summary,identity:{...summary.identity,configurationRevision:revision-1}};
+  return state.identityDigest===hash({purpose:'reference-only',binding:sessions.binding,subjectId:ref.subjectId,summary:prior});
+ }
  function projection(headers){
   const a=principal(headers),row=profiles.readModelConnection(a.p),t=map.get(row.state?.connectionId),d=t?identity(t):null,snap=t?.snapshot(),valid=!!t&&snap.summary.selectable&&row.state.identityDigest===d&&row.state.secretFingerprint===snap.secretFingerprint;
   const ref=referenceFor(a);
   if(ref){
    const snapshot=ref.snapshot?.(),selectable=snapshot?.summary.selectable??true,matches=row.state?.connectionId===ref.summary.connectionId&&row.state.identityDigest===ref.digest;
    const selected=matches&&selectable&&row.state.secretFingerprint===(snapshot?.secretFingerprint??null);
-   if(matches||!row.state)return freeze(validateModelConnectionReadbackV1({schemaVersion:'pansphaira.workspace-model-connection/readback/v1',binding:{tenantId:a.p.tenantId,subjectId:a.p.subjectId,instanceId:a.p.instanceId,generation:a.p.generation,sessionId:a.sessionId},revision:row.revision,persisted:row.persisted,connections:[{...ref.summary,selectable}],selectedConnectionId:selected?ref.summary.connectionId:null,identityDigest:selected?ref.digest:null,checks:emptyChecks(),reason:'REFERENCE_ONLY',consent:'NOT_GRANTED',consentExpiresAtMs:null,readyForInference:false,realModelAcceptance:false,inferenceOffer:null,unknownUsage:null}));
+   if(matches||!row.state||previousReferenceRevision(ref,row.state))return freeze(validateModelConnectionReadbackV1({schemaVersion:'pansphaira.workspace-model-connection/readback/v1',binding:{tenantId:a.p.tenantId,subjectId:a.p.subjectId,instanceId:a.p.instanceId,generation:a.p.generation,sessionId:a.sessionId},revision:row.revision,persisted:row.persisted,connections:[{...ref.summary,selectable}],selectedConnectionId:selected?ref.summary.connectionId:null,identityDigest:selected?ref.digest:null,checks:emptyChecks(),reason:'REFERENCE_ONLY',consent:'NOT_GRANTED',consentExpiresAtMs:null,readyForInference:false,realModelAcceptance:false,inferenceOffer:null,unknownUsage:null}));
   }
   let checks=row.state?.checks??emptyChecks(),reason=row.state?'REFERENCE_SELECTED_NOT_INFERENCE':'NO_CONNECTION_SELECTED';
   if(!valid&&row.state){checks=Object.fromEntries(MODEL_CONNECTION_PHASES_V1.map(p=>[p,{...checks[p],state:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE':checks[p].state==='NOT_RUN'?'NOT_RUN':'STALE',reason:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE_RETAINED':'IDENTITY_OR_SECRET_CHANGED'}]));reason='IDENTITY_OR_SECRET_CHANGED';}
@@ -100,7 +110,7 @@ export function createNativeModelConnectionV1(value){
   const c=exact(value,['schemaVersion','expectedRevision','connectionId']),a=principal(headers,true),row=profiles.readModelConnection(a.p),t=map.get(c.connectionId);
   const ref=referenceFor(a);
   if(ref&&c.connectionId===ref.summary.connectionId){
-   if(c.schemaVersion!=='pansphaira.workspace-model-connection/select/v1'||c.expectedRevision!==row.revision||row.state&&row.state.identityDigest!==ref.digest)fail('MODEL_CONNECTION_REVISION_CONFLICT');
+   if(c.schemaVersion!=='pansphaira.workspace-model-connection/select/v1'||c.expectedRevision!==row.revision||row.state&&row.state.identityDigest!==ref.digest&&!previousReferenceRevision(ref,row.state))fail('MODEL_CONNECTION_REVISION_CONFLICT');
    const snapshot=ref.snapshot?.();if(snapshot&&!snapshot.summary.selectable)fail('MODEL_CONNECTION_UNAVAILABLE');
    const fingerprint=snapshot?.secretFingerprint??null;
    profiles.writeModelConnection(a.p,row.revision,{connectionId:c.connectionId,identityDigest:ref.digest,secretFingerprint:fingerprint,checks:emptyChecks(),grant:null,lastOperation:null},()=>{const b=principal(headers,true);return b.sessionId===a.sessionId&&referenceFor(b)===ref&&(ref.snapshot?.().secretFingerprint??null)===fingerprint;});return projection(headers);
