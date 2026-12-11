@@ -11997,7 +11997,7 @@
         {
           "path": "dependencies/ks321-local-recipient-v1/pair-lock.json",
           "role": "CONTRACT",
-          "sha256": "c01039faca1122f1b9342bedda3673365e9ff014e0eb58466e507d099c39f788"
+          "sha256": "d5f3537268feb8d5c2e45f892a3da6e2d57af390c1b125dd18290806d762f792"
         },
         {
           "path": "dependencies/ks321-local-recipient-v1/canonical-json.js",
@@ -12052,7 +12052,7 @@
         {
           "path": "dependencies/ks321-local-recipient-v2/pair-lock.json",
           "role": "CONTRACT",
-          "sha256": "37d3753454879c3286c8ebdfb860a475ed28bdd9933aea6025c2083cbbcef533"
+          "sha256": "1c71c95ffa2a0bdbc1f1499313218d46e18f222f24d01ecbea08a126dc3606a8"
         }
       ],
       "ownedTests": [

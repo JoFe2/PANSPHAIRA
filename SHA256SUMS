@@ -283,14 +283,14 @@ d450ed03544412c411173e098a89976228d98f9a76634b0ec09e19134382ef74  ./dependencies
 ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3  ./dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs
 79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68  ./dependencies/ks321-local-recipient-v1/assistant-foundation/core-contracts.mjs
 e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec  ./dependencies/ks321-local-recipient-v1/canonical-json.js
-c01039faca1122f1b9342bedda3673365e9ff014e0eb58466e507d099c39f788  ./dependencies/ks321-local-recipient-v1/pair-lock.json
+d5f3537268feb8d5c2e45f892a3da6e2d57af390c1b125dd18290806d762f792  ./dependencies/ks321-local-recipient-v1/pair-lock.json
 835083c307550077500f6817fa1d3ecbcb5f559d41029ff34f2ccacf5c3bbe07  ./dependencies/ks321-local-recipient-v2/LICENSE
 d450ed03544412c411173e098a89976228d98f9a76634b0ec09e19134382ef74  ./dependencies/ks321-local-recipient-v2/NOTICE
 ff5893fb10e03b9861bb8abc8c542da11bb0a92be7716074da7d66e7c9974de3  ./dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs
 7c9f7c7069ac2e0e22b14984ef251fb2bd2b4f5364315454e98fe0305bc6913b  ./dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v2.mjs
 79b1bceda8b5c550a15342872cc8fac05fe10cbd6917367a1bca3d11a1d15d68  ./dependencies/ks321-local-recipient-v2/assistant-foundation/core-contracts.mjs
 e0ab8804532a55b161407e59167cf3027ebceb7df72a4d1dd1a485b1db4400ec  ./dependencies/ks321-local-recipient-v2/canonical-json.js
-37d3753454879c3286c8ebdfb860a475ed28bdd9933aea6025c2083cbbcef533  ./dependencies/ks321-local-recipient-v2/pair-lock.json
+1c71c95ffa2a0bdbc1f1499313218d46e18f222f24d01ecbea08a126dc3606a8  ./dependencies/ks321-local-recipient-v2/pair-lock.json
 dfb73fed5127d54ba5eb835ef75536152e34598dab69e221c8cf0512813a3d3c  ./docker/local-knowledge-wiki/.dockerignore
 abe4af0162112825db412f2ecebee7d71293b8c509287bc84ec9218fc4372a61  ./docker/local-knowledge-wiki/Dockerfile
 f0796c0224731b5f27b9533e2abad7e6191b57290e9b296ef94ee5f4b58ed7c5  ./docker/local-knowledge-wiki/README.md
@@ -2892,5 +2892,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-4c60b8a183494679c2f1bebac2db880e3ad74541379f109faa784d5236c717c8  ./verification/verification-dag-v2.json
+977f662d86f5234a747fdf6e04642c8107414ee1bc19f7e7f429fc477c0f3e62  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
