@@ -16,6 +16,47 @@ stdout emits only a browserAddress, actual supported runtime observation and sta
 
 The existing operator issueOwnerSession fallback remains available and permanently initializes the same authenticated envelope. Legacy actual authenticated logout migrates that initialized marker before removing the final session. Actual persisted existing setup progress also blocks fresh first possession. Logout, expiry pruning and restart cannot reopen first-user-wins. No browser role/subject field exists.
 
+## Demorechnung im zweiten Browserprofil (#605, Quellcheckout)
+
+Standardmäßig ist keine Rechnungsquelle angeschlossen. Weder eine vorhandene
+Datenbank noch eine Bestandsfreigabe berechtigt zum Rechnungsabruf. Nur der
+Betreiber einer lokalen `SAFE_GUIDED`-Demoinstanz mit `demo.status.read` kann
+vor dem Start die vorhandene **synthetische**, bestätigte PAN516-Quelle unter
+`pan472-owned-v1` im privaten Instanzverzeichnis zum Lesen zuordnen.
+
+Für eine **neue, leere Testinstanz** kann der Betreiber die Beispieldaten mit
+den vorhandenen Befehlen erzeugen. `ROOT` ist der absolute 0700-Instanzpfad.
+Nicht für fremde, bereits befüllte oder produktive Bestände ausführen:
+
+```sh
+node scripts/run-pan515-trade-state.mjs prepare --root "$ROOT/pan472-owned-v1" --owner LOCAL_SYNTHETIC_OWNER --case COMMON-TRADE-01 &&
+node scripts/run-pan521-connected-trade.mjs run-local --root "$ROOT/pan472-owned-v1" --attempt attempt-display --as-of 2026-07-31T23:59:59Z --through FULL_NATIVE
+```
+
+Für die ausgewählte Demoquelle den Bindungswert im gebauten Checkout lesen
+(`TENANT` ist der Mandant der Laufzeitidentität):
+
+```sh
+node --input-type=module -e 'import {createNativeErvReadAdapterV1,ks321SyntheticBinding} from "./src/pan541/native-erv-read-adapter.mjs"; console.log(ks321SyntheticBinding(createNativeErvReadAdapterV1({tenantId:process.argv[1],root:process.argv[2]})))' "$TENANT" "$ROOT/pan472-owned-v1"
+```
+
+Nur nach ausdrücklicher Zuordnung die eigene reguläre Datei
+`workspace-erv-owner-v1.json` (0600, keine Verknüpfungen) im Instanzverzeichnis
+anlegen. Mandant, Instanz und numerische Generation exakt aus der Laufzeitidentität
+übernehmen, `bindingDigest` mit dem ermittelten Wert belegen. Beispielstruktur:
+
+```json
+{"schemaVersion":"pansphaira.workspace-erv/local-synthetic-read/v1","tenantId":"<tenantId>","instanceId":"<instanceId>","generation":1,"subjectId":"owner:local-demo","bindingDigest":"<64 lowercase hex characters>"}
+```
+
+1. Wie oben starten. Über den einmaligen Besitznachweis anmelden und **Fortsetzen** öffnen. Im zweiten Browserprofil die Arbeitsplatz-Adresse aufrufen und mit eigenem Wiederanmeldenachweis anmelden. Beide Sitzungen gehören zum selben lokalen Demo-Owner (`reviewer`). Keine Cookies übertragen.
+2. **Eingangsrechnungsprüfung — nur lesen** → **Aktuellen ERV-Vorgang wählen** → **Kopplungscode für Dokument erzeugen**. Im zweiten Profil den Code eingeben, im ersten Empfänger und Referenz bestätigen. Die Kopplung allein zeigt noch keine Daten an.
+3. Die begrenzte Präsentation freigeben und im zweiten Profil bestätigen. Sichtbar sind nur Rechnungs-ID, Revision, Währung, Betrag in kleinster Währungseinheit und Status in der eingeschränkten Präsentation. **Dokumentpräsentation widerrufen** leert sie und sperrt den bisherigen Anzeigezugriff; dies meldet das zweite Profil nicht ab.
+
+Die optionale Quelle wird beim Start gebunden. Zum Trennen den Prozess beenden,
+die Zuordnungsdatei entfernen und neu starten. Abweichende Zuordnungen verhindern
+den Start. Keine Zahlung, Buchung, Modellinferenz oder Abnahme physischer Geräte.
+
 ## Lokaler synthetischer Angebotsentwurf (#704, nur Quellcheckout)
 
 Nur für eine bestehende `SAFE_GUIDED`-Instanz des Tenants `panskys-zoo-demo` mit bereits gebundenem `demo.governed.effect`. Im **0700-Instanzroot** legt der Betreiber ausdrücklich `workspace-offer-owner-v1.json` als eigene reguläre **0600**-Datei an. Inhalt: `{"schemaVersion":"pansphaira.workspace-offer/local-synthetic-v1","tenantId":"panskys-zoo-demo","instanceId":"…","generation":1}`. `instanceId` und numerische `generation` exakt aus der vorhandenen Identität übernehmen; keine Identität oder Rechte für diesen Einstieg umschreiben. Ohne Datei kein Anschluss. Die Datei enthält weder Zugangsdaten noch die Zustimmung zum Speichern.

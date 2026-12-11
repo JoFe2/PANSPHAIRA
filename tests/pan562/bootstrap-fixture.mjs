@@ -2,6 +2,18 @@ import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {nativeFixture527,request527} from '../pan527/helpers.mjs';
 import {createProtectedBrowserBootstrapV1} from '../../src/pan562/native-browser-bootstrap.mjs';
+export async function prepareDemoInvoice562({root,identity}){
+ const {execFileSync}=await import('node:child_process');
+ const {createNativeErvReadAdapterV1,ks321SyntheticBinding}=await import('../../src/pan541/native-erv-read-adapter.mjs');
+ const source=join(root,'pan472-owned-v1'),{tenantId,instanceId,generation}=identity;
+ const run=(script,...args)=>execFileSync(process.execPath,['scripts/'+script,...args,'--root',source],{stdio:['ignore','pipe','pipe']});
+ run('run-pan515-trade-state.mjs','prepare','--owner','LOCAL_SYNTHETIC_OWNER','--case','COMMON-TRADE-01');
+ run('run-pan521-connected-trade.mjs','run-local','--as-of','2026-07-31T23:59:59Z','--through','FULL_NATIVE','--attempt','attempt-display');
+ const reader=createNativeErvReadAdapterV1({tenantId,root:source});
+ const native=reader.read({tenantId,objectId:'AP-PAN516-MATCHED-01',expectedRevision:null});
+ const binding={schemaVersion:'pansphaira.workspace-erv/local-synthetic-read/v1',tenantId,instanceId,generation,subjectId:'owner:local-demo',bindingDigest:ks321SyntheticBinding(reader)};
+ return {native,binding,file:join(root,'workspace-erv-owner-v1.json')};
+}
 export async function bootstrapFixture562({proofTtlMs=60000,sessionTtlMs=60000}={}){
  const tls=await nativeFixture527();await new Promise(resolve=>tls.gateway.server.close(resolve));
  const root=join(tls.root,'fresh-bootstrap-instance');mkdirSync(root,{mode:0o700});

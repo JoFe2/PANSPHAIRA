@@ -1,6 +1,28 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync}from'node:fs';import{join}from'node:path';
 import {bootstrapFixture562,claimBody562}from'./bootstrap-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('605 demo invoice needs a private matching binding and the actual authenticated local owner',async()=>{
+ const {writeFileSync,chmodSync,unlinkSync}=await import('node:fs');
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ const f=await bootstrapFixture562();
+ try{
+  const {binding,file,native}=await prepareDemoInvoice562(f.options);
+  const read=(subjectId,role='reviewer')=>{
+   const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role,expiresAtMs:Date.now()+60000});
+   return f.request('/t/tenant-a/workspace/erv?objectId='+native.invoiceId,{origin:f.tls.origin,cookie});
+  };
+  await f.restart();assert.equal((await read(binding.subjectId)).status,503,'A database alone must not grant access');
+  const save=delta=>writeFileSync(file,JSON.stringify({...binding,...delta}),{mode:0o600});
+  for(const delta of [{tenantId:'tenant-b'},{instanceId:'other'},{generation:binding.generation+1},{subjectId:'reader:other'},{bindingDigest:'0'.repeat(64)},{root:f.root}]){
+   save(delta);await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_(ERV_)?OWNER_DENIED/);
+  }
+  save({});chmodSync(file,0o644);await assert.rejects(f.restart(),/HOSTED_AUTH_UNAVAILABLE/);chmodSync(file,0o600);
+  await f.restart();assert.equal((await read(binding.subjectId)).status,200);
+  assert.equal((await read('reader:other')).status,403,'A different user in the same tenant must not inherit invoice access');
+  assert.equal((await read(binding.subjectId,'reader')).status,403);
+  unlinkSync(file);await f.restart();assert.equal((await read(binding.subjectId)).status,503);
+ }finally{await f.close();}
+});
 test('565 owner registers an externally supplied scoped route without authorizing use',async()=>{
  const {writeFileSync,unlinkSync}=await import('node:fs');const {createHash}=await import('node:crypto');
  const {connectionOptions565}=await import('../pan565/native-fixture.mjs');const sha=b=>createHash('sha256').update(b).digest('hex');
