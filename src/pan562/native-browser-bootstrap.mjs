@@ -1,5 +1,5 @@
 import {createOwnedSyntheticBusinessOperation} from '../pan442/bound-task-handle.mjs';
-import {createNativeWorkspaceAdministrationApprovalSourceV1} from '../pan550/native-approval-source.mjs';
+import {createContactAdministrationSource,createNativeWorkspaceAdministrationApprovalSourceV1} from '../pan550/native-approval-source.mjs';
 import {workedExampleV1} from '../../dist/packages/contracts/src/workspace-knowledge-v1.js';
 import {createNativeAnalysisReadAdapterV1} from '../pan549/native-analysis-read.mjs';
 import {mkdirSync,lstatSync,realpathSync,readFileSync} from 'node:fs';
@@ -54,7 +54,7 @@ function localKnowledge(instanceRoot,identity){
 // One native composition of existing installer/runtime identity, optional527
 // ingress,541 shell,550 admin and563 leading draft. No new auth/credential store.
 export function createProtectedBrowserBootstrapV1(options){
- exact(options,['optIn','origin','tls','identity','root','subjectId','proofTtlMs','sessionTtlMs'],['nativeReader','modelReference']);
+ exact(options,['optIn','origin','tls','identity','root','subjectId','proofTtlMs','sessionTtlMs'],['nativeReader','modelReference','syntheticContactRule']);
  if(options.optIn!==true)throw new Error('BROWSER_BOOTSTRAP_OWNER_DENIED');
  const instanceRoot=root(options.root),identity=validateRuntimeIdentityV1(options.identity),tenantId=identity.tenantId;
  if(identity.componentId!=='pansphaira-local-demo'||identity.authorityProfile!=='SAFE_GUIDED')throw new Error('BROWSER_BOOTSTRAP_OWNER_DENIED');
@@ -70,7 +70,9 @@ export function createProtectedBrowserBootstrapV1(options){
   const application=referenceOwner.owner.configurationApplication(store);
   const referenceAssets=Object.fromEntries(['html','script','style'].map((key,index)=>[key,readFileSync(new URL(['../pan528/screen.html','../pan528/app.js','../pan528/style.css'][index],import.meta.url),'utf8')]));
   referenceDocument=mountProtectedGuidedDocumentV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,...referenceAssets,journey:createGuidedHelperBrokerV1({optIn:true,identity:owner.identity,nativeClient:referenceOwner.client})});
-  workspace=enableWorkspaceBrowserV1({...stock,...localOffer(instanceRoot,identity,sessions,productRoot,options.subjectId),optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??createUnconfiguredNativeErvReadAdapterV1(tenantId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
+  const administration=localOffer(instanceRoot,identity,sessions,productRoot,options.subjectId);
+  if(Object.hasOwn(options,'syntheticContactRule')){if(tenantId!=='panskys-zoo-demo'||options.subjectId!=='owner:local-demo'||!identity.effectiveRights.includes('demo.governed.effect'))throw Error('CONTACT_OWNER_REQUIRED');administration.administrationApproval=createContactAdministrationSource({sessions,productRoot,port:options.syntheticContactRule,existing:administration.administrationApproval??null});}
+  workspace=enableWorkspaceBrowserV1({...stock,...administration,optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??createUnconfiguredNativeErvReadAdapterV1(tenantId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
   if(Object.hasOwn(options,'modelReference'))attachSyntheticModelReferenceV1(workspace.modelConnectionOwnerV1(),options.modelReference);
   bootstrap=mountProtectedWorkspaceBootstrapV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,subjectId:options.subjectId,proofTtlMs:options.proofTtlMs,sessionTtlMs:options.sessionTtlMs,html:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.html',import.meta.url),'utf8'),style:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.css',import.meta.url),'utf8'),script:readFileSync(new URL('../../dist/browser-workspace/workspace-bootstrap.js',import.meta.url),'utf8')});
   let closed=false;

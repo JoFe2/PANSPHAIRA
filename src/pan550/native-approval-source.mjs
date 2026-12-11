@@ -1,12 +1,82 @@
+// Default-off attachment. Existing management owner, detached Owner approval and
+// generation fence are supplied by the isolated operator, never by browser JSON.
+import {PolicyLifecycleManager} from '../../demo/management/policy-lifecycle.mjs';
+import {AdminAiPoc} from '../../demo/runtime/admin-ai-poc.mjs';
+import {createInternalStaticPolicyEvaluator,TRUSTED_POLICY_CONTEXT_SCHEMA} from '../../demo/runtime/policy-evaluator.mjs';
+import {randomBytes} from 'node:crypto';
+
 import{isProtectedSessionAdapterV1}from'../pan527/origin-session-adapter.mjs';
-import {readFileSync,existsSync}from'node:fs';
-import {resolve,sep}from'node:path';
-import {canonicalJson}from'../../demo/runtime/enforcement-gate.mjs';
+import {readFileSync,existsSync,writeFileSync,openSync,closeSync,fsyncSync}from'node:fs';
+import {resolve,sep,join,dirname}from'node:path';
+import {canonicalJson,DemoMutationGate,sha256}from'../../demo/runtime/enforcement-gate.mjs';
 import {validateAuthoritativeApprovalSnapshot}from'../../demo/runtime/authoritative-approval-snapshot.mjs';
 import {isOwnedSyntheticBusinessOperationV1}from'../pan442/bound-task-handle.mjs';
 import {originalOfferSource} from '../pan704/local-offer-line-v1.mjs';
+const attachments=new WeakMap();
+const json=p=>JSON.parse(readFileSync(p,'utf8'));
+export const isContactRuleAttachment=(port,root)=>attachments.get(port)===resolve(root);
+export function attachSyntheticContactRule({manager,activePolicy,productRoot,readApproval,beforeDispatch}){
+ if(!(manager instanceof PolicyLifecycleManager)||dirname(manager.recordPath)!==resolve(productRoot)||typeof readApproval!=='function')throw Error('CONTACT_OWNER_REQUIRED');
+ const active=manager.readContactRule();if(sha256(activePolicy.policyBytes)!==activePolicy.policySourceDigest)throw Error('CONTACT_POLICY_BYTES_DENIED');
+ const bytes=JSON.parse(activePolicy.policyBytes.toString('utf8')),generation=active.generation,digest=activePolicy.policySourceDigest;
+ const binding={tenant:active.scope.tenant,policyId:bytes.policyId,policyGeneration:generation,policySourceDigest:digest};manager.assertUseBinding(binding);
+ const apiToken=randomBytes(32).toString('hex'),origin='http://127.0.0.1:7780',target=join(productRoot,'synthetic-contact-target.json');
+ const pending=new Map(), profileGeneration='isolated-contact-rule-v1';
+ const receiptPathFor=key=>join(productRoot,'contact-use-'+sha256(key)+'.json');
+ const resultPathFor=key=>join(productRoot,'contact-confirmed-'+sha256(key)+'.json');
+ const intentPathFor=v=>join(productRoot,`contact-intent-g${v.generation}-r${v.ruleVersion}-n${v.uses.length+1}.json`);
+ function openUse(key,view){const receiptPath=receiptPathFor(key);if(existsSync(receiptPath)||existsSync(resultPathFor(key))||existsSync(intentPathFor(view)))throw Error('CONTACT_PRIOR_ATTEMPT_NO_RETRY');
+ const gate=new DemoMutationGate({apiToken,controlToken:randomBytes(32).toString('hex'),expectedOrigin:origin,receiptPath,adminAiPolicyDigest:digest,assertPolicyUse:b=>manager.assertUseBinding(b),authorityContext:{profileId:'SAFE_GUIDED',profileGeneration,policyGeneration:generation},provider:{
+  async mutate(action,signal){const hold=pending.get(action.replayKey);if(!hold)throw Error('CONTACT_DISPATCH_DENIED');return manager.policyFence.withWriter(()=>{
+   signal.throwIfAborted();hold.check();manager.assertUseBinding(binding);manager.recordContactDispatch(hold.digest,action);
+   // Recheck after the durable consumption, including time spent flushing. The
+   // OS writer lock remains held until this exact local CREATE_IF_ABSENT ends.
+   signal.throwIfAborted();hold.check();const current=manager.readContactRule();if(current.state!=='ACTIVE'||current.generation!==generation||current.uses.at(-1)?.replayKey!==action.replayKey)throw Error('CONTACT_DISPATCH_DENIED');
+   signal.throwIfAborted();if(manager.now()>=current.expiresAtMs)throw Error('CONTACT_EXPIRED');
+   // No await or external call between the persisted last check and this isolated effect.
+   const contact={id:'synthetic-contact-1',...action.payload.body};try{writeFileSync(target,JSON.stringify(contact),{mode:0o600,flag:'wx',flush:true});}catch(e){if(e.code!=='EEXIST')throw e;}if(canonicalJson(json(target))!==canonicalJson(contact))throw Error('CONTACT_TARGET_UNKNOWN');return {id:contact.id};});},
+  async readback(){return json(target);}
+ }});
+ const evaluator=createInternalStaticPolicyEvaluator({policy:bytes,policySourceDigest:digest});
+ const poc=new AdminAiPoc({policy:bytes,policyDigest:digest,policyEvaluator:{evaluate(input,context){const s=active.scope;if(input.actor!==s.actor||input.tenant!==s.tenant||input.capability!==s.capability||input.operation!==s.operation||input.resource!=='CustomerContact'||input.materiality!=='LOW_SYNTHETIC'||input.adapter.adapterId!=='espocrm-contact'||input.adapter.adapterVersion!==s.adapterVersion)throw Error('CONTACT_CAPABILITY_DENIED');return evaluator.evaluate(input,context);}},trustedPolicyContext:{schemaVersion:TRUSTED_POLICY_CONTEXT_SCHEMA,profileId:'SAFE_GUIDED',profileGeneration,policyId:binding.policyId,policyGeneration:generation,policySourceDigest:digest,policySemanticDigest:evaluator.policySemanticDigest},signAuthority:f=>gate.agentAuthority(f)});
+ return {gate,poc};}
+ function readEffect(key){try{return json(resultPathFor(key));}catch(e){if(e.code==='ENOENT'||e instanceof SyntaxError)return undefined;throw e;}}
+ function persistOutcome(path,outcome){writeFileSync(path,JSON.stringify(outcome),{flag:'wx',mode:0o600,flush:true});const fd=openSync(productRoot,'r');try{fsyncSync(fd);}finally{closeSync(fd);}}
+ function targetMatches(expectedDigest){let contact;try{contact=json(target);}catch(error){
+  // Only unavailable target evidence is UNKNOWN; rule, receipt and approval checks stay strict.
+  if(error instanceof SyntaxError||error.syscall==='open'||error.syscall==='read')return false;throw error;
+ }return sha256(canonicalJson(contact))===expectedDigest;}
+ function disclose(u,state){const effect=readEffect(u.replayKey),{receiptDigest,...core}=effect?.receipt??{},verified=typeof receiptDigest==='string'&&sha256(canonicalJson(core))===receiptDigest&&effect.receipt.replayKey===u.replayKey&&effect.receipt.policyDigest===digest&&effect.receipt.actionDigest===u.actionDigest&&effect.receipt.policyGeneration===state.generation&&targetMatches(effect.receipt.readbackDigest);return {...u,status:verified?'VERIFIED':'UNKNOWN',receiptDigest:verified?effect.receipt.receiptDigest:null};}
+ const port=Object.freeze({async command(input,check){check();if(input.operation==='HISTORY'){
+   const past=manager.readContactHistory(input.generation);const uses=past.uses.map(u=>{const effect=readEffect(u.replayKey),{receiptDigest,...core}=effect?.receipt??{};
+    const verified=typeof receiptDigest==='string'&&sha256(canonicalJson(core))===receiptDigest&&core.replayKey===u.replayKey&&core.actionDigest===u.actionDigest&&core.policyGeneration===past.generation&&core.policyDigest===past.policyDigest&&sha256(canonicalJson(effect.readback))===core.readbackDigest;
+    return {...u,status:verified?'VERIFIED':'UNKNOWN',receiptDigest:verified?receiptDigest:null};});check();return {schemaVersion:'pan.contact-rule/history/v1',generation:past.generation,uses};
+  }manager.assertUseBinding(binding);const v=manager.readContactRule();if(input.operation!=='READ'){
+  if(input.expectedDigest!==v.digest)throw Error('CONTACT_DECISION_STALE');
+  if(input.operation==='USE'){if(v.state!=='ACTIVE'||v.uses.length>=v.scope.maxUses||v.uses.some(u=>disclose(u,v).status!=='VERIFIED'))throw Error('CONTACT_DISPATCH_DENIED');const replayKey='admin-ai:poc:contact-rule:'+v.digest;if(pending.has(replayKey))throw Error('CONTACT_USE_PENDING');const {gate,poc}=manager.policyFence.withWriter(()=>{
+    check();manager.assertUseBinding(binding);const latest=manager.readContactRule();if(latest.digest!==v.digest||latest.state!=='ACTIVE')throw Error('CONTACT_DECISION_STALE');
+    const opened=openUse(replayKey,latest);writeFileSync(intentPathFor(latest),JSON.stringify({generation,ruleVersion:v.ruleVersion,replayKey,digest:v.digest}),{flag:'wx',mode:0o600,flush:true});const fd=openSync(productRoot,'r');try{fsyncSync(fd);}finally{closeSync(fd);}return opened;
+   }),d=poc.decide({schemaVersion:'chimpmaera.demo/admin-ai-request/v1',actor:v.scope.actor,requestKind:'SYNTHETIC_ESPOCRM_CONTACT_CREATE',replayKey}).decision;if(d.outcome!=='AUTO_GRANT'||!d.authority)throw Error('CONTACT_NOT_PERMITTED');pending.set(replayKey,{digest:v.digest,check});try{
+    if(beforeDispatch)await beforeDispatch();
+    check();manager.assertUseBinding(binding);const latest=manager.readContactRule();
+    if(latest.generation!==generation)throw Error('CONTACT_DISPATCH_DENIED');
+    if(latest.state==='REVOKED'){
+     // This attempt has never entered the gate. Never infer denial from a provider error.
+     persistOutcome(join(productRoot,'contact-denied-'+sha256(replayKey)+'.json'),{outcome:'DENIED_BEFORE_DISPATCH',reason:'CONTACT_REVOKED',replayKey,generation,ruleVersion:v.ruleVersion,revokedRuleVersion:latest.ruleVersion,revokedDigest:latest.digest});
+     throw Error('CONTACT_DISPATCH_DENIED');
+    }
+    if(latest.digest!==v.digest)throw Error('CONTACT_DISPATCH_DENIED');
+    const result=await gate.execute({headers:{authorization:'Bearer '+apiToken,host:'127.0.0.1:7780',origin,'x-cm-csrf':'chimpmaera-local-v1'}},{action:d.action,actionDigest:d.actionDigest,authority:d.authority});const saved=json(receiptPathFor(replayKey)).effects[replayKey];if(!saved||saved.receipt.receiptDigest!==result.receipt.receiptDigest)throw Error('CONTACT_RECEIPT_UNKNOWN');manager.policyFence.withWriter(()=>persistOutcome(resultPathFor(replayKey),saved));}finally{pending.delete(replayKey);}}
+  else{const challenge=manager.contactApprovalChallenge(input.operation,v.digest);const proof=readApproval(challenge);check();manager.decideContactRule(input.operation,v.digest,proof);}}
+  check();const state=manager.readContactRule(),uses=state.uses.map(u=>disclose(u,state));const unresolvedIntent=existsSync(intentPathFor(state));return {...state,uses,unresolvedIntent};}});attachments.set(port,resolve(productRoot));return port;
+}
+
 const owned=new WeakMap();
 export function isNativeWorkspaceAdministrationApprovalSourceV1(value,binding){const row=owned.get(value);return !!row&&row.binding.tenantId===binding.tenantId&&row.binding.identityDigest===binding.identityDigest;}
+export function createContactAdministrationSource({sessions,productRoot,port,existing=null}){
+ const binding=sessions.binding;if(!isProtectedSessionAdapterV1(sessions,'panskys-zoo-demo')||binding.tenantId!=='panskys-zoo-demo'||!isContactRuleAttachment(port,productRoot)||(existing!==null&&!isNativeWorkspaceAdministrationApprovalSourceV1(existing,binding)))throw Error('CONTACT_OWNER_REQUIRED');
+ let closed=false;const deny=()=>{throw Error('CONTACT_ONLY');},source=Object.freeze({contactAvailable:true,contactOnly:existing===null,offerOnly:existing?.offerOnly===true,call:existing?.call??deny,history:existing?.history??deny,offer:existing?.offer??deny,contact(principal,request,check){const guard=()=>{check();if(closed||principal.role!=='reviewer'||principal.subjectId!=='owner:local-demo'||principal.tenantId!==binding.tenantId||principal.instanceId!==binding.instanceId||principal.generation!==binding.generation)throw Error('CONTACT_OWNER_REQUIRED');};guard();return port.command(request,guard);},close(){closed=true;existing?.close();owned.delete(source);}});owned.set(source,{binding});return source;
+}
 // Protected adapter over the EXISTING synthetic Order seam; no replacement
 // policy engine, approval ledger, signed-authority issuer or mutation gate.
 export function createNativeWorkspaceAdministrationApprovalSourceV1({sessions,runtime,productRoot,offerOnly=false,checkSources=null}){

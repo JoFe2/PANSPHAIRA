@@ -1,10 +1,29 @@
-import{join}from'node:path';import test from'node:test';import assert from'node:assert/strict';import {existsSync,readFileSync,writeFileSync}from'node:fs';import{browserFixture550,openAdministration550,capture550}from'./browser-fixture.mjs';
+import{join}from'node:path';import test from'node:test';import assert from'node:assert/strict';import {existsSync,readFileSync,writeFileSync}from'node:fs';import{contactBrowserFixture,browserFixture550,openAdministration550,capture550}from'./browser-fixture.mjs';
 const card=f=>f.page.locator('.administration-card:has([data-admin-diff="business"])');
 async function prepare(f){await openAdministration550(f);await card(f).locator('[role="status"]').waitFor();await f.page.locator('[data-approval-state="EMPTY"]').waitFor();await f.page.getByRole('button',{name:'Bestehenden synthetischen Fachproposal nur vorbereiten',exact:true}).click();await f.page.locator('[data-approval-state="PENDING"]').waitFor();assert.equal(f.counts.mutations,0);}
 async function approve(f){await f.page.locator('#pan550-proposal-confirmation').check();await f.page.getByRole('button',{name:'Nur sichtbaren fachlichen Proposal freigeben',exact:true}).click();await f.page.locator('[data-approval-state="APPROVED"]').waitFor();assert.equal(f.counts.mutations,0);}
 async function execute(f){await f.page.locator('#pan550-effect-confirmation').check();await f.page.getByRole('button',{name:'Signierten lokalen Auftrag genau einmal ausführen',exact:true}).click();await f.page.locator('[data-approval-state="OUTCOME_UNCONFIRMED"]').waitFor();}
 async function reread(f,phase){await f.page.getByRole('button',{name:'Freigabe und persistiertes Fachziel unabhängig lesen',exact:true}).click();await f.page.locator('[data-approval-state="'+phase+'"]').waitFor();}
 
+test('703 contact owner separately confirms and revokes an exact synthetic rule',async()=>{
+ const f=await contactBrowserFixture();try{
+  await f.page.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();
+  const area=f.page.getByRole('region',{name:'Synthetische Kontaktregel'});assert.equal(await area.count(),1,'separate contact policy decision absent');
+  const status=area.getByRole('status');await status.filter({hasText:'Keine Kontaktregel'}).waitFor();
+  await f.page.getByRole('button',{name:'Lokalen Angebotsentwurf prüfen',exact:true}).click();await f.page.getByText(/^Keine Position →/).waitFor();assert.equal(f.contactOwner.manager.readContactRule().state,'NONE');
+  const press=name=>area.getByRole('button',{name,exact:true}).click();await press('Genau diese Kontaktregel bestätigen');await status.filter({hasText:'Änderung nicht bestätigt'}).waitFor();assert.equal(f.contactOwner.manager.readContactRule().state,'NONE');f.contactOwner.sign('ENABLE');await press('Genau diese Kontaktregel bestätigen');await status.filter({hasText:'Aktiv'}).waitFor();
+  for(let i=1;i<=2;i++){await press('Synthetischen Kontakt einmal anwenden');await status.filter({hasText:'Belege: '+i}).waitFor();}
+  await f.page.reload();await status.filter({hasText:'Belege: 2'}).waitFor();f.contactOwner.sign('REVOKE');await press('Nur diese Kontaktregel widerrufen');await status.filter({hasText:'Widerrufen'}).waitFor();
+  assert.equal(await area.getByRole('button',{name:'Synthetischen Kontakt einmal anwenden'}).isDisabled(),true);assert.match(await status.innerText(),/Generation 1/);
+  assert.equal(f.contactOwner.manager.record.dispatch,'ACTIVE');const state=f.contactOwner.manager.readContactRule();assert.equal(state.state,'REVOKED');assert.equal(state.uses.length,2);assert.equal(new Set(state.uses.map(u=>u.actionDigest)).size,2);
+  for(const u of state.uses){const effect=f.contactOwner.readEffect(u.replayKey);assert.equal(effect.receipt.actionDigest,u.actionDigest);assert.equal(effect.receipt.policyGeneration,state.generation);assert.equal(u.ruleVersion,1);}
+  const directory=process.env.PAN550_BROWSER_EVIDENCE, path=join(directory,'703-contact-revoked.png'), screenshot=await area.screenshot({path}),{createHash}=await import('node:crypto'),hash=b=>createHash('sha256').update(b).digest('hex');
+  const readback=Buffer.from(JSON.stringify({state,effects:state.uses.map(u=>f.contactOwner.readEffect(u.replayKey).receipt)},null,2));writeFileSync(join(directory,'703-contact-readback.json'),readback);
+  const meta={schema:'contact-evidence/v2',scope:'isolated browser fixture',image:'703-contact-revoked.png',sha256:hash(screenshot),readback:'703-contact-readback.json',readbackSha256:hash(readback),status:await status.innerText(),actionDigests:state.uses.map(u=>u.actionDigest)};writeFileSync(path+'.json',JSON.stringify(meta,null,2));assert.equal(hash(readFileSync(path)),JSON.parse(readFileSync(path+'.json')).sha256);
+  f.contactOwner.advance();await press('Regelstand unabhängig lesen');await status.filter({hasText:'Regelstand nicht bestätigt'}).waitFor();await press('Historische Kontaktbelege lesen');for(const u of state.uses)await area.getByText(new RegExp(f.contactOwner.readEffect(u.replayKey).receipt.receiptDigest)).waitFor();assert.equal(await area.getByRole('button',{name:'Synthetischen Kontakt einmal anwenden'}).isDisabled(),true);
+  await f.page.context().clearCookies();await press('Historische Kontaktbelege lesen');await area.getByText('Historische Belege nicht verfügbar.').waitFor();assert.equal((await area.innerText()).includes(state.uses[0].actionDigest),false);
+ }finally{await f.close();}
+});
 test('703 reviewer distinguishes no consent, proposal-only consent and a separately authorized bounded rule',async()=>{
  const f=await browserFixture550({approval:true});try{
   await prepare(f);const area=card(f),status=area.getByRole('status');
