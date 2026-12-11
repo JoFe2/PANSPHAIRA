@@ -6,7 +6,7 @@ import {dirname,resolve} from 'node:path';
 import {createProtectedBrowserBootstrapV1} from '../src/pan562/native-browser-bootstrap.mjs';
 import {readProtectedOwnerSecretFileV1} from '../src/pan527/origin-session-adapter.mjs';
 const sourceRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const flags=new Map([['--root','root'],['--origin','origin'],['--identity-file','identityPath'],['--tls-key','keyPath'],['--tls-cert','certPath'],['--proof-fd','proofFd'],['--proof-ttl-ms','proofTtlMs'],['--session-ttl-ms','sessionTtlMs']]);
+const flags=new Map([['--root','root'],['--model-route-digest','modelRouteDigest'],['--origin','origin'],['--identity-file','identityPath'],['--tls-key','keyPath'],['--tls-cert','certPath'],['--proof-fd','proofFd'],['--proof-ttl-ms','proofTtlMs'],['--session-ttl-ms','sessionTtlMs']]);
 let app,closing=false,phase='ARGUMENTS';
 async function close(){if(closing)return;closing=true;await app?.close();if(process.connected)process.disconnect();}
 try{
@@ -34,7 +34,7 @@ try{
   // Only the #565 snapshot is retained. Neither file name nor target is supplied by the browser or manifest.
   modelReference={tenantId:identity.tenantId,subjectId,connection:{summary:m.summary,credentialFile:resolve(root,'workspace-model-synthetic-reference-v1'),target:{origin:'http://127.0.0.1',allowedAddresses:['127.0.0.1'],localOnly:true},pricing:null,productGrant:null}};
  }
- app=createProtectedBrowserBootstrapV1({optIn:true,origin:opts.origin,tls:{keyPath:resolve(opts.keyPath),certPath:resolve(opts.certPath)},identity,root,subjectId,...(modelReference?{modelReference}:{}),proofTtlMs:opts.proofTtlMs===undefined?60000:Number(opts.proofTtlMs),sessionTtlMs:opts.sessionTtlMs===undefined?1800000:Number(opts.sessionTtlMs)});
+ app=createProtectedBrowserBootstrapV1({optIn:true,origin:opts.origin,tls:{keyPath:resolve(opts.keyPath),certPath:resolve(opts.certPath)},identity,root,subjectId,...(opts.modelRouteDigest!==undefined?{modelRouteDigest:opts.modelRouteDigest}:{}),...(modelReference?{modelReference}:{}),proofTtlMs:opts.proofTtlMs===undefined?60000:Number(opts.proofTtlMs),sessionTtlMs:opts.sessionTtlMs===undefined?1800000:Number(opts.sessionTtlMs)});
  phase='LISTEN';
  await app.listen();
  phase='OWNER_READ';
