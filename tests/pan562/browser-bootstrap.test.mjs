@@ -476,6 +476,66 @@ test('P0 prepared monitor order refuses a reconnected target until a new visible
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('605 regular owner pairs one explicitly bound demo invoice, renders only approved fields and revokes access',async()=>{
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ let native;
+ const f=await processBrowserFixture562({async prepareInstance(options){
+  const demo=await prepareDemoInvoice562(options);native=demo.native;
+  writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});
+ }});
+ let second;
+ try{
+  const a=f.page,open=async page=>{
+   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+   await page.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
+   return page.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(!r.ok)throw Error('Missing session');return (await r.json()).sessionId;});
+  };
+  await login(a,f,f.grants[0].grant);const firstSession=await open(a);
+  second=await f.newSeparateProfile({width:980,height:850});const b=second.pages()[0];b.setDefaultTimeout(8000);
+  await b.goto(await a.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'}).getAttribute('href'));
+  await b.locator('[data-bootstrap-status][data-state="INITIALIZED"]').waitFor();
+  await b.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill((await f.resumeForSeparateProfile()).proof);
+  await b.getByRole('button',{name:'Geschützt wieder anmelden'}).click();await b.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+  const secondSession=await open(b);assert.ok(firstSession&&secondSession&&firstSession!==secondSession);
+  const routes=a.getByLabel('Native Referenz',{exact:true});
+  const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
+  const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
+  const [erv]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  assert.equal(erv.status(),200);assert.equal((await erv.json()).invoiceId,native.invoiceId);
+  await a.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.erv"]').waitFor({state:'attached'});
+  await a.getByRole('button',{name:'Aktuellen ERV-Vorgang wählen',exact:true}).click();
+  await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);
+  const press=(page,name)=>page.getByRole('button',{name,exact:true}).click();
+  const paired=state=>Promise.all([a,b].map(p=>p.locator('.surface-browser-pairing[data-state="'+state+'"]').waitFor()));
+  await press(a,'Kopplungscode für Dokument erzeugen');await a.locator('.surface-browser-pairing[data-state="PAIR_OFFERED"]').waitFor();
+  const input=b.getByLabel('Code aus dem anderen Browserprofil',{exact:true});
+  await input.fill(await a.getByLabel('Einmaliger Code für das andere Browserprofil',{exact:true}).inputValue());await input.press('Enter');
+  await paired('PAIR_CLAIMED');await press(a,'Empfänger und Referenz bestätigen');await paired('PAIR_PAIRED');
+  assert.equal(await b.locator('.native-display-frame').count(),0);
+  const display=(p,op)=>p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/display-session-v1')&&r.request().postDataJSON()?.operation===op);
+  const [offer]=await Promise.all([display(a,'offer'),press(a,'Begrenzte native Dokumentpräsentation freigeben')]);
+  assert.equal(offer.status(),200);const grant=await offer.json();
+  const allow=['invoiceId','revision','currency','invoiceAmountMinor','status'];assert.deepEqual(grant.grant.fields,allow);
+  const accept=b.getByRole('button',{name:'Begrenzte Dokumentanzeige als Empfänger bestätigen',exact:true});
+  const [stream,ack]=await Promise.all([b.waitForRequest(r=>r.url()===grant.displayOrigin+'/display/events'),b.waitForResponse(r=>r.url()===grant.displayOrigin+'/display/ack'&&r.request().postDataJSON()?.sessionId===grant.sessionId),accept.click()]);
+  assert.equal(ack.status(),200);
+  const frame=b.frameLocator('.native-display-frame');await frame.locator('body[data-state="DISPLAY_RENDERED"]').waitFor();
+  assert.equal(await frame.locator('[data-field]').count(),allow.length);
+  const fields=await frame.locator('[data-field]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.field,n.textContent])));
+  assert.deepEqual(fields,Object.fromEntries(allow.map(k=>[k,String(native[k])])));
+  const [wire]=await Promise.all([display(a,'revoke'),press(a,'Dokumentpräsentation widerrufen')]);
+  assert.equal(wire.status(),200);assert.equal((await wire.json()).state,'REVOKED');assert.ok(Date.now()<grant.expiresAtMs);
+  await b.locator('.native-display-frame').waitFor({state:'detached'});assert.equal(await b.locator('.native-display-host').textContent(),'');
+  const headers=await stream.allHeaders();assert.ok(headers.authorization&&!headers.cookie);
+  const {get}=await import('node:https');
+  const status=await new Promise((ok,no)=>{
+   const req=get(stream.url(),{ca:readFileSync(f.tls.options.tls.certPath),headers:{origin:grant.displayOrigin,authorization:headers.authorization}},res=>{ok(res.statusCode);res.destroy();});
+   req.on('error',no);req.setTimeout(3000,()=>req.destroy(Error('Display read timeout')));
+  });
+  assert.equal(status,403);assert.deepEqual(f.errors,[]);
+ }finally{try{await second?.close();}finally{await f.close();}}
+});
 test('605 separate profile follows the public sign-in address, uses its own resume proof and can log out independently',async()=>{
  const f=await processBrowserFixture562(),profiles=[];try{
   for(const width of [1440,390])profiles.push(await f.newSeparateProfile({width,height:900}));
