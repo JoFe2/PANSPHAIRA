@@ -568,6 +568,15 @@ test('P0 module navigation: regular workspace identifies the active administrati
   assert.ok(f.requests.some(r=>r.path.includes('/workspace/administration/')&&r.operation==='READ'));
   assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Administration');assert.equal(await p.locator('[id="workspace.sidebar-context"]').textContent(),'Administration');
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await p.getByRole('button',{name:'Administration — geschützt',exact:true}).scrollIntoViewIfNeeded();await capture562(p,'active-administration-'+width,{route:'/workspace/administration',operation:'READ'});}
+  await p.setViewportSize({width:1440,height:900});
+  const description=p.locator('.product-brand p'),adminDescription=await description.innerText();
+  assert.equal(adminDescription,'Geschützte Einrichtung, Freigaben und Wiederaufnahme');
+  await p.evaluate(()=>{location.hash='/workspace/not-registered';});
+  await p.getByRole('heading',{name:'Deep Link verweigert',exact:true}).waitFor();
+  assert.equal(await description.isVisible(),true);assert.equal(await description.innerText(),'Gemeinsamer Arbeitsplatz · native Fachansichten','refused route still advertises administration');
+  await capture562(p,'refused-route-after-administration',{operation:'DENIED'});
+  const reread=p.waitForResponse(r=>isRead(r.request())&&r.status()===200);await p.goBack();await reread;
+  await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.equal(await description.innerText(),adminDescription);
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
