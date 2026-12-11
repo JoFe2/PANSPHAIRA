@@ -9502,7 +9502,7 @@
         {
           "path": "src/pan575/broker-tool-feedback.mjs",
           "role": "SECURITY",
-          "sha256": "8387e8c80bf84bdf1574c286349bc1e1554cbb05da78fac3095d421ea46f356a"
+          "sha256": "ffae3ab06cd9b53d7e778e151392610fc6a38fc01cb4e59820aa17dad5a980e1"
         },
         {
           "path": "src/pan575/native-composition-tools.mjs",
@@ -9532,7 +9532,7 @@
         {
           "path": "tests/pan575/local-model-qualification.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "16a8adc40c89b51fc38e5433cfa7fd754e51ff78fe385217f61a6cff5ebcf946"
+          "sha256": "8144e47722e21228880f6db9b65282bb635c12cebb6ebabfeeaf167fec5f17b9"
         },
         {
           "path": "tests/pan575/native-ui-wire-adapter.test.mjs",
@@ -9547,7 +9547,7 @@
         {
           "path": "scripts/run-pan575-local-model-qualification.mjs",
           "role": "SOURCE",
-          "sha256": "6f95a41a82417979a2a4d5c585560e4b87fbd5e07f3d088586fc5e78d9e8e99c"
+          "sha256": "806403378542df7396cece7ae2b6e17083fc375def72a7cf2e6275293471c49a"
         },
         {
           "path": "docs/architecture/pan575-local-model-qualification-v1.md",

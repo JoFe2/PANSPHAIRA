@@ -132,12 +132,12 @@ function writeConfig(dir,{origin,credentialFile,receiptDir,expiresAtMs=Date.now(
 }
 const CONSENT_ENV={PAN575_LOCAL_MODEL_QUALIFICATION:'REAL_LOCAL_MODEL_RUN_V1'};
 
-test('575 qualification CLI reports token-budget exit, reason and unsettled usage together',async()=>{
+for(const [tokenCap,posts] of [[190,1],[250,2]])test(`575 qualification CLI reports token-budget exit, reason and unsettled usage together (cap ${tokenCap})`,async()=>{
   const peer=await stubProvider(),dir=scratch(),rec=scratch();
   try{
     const configPath=writeConfig(dir,{origin:peer.origin,credentialFile:secretFile(dir),receiptDir:rec});
     const config=JSON.parse(readFileSync(configPath,'utf8'));
-    config.limits.maxTokens=190; // Exactly one scripted response; no second turn.
+    config.limits.maxTokens=tokenCap;
     writeFileSync(configPath,JSON.stringify(config));
     const {error,stdout,stderr}=await new Promise(resolve=>execFile(process.execPath,
       ['scripts/run-pan575-local-model-qualification.mjs','--config',configPath],
@@ -145,8 +145,11 @@ test('575 qualification CLI reports token-budget exit, reason and unsettled usag
       (error,stdout,stderr)=>resolve({error,stdout,stderr})));
     assert.equal(error?.code,3,stdout+stderr);
     const receipt=JSON.parse(readFileSync(join(rec,'qualification-receipt.json'),'utf8'));
-    assert.equal(peer.posts(),1);
+    assert.equal(peer.posts(),posts);
     assert.equal(receipt.exitCode,3);
+    assert.equal(receipt.loop.usage.inputTokens,150);
+    assert.equal(receipt.loop.usage.outputTokens,40);
+    assert.deepEqual(receipt.loop.deniedTokenObservation,posts===1?undefined:{requestNumber:2,remainingTokens:60,reportedInputTokens:150,reportedOutputTokens:40});
     assert.equal(receipt.loop.endReason,'LOOP_TOKEN_LIMIT');
     assert.equal(receipt.loop.usageState,'UNKNOWN_USAGE_RETAINED');
     assert.equal(receipt.ownerLedger.stateAfterReopen,'UNKNOWN_USAGE');
