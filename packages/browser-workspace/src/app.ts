@@ -225,6 +225,7 @@ async function start() {
     const current = owner.context(); let selected: BrowserDeepLinkV1|undefined;
     try { selected = parseBrowserDeepLinkV1(acceptedHash, current, registry.routes().filter(r => r.state === browserWorkspaceStringValuesV1[21]).map(r => r.path!)); } catch { /* Invalid links and unavailable views both retire the previous route. */ }
     const [view]=registry.routeSlots(selected?.path,'VIEW');
+    if(workspaceFlags().ownerAdministration==='true'){const heading=document.querySelector('header strong'),description=document.querySelector('header p');if(heading)heading.textContent='PanSphaira';if(description)description.textContent=view?.headerDescription??'Gemeinsamer Arbeitsplatz · native Fachansichten';}
     if(!selected||!view){
       link=null;delete workspaceFlags().workspaceRoute;delete workspaceFlags().nativeRevision;
       const heading=selected?'Ansicht nicht verfügbar':'Deep Link verweigert';element('workspace.section-name').textContent=taskMode.textContent=heading;
@@ -236,7 +237,7 @@ async function start() {
       await renderNavContributions(activation);if(activation.live()&&document.activeElement===document.body)main.focus();return;
     }
     link=selected;
-    if(workspaceFlags().ownerAdministration==='true'){const heading=document.querySelector('header strong'),description=document.querySelector('header p');if(heading)heading.textContent='PanSphaira';if(description)description.textContent=view.headerDescription??'Gemeinsamer Arbeitsplatz · native Fachansichten';}
+
     const behavior=view.objectRoute;const routeLabel=workspaceNavigationPresentationV1(view.pluginId,view.routeId,view.label).label;element('workspace.section-name').textContent=routeLabel;workspaceFlags().workspaceRoute=selected.path;taskMode.textContent=behavior?.taskLabel??routeLabel;
     targetTransition=!!native;try{owner.switchContext({ ...current, objectId: behavior?selected.objectId??behavior.defaultObject:null, revision: current.revision + 1 });}finally{targetTransition=false;}disposal();
     const activation = captureActivation(invocation); if (!activation.live()) return;
