@@ -29,6 +29,33 @@ test('565 AC01 regular starter assigns only the existing private file reference;
   assert.deepEqual(f.requests.filter(r=>r.path.startsWith(path)&&r.method==='POST').map(r=>r.path),[path+'/select',path+'/select']);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('565 AC04 revised owner configuration can be explicitly reassigned after protected restart',async()=>{
+ const {connectionOptions565,syntheticCredential565}=await import('../pan565/native-fixture.mjs');
+ let manifest,record;
+ const f=await processBrowserFixture562({syntheticModelReference:true,prepareInstance({root,identity}){
+  const file=join(root,'workspace-model-synthetic-reference-v1');writeFileSync(file,syntheticCredential565,{mode:0o600});
+  const {summary}=connectionOptions565({origin:'unused'},file,{grant:false});
+  manifest=join(root,'workspace-model-reference-owner-v1.json');record={schemaVersion:'pansphaira.workspace-model/synthetic-file-reference/v1',tenantId:identity.tenantId,subjectId:'owner:local-demo',instanceId:identity.instanceId,generation:identity.generation,summary};writeFileSync(manifest,JSON.stringify(record),{mode:0o600});
+ }});
+ try{
+  const p=f.page,path='/t/tenant-a/workspace/model-connection',id=record.summary.connectionId;
+  const read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  async function enter(){await login(p,f,f.grants.at(-1).grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [r]=await Promise.all([read(),p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click()]);return r.json();}
+  async function assign(){await p.locator('#pan565-connection-choice').selectOption(id);const [r]=await Promise.all([read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);return r.json();}
+  await enter();const first=await assign();assert.equal(first.selectedConnectionId,id);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.stop();
+  record.summary.identity.configurationRevision=2;writeFileSync(manifest,JSON.stringify(record));await f.restart();
+  const changed=await enter();assert.equal(changed.selectedConnectionId,null);assert.equal(changed.identityDigest,null);assert.equal(changed.revision,first.revision);assert.deepEqual(changed.connections.map(c=>[c.connectionId,c.identity.configurationRevision]),[[id,2]]);
+  await p.locator('#pan565-connection-choice').selectOption(id);
+  assert.match(await p.locator('#pan565-choice-capabilities').innerText(),/Konfigurationsrevision\s+2\b/);
+  for(const [width,zoom] of [[1280,1],[390,2]]){await p.setViewportSize({width,height:900});await p.evaluate(z=>{document.body.style.zoom=String(z);},zoom);await p.locator('#pan565-choice-capabilities').screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`565-revised-reference-${width}-${zoom}.png`)});}
+  const saved=await assign();assert.equal(saved.revision,first.revision+1);assert.equal(saved.selectedConnectionId,id);assert.notEqual(saved.identityDigest,first.identityDigest);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.readyForInference,false);assert.ok(Object.values(saved.checks).every(c=>c.state==='NOT_RUN'));
+  assert.deepEqual(f.requests.filter(r=>r.path.startsWith(path)&&r.method==='POST').map(r=>r.path),[path+'/select',path+'/select']);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.stop();
+  record.summary.identity.configurationRevision=3;record.summary.identity.deploymentId='different-synthetic-deployment';writeFileSync(manifest,JSON.stringify(record));await f.restart();
+  const unrelated=await enter();assert.deepEqual(unrelated.connections,[]);assert.equal(unrelated.revision,saved.revision);assert.equal(unrelated.readyForInference,false);assert.ok(await p.locator('#pan565-connection-choice').isDisabled());
+ }finally{await f.close();}
+});
 test('605 AC04: explicitly place own second window on a selected virtual display',async()=>{
  const f=await processBrowserFixture562(); let c;
  try {
