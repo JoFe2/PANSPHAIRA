@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {ModelAccessBrokerV1} from '../../dist/packages/contracts/src/model-access-broker.js';
 import {modelConnectionClosedV1 as exact,modelConnectionArrayV1,validateModelConnectionSummaryV1,validateModelConnectionReadbackV1,validateModelConnectionLimitsV1,MODEL_CONNECTION_PHASES_V1} from '../../dist/packages/contracts/src/workspace-model-connection-v1.js';
-import {isProtectedSessionAdapterV1} from '../pan527/origin-session-adapter.mjs';
+import {isProtectedSessionAdapterV1,readProtectedOwnerSecretFileV1} from '../pan527/origin-session-adapter.mjs';
 import {isBrowserProfileStoreV1} from '../pan543/profile-store.mjs';
 import {createResourceBudgetStoreV1} from '../../demo/runtime/atomic-resource-budget.mjs';
 import {bindModelConnectionTransportV1,MODEL_CONNECTION_COMPOSITION_PURPOSE_V1,MODEL_CONNECTION_PROPOSAL_PURPOSE_V1} from './connection-transport.mjs';
@@ -37,8 +37,14 @@ export function createNativeModelConnectionV1(value){
  if(map.size!==transports.length)fail('MODEL_CONNECTION_OWNER_DENIED');
  const ledgers=new Map(),busy=new Set(),controllers=new Set();let closed=false;
  for(const t of transports)if(t.productGrant!==null){validateModelConnectionLimitsV1(t.productGrant.limits);if(t.productGrant.testDataDigest!==MODEL_CONNECTION_TEST_DATA_DIGEST_V1||!Number.isSafeInteger(t.productGrant.expiresAtMs)||t.productGrant.expiresAtMs<=Date.now())fail('MODEL_CONNECTION_PRODUCT_CONSENT_DENIED');}
+ function attachScopedRoute(summary,subjectId,manifestDigest,stillAssigned){
+  if(closed||reference||map.size||!summary.selectable)fail('MODEL_CONNECTION_OWNER_DENIED');
+  // Selection metadata only: no target, transport, pricing, grant or dispatch methods.
+  reference=Object.freeze({tenantId:sessions.binding.tenantId,subjectId,stillAssigned,summary,digest:hash({purpose:'local-route-selection',binding:sessions.binding,subjectId,manifestDigest})});
+ }
  function principal(headers,mutation=false){
   if(closed)fail('MODEL_CONNECTION_OWNER_CLOSED');const p=sessions.authenticate(headers);
+  if(reference?.stillAssigned&&(p.subjectId!==reference.subjectId||!reference.stillAssigned()))fail('MODEL_CONNECTION_SCOPE_DENIED');
   const pair=headers.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('__Host-pan527-session='));
   const sessionId='session:'+createHash('sha256').update(pair).digest('hex');
   if(headers['x-pan565-session']!==sessionId||mutation&&headers.origin!==sessions.origin||headers.origin!==undefined&&headers.origin!==sessions.origin)fail('MODEL_CONNECTION_SCOPE_DENIED');
@@ -75,7 +81,7 @@ export function createNativeModelConnectionV1(value){
  // not evidence of this transition. Never discard a grant or usage record.
  function previousReferenceRevision(ref,state){
   const {summary}=ref,revision=summary.identity.configurationRevision;
-  if(!state||revision<2||state.connectionId!==summary.connectionId||state.grant!==null||state.lastOperation!==null||MODEL_CONNECTION_PHASES_V1.some(p=>state.checks[p].state!=='NOT_RUN'))return false;
+  if(ref.stillAssigned||!state||revision<2||state.connectionId!==summary.connectionId||state.grant!==null||state.lastOperation!==null||MODEL_CONNECTION_PHASES_V1.some(p=>state.checks[p].state!=='NOT_RUN'))return false;
   const prior={...summary,identity:{...summary.identity,configurationRevision:revision-1}};
   return state.identityDigest===hash({purpose:'reference-only',binding:sessions.binding,subjectId:ref.subjectId,summary:prior});
  }
@@ -323,9 +329,26 @@ async function runProposal(headers,ticket,confirmation,proposal){
  if(!result)result={outcome:'MODEL_ERROR',reason:'MODEL_UNAVAILABLE_NO_RETRY'};
  return {...result,usageState:s.read(operationId)?.state==='SETTLED'?'SETTLED':s.read(operationId)?'UNKNOWN_USAGE_RETAINED':'NO_USAGE_RESERVED',identity:{identityDigest:offer.identityDigest,provider:offer.provider,model:offer.model,routeId:offer.routeId,evidenceClass:offer.evidenceClass}};
 }
-const owner=Object.freeze({read:projection,select,probe,consent,reconcile,close(){if(closed)return;closed=true;feedbackTickets.clear();compositionTickets.clear();proposalTickets.clear();for(const c of controllers)c.abort();controllers.clear();for(const l of ledgers.values())l.close();ledgers.clear();owned.delete(owner);}});owned.set(owner,{binding:sessions.binding,profiles,attachReference,prepareFeedback,runFeedback,prepareCompositionFeedback,runCompositionFeedback,prepareProposal,runProposal,proposalSession(headers){const a=principal(headers);return Object.freeze({principal:a.p,sessionId:a.sessionId});}});return owner;
+const owner=Object.freeze({read:projection,select,probe,consent,reconcile,close(){if(closed)return;closed=true;feedbackTickets.clear();compositionTickets.clear();proposalTickets.clear();for(const c of controllers)c.abort();controllers.clear();for(const l of ledgers.values())l.close();ledgers.clear();owned.delete(owner);}});owned.set(owner,{binding:sessions.binding,profiles,attachScopedRoute,attachReference,prepareFeedback,runFeedback,prepareCompositionFeedback,runCompositionFeedback,prepareProposal,runProposal,proposalSession(headers){const a=principal(headers);return Object.freeze({principal:a.p,sessionId:a.sessionId});}});return owner;
 }
 export function attachSyntheticModelReferenceV1(owner,reference){const native=owned.get(owner);if(!native)fail('MODEL_CONNECTION_OWNER_DENIED');native.attachReference(reference);}
+export function attachOwnerScopedRouteV1(owner,root,subjectId,digest){
+ const native=owned.get(owner);if(!native)fail('MODEL_CONNECTION_OWNER_DENIED');
+ const identity=native.binding;
+ const deny=()=>{throw Error('BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED');};
+ if(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest))deny();
+ const file=join(root,'workspace-model-route-owner-v1.json');
+ const read=()=>{const b=readProtectedOwnerSecretFileV1(file);if(b.length>16384||createHash('sha256').update(b).digest('hex')!==digest)deny();return b;};
+ let m;try{m=JSON.parse(read());}catch{deny();}
+ exact(m,['schemaVersion','tenantId','instanceId','generation','subjectId','purpose','expiresAtMs','port','summary','pricing','productGrant']);
+ if(m.schemaVersion!=='pansphaira.workspace-model/local-route-assignment/v1'||m.tenantId!==identity.tenantId||m.instanceId!==identity.instanceId||m.generation!==identity.generation||m.subjectId!==subjectId||m.purpose!=='purpose:ui-view-proposal'||!Number.isSafeInteger(m.expiresAtMs)||m.expiresAtMs<=Date.now()||!Number.isInteger(m.port)||m.port<1024||m.port>65535||m.summary?.authMethod!=='NONE_LOCAL'||m.summary.secretReference!==null)deny();
+ // The caller pins bytes, not authority. Reject rather than discard a supplied grant.
+ if(m.productGrant!==null||m.pricing!==null)deny();
+ const metadata=validateModelConnectionSummaryV1(m.summary);
+ const summary=validateModelConnectionSummaryV1({...metadata,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
+ const stillAssigned=()=>{try{read();return Date.now()<m.expiresAtMs;}catch{return false;}};
+ native.attachScopedRoute(summary,subjectId,digest,stillAssigned);
+}
 export const isNativeModelConnectionV1=(owner,binding)=>owned.has(owner)&&canonicalJson(owned.get(owner).binding)===canonicalJson(binding);
 // These opaque native capabilities are code-owner plumbing, not HTTP fields.
 // policy/provider labels copied from this object cannot reproduce its brand.

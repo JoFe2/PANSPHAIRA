@@ -20,12 +20,13 @@ async function leaseBrowserOrigin(){
  }
  throw Error('BOOTSTRAP_RESTART_PORT_POOL_BUSY');
 }
-export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,prepareInstance,tenantId='tenant-a',syntheticModelReference=false}={}){
+export async function processBrowserFixture562({proofTtlMs=60000,sessionTtlMs=1800000,prepareInstance,tenantId='tenant-a',syntheticModelReference=false,modelRouteDigest}={}){
  if(!process.env.PAN527_BROWSER_MODULE||!process.env.PAN527_CERTUTIL||!process.env.PAN562_BROWSER_EVIDENCE)throw Error('ACTUAL_OWNED_BOOTSTRAP_BROWSER_REQUIRED_NO_SKIP');
  const tls=await nativeFixture527();let child,browser,context,lease;const root=join(tls.root,'fresh-process-bootstrap'),sourceRoot=new URL('../../',import.meta.url),identityPath=join(root,'runtime-identity.json');let identity;const grants=[],errors=[],requests=[],stdout=[],stderr=[],exits=[];
  async function start(resume=false){
   const args=['--opt-in-existing-owner','--root',root,'--origin',tls.origin,'--identity-file',identityPath,'--tls-key',tls.options.tls.keyPath,'--tls-cert',tls.options.tls.certPath,'--proof-ttl-ms',String(proofTtlMs),'--session-ttl-ms',String(sessionTtlMs),...(resume?['--resume-grant']:[])];
   if(syntheticModelReference)args.push('--synthetic-model-reference');
+  if(modelRouteDigest)args.push('--model-route-digest',modelRouteDigest());
   child=fork(new URL('../../scripts/bootstrap-browser-first-owner-v1.mjs',import.meta.url),args,{execArgv:[],stdio:['ignore','pipe','pipe','ipc'],env:{...process.env,NODE_TEST_CONTEXT:''}});
   let diagnosticTail='';
   child.stdout.on('data',data=>stdout.push(data.toString()));child.stderr.on('data',data=>{stderr.push(data.toString());diagnosticTail=(diagnosticTail+data.toString().slice(-512)).slice(-1024);});child.on('exit',(code,signal)=>exits.push({code,signal}));

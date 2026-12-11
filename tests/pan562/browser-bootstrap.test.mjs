@@ -1,6 +1,24 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('565 regular owner CLI registers one pinned route; browser selection does not contact the target',async()=>{
+ const {createServer}=await import('node:net'),{createHash}=await import('node:crypto'),{connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ let contacts=0,digest,id,f;const sink=createServer(socket=>{contacts++;socket.destroy();});await new Promise(ok=>sink.listen(0,'127.0.0.1',ok));
+ try{
+  f=await processBrowserFixture562({modelRouteDigest:()=>digest,prepareInstance({root,identity}){
+   const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,connectionId:'connection:local-preview',provider:'provider:local-preview',model:'model:local-preview',evidenceClass:'OWNER_BOUND_NOT_QUALIFIED'});id=summary.connectionId;
+   const {tenantId,instanceId,generation}=identity,bytes=JSON.stringify({schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId:'owner:local-demo',purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port:sink.address().port,summary,pricing:null,productGrant:null});
+   writeFileSync(join(root,'workspace-model-route-owner-v1.json'),bytes,{mode:0o600,flag:'wx'});digest=createHash('sha256').update(bytes).digest('hex');
+  }});
+  const p=f.page,path='/t/tenant-a/workspace/model-connection',read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();await Promise.all([read(),open()]);await p.locator('#pan565-connection-choice').selectOption(id);
+  await Promise.all([read(),p.getByRole('button',{name:'Genau diese Referenz setzen',exact:true}).click()]);await p.reload();const [r]=await Promise.all([read(),open()]);const result=await r.json();
+  assert.equal(result.reason,'REFERENCE_ONLY');assert.equal(result.inferenceOffer,null);assert.equal(result.connections[0].model,'model:local-preview');assert.ok(Object.values(result.connections[0].availability).every(x=>x===false));
+  for(const phase of Object.keys(result.checks))assert.equal(await p.locator('#pan565-probe-'+phase).isDisabled(),true);
+  assert.equal(result.selectedConnectionId,id);assert.equal(result.consent,'NOT_GRANTED');assert.equal(result.readyForInference,false);assert.ok(Object.values(result.checks).every(c=>c.state==='NOT_RUN'));assert.equal(contacts,0);
+ }finally{await f?.close();await new Promise(ok=>sink.close(ok));}
+});
 test('565 AC01 regular starter assigns only the existing private file reference; reload, rotation and explicit reassignment',async()=>{
  const {connectionOptions565,syntheticCredential565}=await import('../pan565/native-fixture.mjs');
  const {DatabaseSync}=await import('node:sqlite');
