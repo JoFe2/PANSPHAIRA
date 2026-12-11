@@ -317,6 +317,7 @@ export async function runLocalModelQualificationV1({configPath,env=process.env,n
       return {exitCode:2,receipt,log};
     }
     receipt.loop={outcome:loop.outcome,exitCode:loop.exitCode,endReason:loop.endReason,realModelAcceptance:loop.realModelAcceptance,usageState:loop.usageState,actualToolActions:loop.actualToolActions,actualRequests:loop.actualRequests,usage:loop.usage,elapsedMs:loop.elapsedMs,toolReadbacks:loop.toolReadbacks};
+    if(loop.deniedTokenObservation)receipt.loop.deniedTokenObservation=loop.deniedTokenObservation;
     receipt.scope.directTransport='OBSERVED_OWNER_BOUND_EXCHANGE';
     // Durable ledger observation THROUGH the owner's own database: the ACTUAL
     // exact-operation snapshot before close (the full accounting tuple, not
