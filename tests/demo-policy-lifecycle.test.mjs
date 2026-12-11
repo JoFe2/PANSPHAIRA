@@ -58,6 +58,8 @@ function fixture(label, initialNow = 2_000) {
     now: () => now,
   });
   const fence = {
+    get writerHeld(){return rawFence.writerHeld;},
+    withWriter(fn){return rawFence.withWriter(fn);},
     activate(...args) {
       activations += 1;
       return rawFence.activate(...args);
@@ -141,6 +143,50 @@ function reviewToStage(fx, value, prefix) {
   });
   fx.manager.stage(generation, { operationId: `${prefix}:stage` });
   return { checked, simulated };
+}
+
+for (const [label, hasEntry, checkpoint, consistent] of [
+  ['unused', false, null, true],
+  ['checkpoint only', false, 'different', false],
+  ['entry only', true, null, false],
+  ['different digests', true, 'different', false],
+  ['matching after expiry', true, 'match', true],
+]) {
+  test(`contact HISTORY checkpoint: ${label}`, () => {
+    const fx = fixture('history-checkpoint');
+    try {
+      const a = artifact(fx, 1);
+      reviewToStage(fx, a, 'history-v1');
+      fx.manager.activate(1, { operationId: 'history-v1:activate' });
+      const file = fx.paths.lifecycle + '.contact-head';
+      if (hasEntry) {
+        const { digest } = fx.manager.readContactRule();
+        const challenge = fx.manager.contactApprovalChallenge('ENABLE', digest);
+        fx.manager.decideContactRule('ENABLE', digest, approval(fx.manager, 1, challenge));
+      }
+      const expectedUses = [];
+      if (checkpoint === 'match') {
+        const v = fx.manager.readContactRule();
+        const { actor, tenant, provider, entity, operation } = v.scope;
+        fx.manager.recordContactDispatch(v.digest, {
+          actionType: 'PROVIDER_MUTATION', actor, replayKey: `admin-ai:poc:contact-rule:${v.digest}`,
+          scope: { actor, tenant, provider, entity, operation },
+          payload: { method: 'POST', path: '/Contact', body: { description: 'PanSphaira Admin AI deterministic PoC contact', emailAddress: 'admin-ai-poc@example.invalid', firstName: 'Avery', lastName: 'Admin AI PoC' } },
+        });
+        expectedUses.push(...entry(fx.manager, 1).contactRule.uses);
+        assert.equal(expectedUses.length, 1);
+      }
+      if (checkpoint === 'different') writeFileSync(file, '0'.repeat(64));
+      if (checkpoint === null) rmSync(file, { force: true });
+      fx.setNow(a.expiresAtMs);
+      if (!consistent) {
+        assert.throws(() => fx.manager.readContactHistory(1), { message: 'CONTACT_RECORD_ROLLBACK' });
+      } else {
+        assert.deepEqual(fx.manager.readContactHistory(1), { generation: 1, policyDigest: a.policySourceDigest, uses: expectedUses });
+        assert.throws(() => fx.manager.readContactRule(), { message: 'POLICY_LIFECYCLE_ARTIFACT_TIME_INVALID_DENIED' });
+      }
+    } finally { rmSync(fx.paths.directory, { recursive: true, force: true }); }
+  });
 }
 
 test("signed draft completes validate, simulate, approve, stage, activate, supersede and retire with restart-safe receipts", () => {

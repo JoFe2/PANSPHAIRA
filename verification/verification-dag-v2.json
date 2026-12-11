@@ -10656,22 +10656,22 @@
         {
           "path": "docs/architecture/native-administration-approval-browser-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "4c831b513c46ee767834ab4f2cd63e0cc29f1ba016b207a5d66d70b4c3666323"
+          "sha256": "75839637968a50e46932a53287eb6bc9ab9b4657edeb24f45b7c20aaccfa7954"
         },
         {
           "path": "packages/contracts/src/workspace-administration-v1.ts",
           "role": "CONTRACT",
-          "sha256": "048dc24a9d9c74ba5d2cc90055161827c4b583dd81f7306d48e26c46ea14ceb0"
+          "sha256": "03127c52e59ba93cf48425cc0d11d7d498d327a139509232aafc743bff7d349f"
         },
         {
           "path": "packages/contracts/src/workspace-administration-approval-v1.ts",
           "role": "CONTRACT",
-          "sha256": "356a786ab34ab7684efc83b2920a51ee9f75764682248a33886582ed68fcba21"
+          "sha256": "bec3c5f2677c38b4d7f096537d673d3d2adaba420a75e640b9dc053cb4035da9"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.ts",
           "role": "SOURCE",
-          "sha256": "1b2c22092f54a6e0f507e9af132b4c1c0e9c27f728f9cf33dff4f85e77d777cd"
+          "sha256": "8e82ea0bedd08fb6c02169e655f565c5ad19d44f7e99a129456b4dd8764629af"
         },
         {
           "path": "packages/browser-workspace/src/workspace-administration-v1.css",
@@ -10681,12 +10681,12 @@
         {
           "path": "src/pan550/native-administration.mjs",
           "role": "SECURITY",
-          "sha256": "e4b92b58a5db2a8901503b4ab2fec00978de1b9e228f388fa214e4dbc2aa19ef"
+          "sha256": "94eac3ccd6a8f5ffbc4dac62e738d74cfadaad66df305a55c79c285ab1beda5c"
         },
         {
           "path": "src/pan550/native-approval-source.mjs",
           "role": "SECURITY",
-          "sha256": "1fb342bed0f35a8d8a14158bb2fa94976f70b5e0e885cda3ede349be13e79e18"
+          "sha256": "86e2668e751634bc8a416b4f12762682e4ab44cd25cd012d1802af52f3ec1c88"
         },
         {
           "path": "scripts/run-pan550-native-administration-tests.mjs",
@@ -10701,12 +10701,12 @@
         {
           "path": "tests/pan550/native-approval.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "78bee3f59b5539e3f53bdb64f65c9a81efb9040b874bb0be3fd7759ae27bfa67"
+          "sha256": "9ed1c8bb5b44d622e4ef4772a673d1ead28887a82635db830c666f332ef4c78b"
         },
         {
           "path": "tests/pan550/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "d633b56b1172b0346aee1f9bdae321c6ffb6b3320886a8959aea075f1e981ea1"
+          "sha256": "0fd35334857ebcda4489c9a244ad157b9e313142d74418eeb923f25c8ee3090d"
         },
         {
           "path": "tests/pan550/browser-administration.test.mjs",
@@ -10716,7 +10716,7 @@
         {
           "path": "tests/pan550/browser-approval.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2dc9907692ac0902437b69da01343a8deada924245c535f163475382da8ce554"
+          "sha256": "cccda9b87c3c69e302692b6da17b3be28b0863219f4955be01bad7d02740c627"
         },
         {
           "path": "tests/pan550/registration.test.mjs",
@@ -10761,7 +10761,7 @@
         {
           "path": "src/pan562/native-browser-bootstrap.mjs",
           "role": "SECURITY",
-          "sha256": "cc76a848d3ef11ae46de5878e49375e36741fb2a13cb5f44e74348699840fff2"
+          "sha256": "adec5927dd1183027dad49bb8bb782d122dc93e1c01c8d242edee2e19cd08196"
         },
         {
           "path": "tests/pan562/bootstrap-contract.test.mjs",
