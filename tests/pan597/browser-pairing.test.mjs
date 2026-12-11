@@ -399,4 +399,17 @@ test('606 delayed native display reads cannot undo confirm/revoke or newer read/
   return [{name:'606-stale-read-ordering',state:'REAL_NATIVE_STALE_READ_ORDERING_COMPLETED',revocations:[revoked,freshRevoked]}];
  }finally{hold=false;for(const row of pending)row.release(false);await Promise.all(pending.map(row=>row.done));for(const row of pending)row.terminal.close();await x.target.unroute('**/workspace/surfaces/display-session-v1');}
 }));
+test('605 source logout: unattended receiver removes the rendered invoice and its pairing reference before grant expiry',async()=>displayCase606(async c=>{
+ const {source,target}=c.x, receiver=target.locator(panel);
+ const g=await confirmDisplay606(c,await offerDisplay606(c));
+ assert.ok((await receiver.locator('.surface-pair-details').innerText()).includes(c.expected.invoiceId));
+ const [logout]=await Promise.all([source.waitForResponse(r=>r.url().endsWith('/workspace/logout')&&r.request().method()==='POST'),source.getByRole('button',{name:'Abmelden',exact:true}).click()]);
+ assert.equal(logout.status(),200);
+ // No receiver action or reload: its existing SURF poll must retire both copies.
+ await target.locator(panel+'[data-state="PAIR_UNAVAILABLE"]').waitFor();
+ await receiver.locator('.native-display-frame').waitFor({state:'detached'});
+ assert.equal(await receiver.locator(displayPanel606).getAttribute('data-state'),'DISPLAY_NONE');
+ assert.equal((await receiver.innerText()).includes(c.expected.invoiceId),false,'The pairing summary must not keep showing the withdrawn invoice ID');
+ liveDisplay606(g.offered,'Automatic receiver cleanup after source logout');
+}));
 // JO259457_RESTRICTED_NATIVE_DISPLAY_END
