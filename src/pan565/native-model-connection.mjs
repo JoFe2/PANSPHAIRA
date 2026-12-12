@@ -31,9 +31,14 @@ export const MODEL_CONNECTION_COMPOSITION_TEST_DATA_DIGEST_V1=hash(MODEL_CONNECT
 const emptyChecks=()=>Object.fromEntries(MODEL_CONNECTION_PHASES_V1.map(p=>[p,{state:'NOT_RUN',checkedAtMs:null,identityDigest:null,reason:'NOT_EXECUTED'}]));
 const freeze=v=>{if(v&&typeof v==='object'){for(const c of Object.values(v))freeze(c);Object.freeze(v);}return v;};
 export function createNativeModelConnectionV1(value){
- const o=exact(value,['sessions','profiles','root','connections']);
+ const scoped=Object.hasOwn(value??{},'invoiceTask');
+ const o=exact(value,['sessions','profiles','root','connections',...(scoped?['invoiceTask']:[])]);
  if(!isProtectedSessionAdapterV1(o.sessions,o.sessions?.binding?.tenantId)||!isBrowserProfileStoreV1(o.profiles,o.root)||!Array.isArray(o.connections)||o.connections.length>8)fail('MODEL_CONNECTION_OWNER_DENIED');
- const {sessions,profiles,root}=o,transports=modelConnectionArrayV1(o.connections,8).map(bindModelConnectionTransportV1),map=new Map(transports.map(t=>[t.summary.connectionId,t]));
+ const {sessions,profiles,root}=o;
+ const connections=modelConnectionArrayV1(o.connections,8);
+ if(scoped&&connections.length)fail('MODEL_CONNECTION_OWNER_DENIED');
+ const task=scoped?invoiceTaskRoute(sessions.binding,o.invoiceTask):null;
+ const transports=(task?[task.connection]:connections).map(bindModelConnectionTransportV1),map=new Map(transports.map(t=>[t.summary.connectionId,t]));
  if(map.size!==transports.length)fail('MODEL_CONNECTION_OWNER_DENIED');
  const ledgers=new Map(),busy=new Set(),controllers=new Set();let closed=false;
  for(const t of transports)if(t.productGrant!==null){validateModelConnectionLimitsV1(t.productGrant.limits);if(t.productGrant.testDataDigest!==MODEL_CONNECTION_TEST_DATA_DIGEST_V1||!Number.isSafeInteger(t.productGrant.expiresAtMs)||t.productGrant.expiresAtMs<=Date.now())fail('MODEL_CONNECTION_PRODUCT_CONSENT_DENIED');}
@@ -44,6 +49,15 @@ export function createNativeModelConnectionV1(value){
  }
  function principal(headers,mutation=false){
   if(closed)fail('MODEL_CONNECTION_OWNER_CLOSED');const p=sessions.authenticate(headers);
+  if(task&&p.subjectId!==task.subjectId)fail('MODEL_CONNECTION_SCOPE_DENIED');
+  if(task&&!task.stillAssigned()){
+   // This owner has one invoice route and no other transports. Observed
+   // withdrawal retires its outstanding offers and in-flight admissions,
+   // even if the same assignment bytes reappear before a response arrives.
+   feedbackTickets.clear();
+   for(const controller of controllers)controller.abort();
+   fail('MODEL_CONNECTION_SCOPE_DENIED');
+  }
   if(reference?.stillAssigned&&(p.subjectId!==reference.subjectId||!reference.stillAssigned()))fail('MODEL_CONNECTION_SCOPE_DENIED');
   const pair=headers.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('__Host-pan527-session='));
   const sessionId='session:'+createHash('sha256').update(pair).digest('hex');
@@ -96,7 +110,7 @@ export function createNativeModelConnectionV1(value){
   let checks=row.state?.checks??emptyChecks(),reason=row.state?'REFERENCE_SELECTED_NOT_INFERENCE':'NO_CONNECTION_SELECTED';
   if(!valid&&row.state){checks=Object.fromEntries(MODEL_CONNECTION_PHASES_V1.map(p=>[p,{...checks[p],state:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE':checks[p].state==='NOT_RUN'?'NOT_RUN':'STALE',reason:checks[p].state==='UNKNOWN_USAGE'?'UNKNOWN_USAGE_RETAINED':'IDENTITY_OR_SECRET_CHANGED'}]));reason='IDENTITY_OR_SECRET_CHANGED';}
   else if(valid){checks=Object.fromEntries(MODEL_CONNECTION_PHASES_V1.map(p=>[p,{...checks[p],...(checks[p].state==='PASS'&&!checkFresh(checks[p],d)?{state:'STALE',reason:'CHECK_EXPIRED'}:{})}]));}
-  const grant=row.state?.grant,fresh=valid&&grantFresh(a,t,grant,d),eligible=valid&&t.productGrant&&t.productGrant.expiresAtMs>Date.now()&&(t.pricing||t.summary.evidenceClass==='SYNTHETIC_ONLY'),offeredLimits=fresh?grant.limits:t?.productGrant?.limits,available=!!eligible&&capacity(a,t,d,offeredLimits);
+  const grant=row.state?.grant,fresh=valid&&grantFresh(a,t,grant,d),eligible=!task&&valid&&t.productGrant&&t.productGrant.expiresAtMs>Date.now()&&(t.pricing||t.summary.evidenceClass==='SYNTHETIC_ONLY'),offeredLimits=fresh?grant.limits:t?.productGrant?.limits,available=!!eligible&&capacity(a,t,d,offeredLimits);
   const held=row.state?.lastOperation?ledger(a,null,row.state.identityDigest).read(row.state.lastOperation):null;
   if(held&&held.state==='UNKNOWN_USAGE'){checks={...checks,INFERENCE:{state:'UNKNOWN_USAGE',checkedAtMs:checks.INFERENCE.checkedAtMs,identityDigest:row.state.identityDigest,reason:'UNKNOWN_USAGE_RETAINED'}};reason='UNKNOWN_USAGE_RETAINED';}
   // RUN103 additive closed disclosure: a retained full hold names its exact persisted
@@ -190,7 +204,14 @@ export function createNativeModelConnectionV1(value){
   const expiresAtMs=Math.min(Date.now()+30000,g.expiresAtMs,c.expiresAtMs),synthetic=t.summary.evidenceClass==='SYNTHETIC_ONLY';
   const base={schemaVersion:'pansphaira.workspace-model-feedback/offer/v1',purpose:'purpose:ui-view-proposal',payloadDigest:c.payloadDigest,identityDigest:row.state.identityDigest,ownerGrantDigest:hash(g),routeId:t.summary.routeId,provider:t.summary.provider,model:t.summary.model,evidenceClass:t.summary.evidenceClass,limits,currency:synthetic?'NONE':t.pricing.currency,pricingClass:synthetic?'CODE_OWNED_SYNTHETIC_ZERO_PRICE':'OWNER_BOUND_FIXED_PRICE',priceRevision:synthetic?null:t.pricing.revision,expiresAtMs},offer=freeze({...base,offerDigest:hash(base)});
   const policy=freeze({schemaVersion:'chimpmaera.model/model-access-policy/v1',routes:[{routeId:t.summary.routeId,provider:t.summary.provider,model:t.summary.model,protocol:t.summary.protocol,credentialHandle:t.summary.secretReference??'credential-handle:local-no-auth',allowedTenants:['tenant:'+a.p.tenantId],allowedPurposes:['purpose:ui-view-proposal'],optionalFields:[],attachmentMediaTypes:[]}],workloadIdentities:['workload:ui-view-assistant'],userIdentities:['user:workspace-personal-view'],maxBudget:{maxInputBytes:limits.maxInputBytes,maxOutputBytes:limits.maxOutputBytes,maxTokens:limits.maxTokens,maxCostMicros:limits.maxCostMicros,maxRequests:limits.maxRequests,timeoutMs:limits.maxTimeMs}});
-  for(const[k,v]of feedbackTickets)if(v.offer.expiresAtMs<=Date.now())feedbackTickets.delete(k);if(feedbackTickets.size>=128)fail('MODEL_CONNECTION_CAPACITY_DENIED');const ticket=Object.freeze({});feedbackTickets.set(ticket,{a,t,row,c,offer,policy,used:false});return {ticket,offer,policy};
+  for(const[k,v]of feedbackTickets)if(v.offer.expiresAtMs<=Date.now())feedbackTickets.delete(k);if(feedbackTickets.size>=128)fail('MODEL_CONNECTION_CAPACITY_DENIED');const ticket=Object.freeze({});feedbackTickets.set(ticket,{a,t,row,c,offer,policy,used:false});
+  if(!task)return {ticket,offer,policy};
+  // Native closure only: never serialize the reader or trust a browser assertion.
+  return {ticket,offer,policy,checkBeforeReserve(startHeaders){
+   const pending=feedbackTickets.get(ticket);
+   if(!pending||pending.used||busy.has(a.key))fail('MODEL_CONNECTION_TASK_CONSENT_DENIED');
+   feedbackCurrent(a,t,row,workspaceHeaders(startHeaders),offer);
+  }};
  }
  async function runFeedback(headers,ticket,confirmation,execute,verifyTask){
   headers=workspaceHeaders(headers);const r=feedbackTickets.get(ticket),c=exact(confirmation,['offerDigest','confirm']);if(!r||r.used||c.confirm!==true||c.offerDigest!==r.offer.offerDigest||typeof execute!=='function'||typeof verifyTask!=='function')fail('MODEL_CONNECTION_TASK_CONSENT_DENIED');const {a,t,row,offer,policy}=r;
@@ -332,9 +353,7 @@ async function runProposal(headers,ticket,confirmation,proposal){
 const owner=Object.freeze({read:projection,select,probe,consent,reconcile,close(){if(closed)return;closed=true;feedbackTickets.clear();compositionTickets.clear();proposalTickets.clear();for(const c of controllers)c.abort();controllers.clear();for(const l of ledgers.values())l.close();ledgers.clear();owned.delete(owner);}});owned.set(owner,{binding:sessions.binding,profiles,attachScopedRoute,attachReference,prepareFeedback,runFeedback,prepareCompositionFeedback,runCompositionFeedback,prepareProposal,runProposal,proposalSession(headers){const a=principal(headers);return Object.freeze({principal:a.p,sessionId:a.sessionId});}});return owner;
 }
 export function attachSyntheticModelReferenceV1(owner,reference){const native=owned.get(owner);if(!native)fail('MODEL_CONNECTION_OWNER_DENIED');native.attachReference(reference);}
-export function attachOwnerScopedRouteV1(owner,root,subjectId,digest){
- const native=owned.get(owner);if(!native)fail('MODEL_CONNECTION_OWNER_DENIED');
- const identity=native.binding;
+function readLocalAssignment(identity,root,subjectId,digest){
  const deny=()=>{throw Error('BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED');};
  if(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest))deny();
  const file=join(root,'workspace-model-route-owner-v1.json');
@@ -345,8 +364,29 @@ export function attachOwnerScopedRouteV1(owner,root,subjectId,digest){
  // The caller pins bytes, not authority. Reject rather than discard a supplied grant.
  if(m.productGrant!==null||m.pricing!==null)deny();
  const metadata=validateModelConnectionSummaryV1(m.summary);
+ return {metadata,port:m.port,stillAssigned:()=>{try{read();return Date.now()<m.expiresAtMs;}catch{return false;}}};
+}
+// An in-process owner supplies its own scope, target and task-only grant. Never
+// derive authority from the selection manifest, the browser or a probe consent.
+function invoiceTaskRoute(identity,value){
+ const {root,subjectId,digest,readOwner}=exact(value,['root','subjectId','digest','readOwner']);
+ const deny=()=>fail('BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED');
+ if(typeof readOwner!=='function'||subjectId!=='owner:local-demo')deny();
+ const route=readLocalAssignment(identity,root,subjectId,digest);
+ const owner=exact(readOwner(),['tenantId','instanceId','generation','subjectId','manifestDigest','connection']);
+ if(owner.tenantId!==identity.tenantId||owner.instanceId!==identity.instanceId||owner.generation!==identity.generation||owner.subjectId!==subjectId||owner.manifestDigest!==digest)deny();
+ const connection=structuredClone(owner.connection),grant=connection?.productGrant;
+ if(!grant||grant.allowedPurposes?.length!==1||grant.allowedPurposes[0]!=='purpose:ui-view-proposal'||
+    !route.metadata.selectable||canonicalJson(connection.summary)!==canonicalJson(route.metadata)||
+    connection.target?.localOnly!==true||connection.target.origin!=='http://127.0.0.1:'+route.port||
+    (route.metadata.evidenceClass==='SYNTHETIC_ONLY'?connection.pricing!==null:!connection.pricing))deny();
+ const pin=hash(owner);
+ return {subjectId,connection,stillAssigned(){try{return route.stillAssigned()&&hash(readOwner())===pin;}catch{return false;}}};
+}
+export function attachOwnerScopedRouteV1(owner,root,subjectId,digest){
+ const native=owned.get(owner);if(!native)fail('MODEL_CONNECTION_OWNER_DENIED');
+ const {metadata,stillAssigned}=readLocalAssignment(native.binding,root,subjectId,digest);
  const summary=validateModelConnectionSummaryV1({...metadata,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
- const stillAssigned=()=>{try{read();return Date.now()<m.expiresAtMs;}catch{return false;}};
  native.attachScopedRoute(summary,subjectId,digest,stillAssigned);
 }
 export const isNativeModelConnectionV1=(owner,binding)=>owned.has(owner)&&canonicalJson(owned.get(owner).binding)===canonicalJson(binding);

@@ -42,6 +42,53 @@ test('605 demo invoice needs a private matching binding and the actual authentic
   unlinkSync(file);await f.restart();assert.equal((await read(binding.subjectId)).status,503);
  }finally{await f.close();}
 });
+test('548 scoped invoice task requires a separate native grant and live assignment for this owner',async()=>{
+ const {writeFileSync,unlinkSync}=await import('node:fs');
+ const {createHash}=await import('node:crypto');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ const f=await bootstrapFixture562(),base='/t/tenant-a/workspace/model-connection';
+ try{
+  const {binding,file}=await prepareDemoInvoice562(f.options);
+  writeFileSync(file,JSON.stringify(binding),{mode:0o600,flag:'wx'});
+  const {tenantId,instanceId,generation,subjectId}=binding,port=65534;
+  const connection=connectionOptions565({origin:'http://127.0.0.1:'+port},null);
+  Object.assign(connection.summary,{authMethod:'NONE_LOCAL',secretReference:null});
+  connection.productGrant.allowedPurposes=['purpose:ui-view-proposal'];
+  const assignment={schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId,purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port,summary:connection.summary,pricing:null,productGrant:null};
+  const bytes=JSON.stringify(assignment),manifest=join(f.root,'workspace-model-route-owner-v1.json');
+  writeFileSync(manifest,bytes,{mode:0o600,flag:'wx'});
+  const digest=createHash('sha256').update(bytes).digest('hex');
+  f.options.modelRouteDigest=digest;
+  const scope={tenantId,instanceId,generation,subjectId,manifestDigest:digest,connection};
+  f.options.viewTaskOwner=()=>scope;
+  await f.restart();
+  const headers=subjectId=>{const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role:'reader',expiresAtMs:Date.now()+60000});return {origin:f.tls.origin,cookie,'x-pan565-session':'session:'+createHash('sha256').update(cookie).digest('hex')};};
+  const own=headers(subjectId),other=headers('reader:other');
+  const html=await f.request('/t/tenant-a/workspace',own);
+  assert.equal(html.status,200);assert.match(html.body,/data-owner-agent-runs="true"/);
+  const read=await f.request(base,own),model=JSON.parse(read.body);assert.equal(read.status,200,model.error);
+  assert.deepEqual(model.connections,[connection.summary]);assert.equal(model.selectedConnectionId,null);
+  assert.equal(model.readyForInference,false);assert.equal(model.consent,'NOT_GRANTED');
+  assert.equal((await f.request(base,other)).status,403);
+  const start=await f.request(base+'/select',own,'POST',{schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:connection.summary.connectionId});
+  assert.equal(start.status,200);assert.equal(JSON.parse((await f.request(base,own)).body).inferenceOffer,null);
+  unlinkSync(manifest);assert.equal((await f.request(base,own)).status,403);
+  writeFileSync(manifest,bytes,{mode:0o600,flag:'wx'});
+  for(const delta of [{subjectId:'reader:other'},{tenantId:'tenant-b'},{instanceId:'other'},{generation:generation+1},{manifestDigest:'0'.repeat(64)},
+   {connection:{...connection,productGrant:null}},{connection:{...connection,productGrant:{...connection.productGrant,allowedPurposes:['purpose:ui-connection-probe']}}},
+   {connection:{...connection,target:{...connection.target,origin:'http://127.0.0.1:65533'}}},
+   {connection:{...connection,summary:{...connection.summary,model:'model:different'}}}]){
+   f.options.viewTaskOwner=()=>({...scope,...delta});await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  }
+  f.options.viewTaskOwner=scope;
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  f.options.viewTaskOwner=()=>scope;delete f.options.modelRouteDigest;
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  f.options.modelRouteDigest=digest;unlinkSync(file);
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+ }finally{await f.close();}
+});
 test('565 owner registers an externally supplied scoped route without authorizing use',async()=>{
  const {writeFileSync,unlinkSync}=await import('node:fs');const {createHash}=await import('node:crypto');
  const {connectionOptions565}=await import('../pan565/native-fixture.mjs');const sha=b=>createHash('sha256').update(b).digest('hex');

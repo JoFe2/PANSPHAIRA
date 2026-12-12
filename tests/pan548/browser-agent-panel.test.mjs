@@ -69,7 +69,48 @@ async function confirm(f){await f.page.locator(view).getByRole('button',{name:'G
 // same-origin protocol peer stays the only model-speaking party — no fake
 // native response, no polling), and maxTimeMs raises only this fixture's own
 // already-closed grant limit for the held-window test. Nothing else changes.
-async function connectedFixture({taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
+// Real first-owner entry with an in-process task owner, not a CLI-provided grant.
+async function invoiceTaskFixture(connection){
+ const {bootstrapFixture562,prepareDemoInvoice562}=await import('../pan562/bootstrap-fixture.mjs');
+ const {execFileSync}=await import('node:child_process');
+ const f=await bootstrapFixture562({sessionTtlMs:180000});let browser;
+ const close=async()=>{try{await browser?.close();}finally{await f.close();}};
+ try{
+  const {binding,file,native}=await prepareDemoInvoice562(f.options);
+  writeFileSync(file,JSON.stringify(binding),{mode:0o600,flag:'wx'});
+  const {tenantId,instanceId,generation,subjectId}=binding,port=Number(new URL(connection.target.origin).port);
+  const assignment={schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId,purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port,summary:connection.summary,pricing:null,productGrant:null};
+  const bytes=JSON.stringify(assignment),manifestDigest=hash(bytes);
+  writeFileSync(join(f.root,'workspace-model-route-owner-v1.json'),bytes,{mode:0o600,flag:'wx'});
+  const provision={tenantId,instanceId,generation,subjectId,manifestDigest,connection};let owner=provision;
+  f.options.modelRouteDigest=manifestDigest;f.options.viewTaskOwner=()=>owner;await f.restart();
+  const home=join(f.root,'isolated-browser-home'),nss=join(home,'.pki/nssdb');mkdirSync(nss,{recursive:true,mode:0o700});
+  execFileSync(process.env.PAN527_CERTUTIL,['-N','--empty-password','-d','sql:'+nss],{stdio:'ignore'});
+  execFileSync(process.env.PAN527_CERTUTIL,['-A','-d','sql:'+nss,'-n','invoice-bootstrap','-t','CT,C,C','-i',f.tls.options.tls.certPath],{stdio:'ignore'});
+  const {chromium}=await import(process.env.PAN527_BROWSER_MODULE);
+  browser=await chromium.launch({headless:true,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});
+  const page=await browser.newPage({ignoreHTTPSErrors:false,viewport:{width:1440,height:960}});page.setDefaultTimeout(9000);
+  await page.route('**/*',route=>new URL(route.request().url()).origin===f.tls.origin?route.continue():route.abort());
+  const errors=[],requests=[],responses=[],pending=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.includes('/workspace/agent-run/'))requests.push({path,method:r.method()});});
+  page.on('response',r=>{const path=new URL(r.url()).pathname;if(!path.includes('/workspace/agent-run/')||path.endsWith('.js'))return;
+   const entry={path,status:r.status(),method:r.request().method()};responses.push(entry);pending.push(r.json().then(v=>{entry.value=v;},()=>{}));});
+  const grant=f.app.issueFirst();await page.goto(f.tls.origin+f.app.browserPath);
+  await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();
+  await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);
+  await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+  await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  return {page,tls:{origin:f.tls.origin,gateway:f.app.gateway},native,close,errors,requests,responses,flushResponses:()=>Promise.all(pending),revoke(){owner=null;},restore(){owner=provision;},runRows(){
+   const dir=join(f.app.productRoot,'native-ui-runs');return readdirSync(dir).filter(n=>n.startsWith('ui-view-run-')).flatMap(n=>{
+    const db=new DatabaseSync(join(dir,n,'resource-budget.sqlite'),{readOnly:true});
+    try{return db.prepare('SELECT operation_id,state,runtime_units FROM reservations').all().map(row=>({...row}));}finally{db.close();}
+   });
+  }};
+ }catch(error){await close();throw error;}
+}
+async function connectedFixture({invoiceTask=false,taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
  const privateRoot=mkdtempSync(join(tmpdir(),'pan548-browser-native-owner-'));
  const credentialFile=join(privateRoot,'existing-local-test-secret');
  writeFileSync(credentialFile,syntheticCredential565,{mode:0o600});
@@ -83,7 +124,7 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
    const body=bytes?JSON.parse(bytes):null;
    observations.push({method:req.method,credentialPresent:typeof req.headers.authorization==='string',credentialDigest:typeof req.headers.authorization==='string'?hash(req.headers.authorization.slice('Bearer '.length)):null,body});
    // RUN109: the local protocol peer answers only the CURRENT fixture-generated synthetic bearer bytes, exactly like the accepted565 peer; the observation records only the DIGEST, never credential bytes. Without rotation every accepted journey presents syntheticCredential565 and behaves byte-identically.
-   if(req.headers.authorization!=='Bearer '+expectedCredential){res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"minimized-auth-failure"}');return;}
+   if(invoiceTask?!!req.headers.authorization:req.headers.authorization!=='Bearer '+expectedCredential){res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"minimized-auth-failure"}');return;}
    res.writeHead(200,{'content-type':'application/json'});
    if(req.method==='GET'){res.end(JSON.stringify({data:[{id:'model:synthetic-v1'}]}));return;}
    posts++;
@@ -115,7 +156,11 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
  if(taskPurpose)options.productGrant.allowedPurposes=['purpose:ui-connection-probe','purpose:ui-view-proposal'];
  // RUN105 (default OFF): the same local peer behind an externally priced owner-bound reference — the only honest way to show a NON-reconcilable retained hold: settlement stays with the qualified owner usage reader, never a fake browser zero-price.
  if(ownerBoundPriced){options.summary.evidenceClass='OWNER_BOUND_NOT_QUALIFIED';options.summary.provider='provider:local-owner-test';options.pricing={currency:'EUR',revision:1,inputMicrosPerMillionTokens:0,outputMicrosPerMillionTokens:0};}
- try{f=await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
+ if(invoiceTask){
+  options.credentialFile=null;Object.assign(options.summary,{authMethod:'NONE_LOCAL',secretReference:null});
+  options.productGrant.allowedPurposes=['purpose:ui-view-proposal'];
+ }
+ try{f=invoiceTask?await invoiceTaskFixture(options):await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
  catch(error){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));rmSync(privateRoot,{recursive:true,force:true});throw error;}
  const nativeNetwork=[];
  f.tls.gateway.server.prependListener('request',(request,response)=>{if(!request.url.includes('/workspace/agent-run/'))return;const entry={path:request.url,method:request.method,receivedAt:Date.now()};nativeNetwork.push(entry);response.once('finish',()=>{entry.finishedAt=Date.now();entry.status=response.statusCode;});response.once('close',()=>{entry.closedAt=Date.now();});});
@@ -273,6 +318,110 @@ async function runReadJourneyV162(f,name,expectedPhase,expectedFacts){
  const meta={expectedPhase,actualState:await page.locator(root).getAttribute('data-state'),actualRun:await page.locator(root).getAttribute('data-run'),phaseNoticeText:statusEvidence.text,scopeText:await page.locator(root+' [data-agent-scope]').innerText(),explanationText:await page.locator(root+' [data-agent-explanation]').innerText(),lastGenuineNativeReadDTO:lastRead?{runId:lastRead.runId,phase:lastRead.phase,requestDigest:lastRead.requestDigest,sourceDigest:lastRead.sourceDigest,sourceRevisions:lastRead.sourceRevisions,budget:lastRead.budget}:null,expectedFacts,keyboardRoute:{summaryFocused:true,tabReachedIndependentRead:true,returnedToSummary:true,summaryKeyboardFocusVisible},disclosureObservedAtEntry,disclosureNote:'recorded at journey entry before this helper touched open; the host state() helper already called showAgentTechnicalUI beforehand, so no fabricated native-open expectation is asserted',wheelScrollWheels:wheels,rows:{desktop:desktopRows,viewport390:rows390,zoom200:rowsZoom},boundRowViewportEvidence:{desktop:desktopRowEvidence,viewport390:viewport390RowEvidence},evidenceNote:'per-cell hit-tested rectangles after deliberate wheel/scroll reach; readable chunk must cover the whole cell or the complete visible scrollport for longer values; per-row viewport screenshots are bound to the measured rectangles at the same scroll position within 1px; scrollport clip is intended scrolling, header/composer are panel-mounted siblings outside the scrollport',controlledLocalHTTPNotLLM:true,actualModelPosts:f.posts(),pins:Object.fromEntries(['src/pan565/native-model-connection.mjs','src/pan565/connection-transport.mjs','src/pan543/profile-store.mjs','src/pan575/broker-tool-feedback.mjs','packages/contracts/src/workspace-model-connection-v1.ts','packages/browser-workspace/src/workspace-agent-panel-v1.ts','packages/browser-workspace/src/workspace-agent-panel-v1.css'].map(p=>[p,hash(readFileSync(p))]))};
  writeFileSync(join(evidence(),name+'.journey.json'),JSON.stringify(meta,null,2)+'\n');
 }
+async function checkedInvoicePlan(f){
+  const a=f.page;await a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  await selectConnectedView(f);await connect(f);await a.locator('#pan548-agent-intent').fill('Karte kleiner');
+  const p=await boundPlan(f);await a.locator('#pan548-agent-inference-consent').check();
+  return p;
+}
+test('K1 embedded bootstrap: withdrawal after planning but before start consumes no agent budget',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true});
+ try{
+  const a=f.page;await checkedInvoicePlan(f);
+  f.revoke();
+  const [response]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/agent-run/start')),
+   a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click()]);
+  assert.equal(f.posts(),0);assert.deepEqual(f.runRows(),[]);assert.equal(response.status(),403);
+  assert.equal(count(f,'start'),1);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+ }finally{await f.close();}
+});
+test('K1 embedded bootstrap: identical reassignment after observed withdrawal cannot reactivate a held run',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
+ try{
+  const a=f.page,p=await checkedInvoicePlan(f);
+  const result=a.waitForResponse(r=>r.url().endsWith('/agent-run/start'));
+  await a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click();
+  await Promise.race([f.peerHeld,new Promise((_,no)=>AbortSignal.timeout(8000).addEventListener('abort',()=>no(Error('K1_PEER_NOT_CONTACTED')),{once:true}))]);
+  f.revoke();
+  const [check]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/workspace/model-connection')&&r.request().method()==='GET'),a.locator('#pan565-read').click()]);
+  assert.equal(check.status(),403);f.restore();f.releasePeer();
+  const response=await result;assert.equal(response.status(),200);const denied=await response.json();
+  assert.equal(f.posts(),1);assert.equal(denied.phase,'OUTCOME_UNCONFIRMED');assert.equal(denied.proposal,null);
+  assert.deepEqual(f.runRows(),[{operation_id:p.runId,state:'UNKNOWN_USAGE',runtime_units:3}]);
+  assert.equal(count(f,'start'),1);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+ }finally{f.releasePeer();await f.close();}
+});
+test('K1 embedded bootstrap: withdrawal at the first response blocks tools and redispatch, preserves invoice-only history',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
+ try{
+  const a=f.page,p=await checkedInvoicePlan(f);
+  await a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click();
+  await Promise.race([f.peerHeld,new Promise((_,no)=>AbortSignal.timeout(8000).addEventListener('abort',()=>no(Error('K1_PEER_NOT_CONTACTED')),{once:true}))]);
+  await a.reload();await state(f,'RUNNING');await f.flushResponses();
+  const latest=()=>f.responses.filter(r=>r.path.endsWith('/agent-run/read')&&r.status===200).at(-1).value;
+  assert.equal(latest().runId,p.runId);assert.deepEqual(latest().sourceRevisions,{erv:f.native.revision});
+  await a.setViewportSize({width:390,height:844});await showAgentTechnicalUI(a);
+  const progress=a.locator(root+' .agent-technical-details>dl dd').filter({hasText:'Aktuell beobachtet: der nativ gebundene Lauf'});
+  await progress.evaluate(el=>el.scrollIntoView({block:'center'}));
+  assert.ok(await progress.evaluate(el=>{const box=el.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;}));
+  await a.screenshot({path:join(evidence(),'k1-embedded-running-390.png')});
+  f.revoke();
+  const [during]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/agent-run/read')),
+   a.locator(root).getByRole('button',{name:'Laufstatus unabhängig nativ lesen',exact:true}).click()]);
+  const snapshot=await during.json();assert.equal(snapshot.runId,p.runId);assert.equal(snapshot.phase,'OUTCOME_UNCONFIRMED');
+  assert.equal(snapshot.proposal,null);assert.equal(snapshot.budget.reservations,1);assert.equal(f.posts(),1);
+  await state(f,'OUTCOME_UNCONFIRMED');f.releasePeer();
+  await a.locator(root).getByRole('button',{name:'Laufstatus unabhängig nativ lesen',exact:true}).click();
+  await state(f,'OUTCOME_UNCONFIRMED');await f.flushResponses();
+  const denied=latest();assert.equal(denied.runId,p.runId);assert.equal(denied.sourceDigest,p.sourceDigest);
+  assert.deepEqual(denied.sourceRevisions,p.sourceRevisions);assert.equal(denied.proposal,null);
+  assert.equal(denied.personalViewPersistenceProduced,false);assert.equal(denied.businessEffectProduced,false);
+  assert.equal(denied.budget.reservations,1);assert.equal(f.posts(),1);assert.equal(count(f,'start'),1);
+  assert.equal(await a.locator(view).getAttribute('data-revision'),'0');assert.deepEqual(f.errors,[]);
+ }finally{f.releasePeer();await f.close();}
+});
+test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two tools, reload before Undo, same run; NOT LLM',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true});
+ try{
+  const a=f.page,readView=()=>a.waitForResponse(r=>r.url().endsWith('/workspace/module-view')&&r.request().method()==='GET'&&r.status()===200);
+  const size=v=>v.view.instances.find(i=>i.instanceId==='invoice-value').size;
+  const [first,erv]=await Promise.all([readView(),a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  const original=await first.json();assert.equal((await erv.json()).invoiceId,f.native.invoiceId);
+  assert.deepEqual([original.revision,size(original)],[0,'regular']);
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  await selectConnectedView(f);await connect(f);
+  await a.locator('#pan548-agent-intent').fill('Karte kleiner');
+  const plan=await boundPlan(f);assert.deepEqual(plan.sourceRevisions,{erv:f.native.revision});assert.equal(plan.selectedInstanceId,'invoice-value');
+  const {validateWorkspaceAgentPlanV1}=await import('../../dist/packages/contracts/src/workspace-agent-run-v1.js');
+  const context={binding:plan.binding,lease:{expiresAtMs:plan.expiresAtMs},selection:{rowId:plan.selectedInstanceId}};
+  assert.throws(()=>validateWorkspaceAgentPlanV1(plan,context),/WORKSPACE_AGENT_DTO_DENIED/);
+  assert.throws(()=>validateWorkspaceAgentPlanV1({...plan,sourceRevisions:{...plan.sourceRevisions,human:0}},context,true),/WORKSPACE_AGENT_DTO_DENIED/);
+  const consent=a.locator('#pan548-agent-inference-consent'),start=a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true});
+  assert.equal(await consent.isChecked(),false);assert.equal(await start.isDisabled(),true);assert.equal(f.posts(),0);
+  await consent.check();await start.click();await state(f,'RESULT_READY');await f.flushResponses();
+  const result=f.responses.find(r=>r.path.endsWith('/agent-run/start')).value;
+  assert.equal(result.runId,plan.runId);assert.equal(result.sourceDigest,plan.sourceDigest);assert.equal(result.realModelAcceptance,false);
+  assert.equal(result.personalViewPersistenceProduced,false);assert.equal(result.businessEffectProduced,false);
+  const posts=f.observations.filter(r=>r.method==='POST');assert.equal(posts.length,2);
+  assert.deepEqual(posts[1].body.messages.map(m=>m.role),['user','assistant','tool','tool']);
+  const calls=posts[1].body.messages[1].tool_calls;assert.deepEqual(calls.map(c=>c.function.name),[...wireNamesPeer548]);
+  assert.deepEqual(posts[1].body.messages.slice(2).map(m=>m.tool_call_id),calls.map(c=>c.id));
+  assert.ok(f.observations.every(o=>!o.credentialPresent));
+  await preview(f);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+  await a.locator(view).screenshot({path:join(evidence(),'k1-embedded-preview.png')});
+  await confirm(f);const [read]=await Promise.all([readView(),a.reload()]);const saved=await read.json();
+  assert.deepEqual([saved.independentNativeRead,saved.revision,size(saved)],[true,1,'compact']);
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-revision="1"] [data-instance="invoice-value"][data-size="compact"]').waitFor();
+  await a.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();
+  await a.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();
+  const [readUndo]=await Promise.all([readView(),confirm(f)]),restored=await readUndo.json();
+  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored),restored.viewDigest],[true,2,'regular',original.viewDigest]);
+  await a.reload();await state(f,'RESULT_READY');assert.equal(await a.locator(root).getAttribute('data-run'),plan.runId);
+  assert.equal(count(f,'start'),1);assert.equal(f.posts(),2);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(evidence(),'k1-embedded.json'),JSON.stringify({runId:result.runId,sourceDigest:result.sourceDigest,sourceRevisions:result.sourceRevisions,realModelAcceptance:false,toolCalls:calls.map(c=>c.function.name),view:[original,saved,restored].map(v=>({revision:v.revision,size:size(v),digest:v.viewDigest}))}));
+ }finally{await f.close();}
+});
 test('DUI09 internal connected browser native565 dynamic selection -> exact unchecked purpose/payload offer -> once-only actual HTTP/two native tools -> separate546 preview/CAS/read/Undo/reload; NOT LLM',async()=>{
  const f=await connectedFixture({compactProposal:true});try{
   const before=f.business();await open(f);await selectConnectedView(f);await connect(f);
