@@ -635,6 +635,49 @@ for(const [action,first,next] of [
   }finally{release.resolve();}
  }));
 
+for(const stage of ['prepared','pending','loading'])test(`595 peer revocation retires a ${stage} invoice checkpoint without replay`,()=>
+ withRegularInvoiceSurfaces(async({a,f,target,count})=>{
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  const path=op=>'/t/tenant-a/workspace/context-projection/'+op;
+  const button=(page,name)=>page.getByRole('button',{name,exact:true});
+  const panel=a.locator('.workspace-context-projection'),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const include=button(a,'Fixierte Requestbytes lokal prüfen'),prepare=button(a,'Main-Vertragssnapshot fixieren');
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  const delayed=stage!=='prepared',cold=stage==='loading';
+  await a.route('**'+path(cold?'snapshot':'prepare'),async route=>{
+   try{
+    const response=await forward549(f,route);assert.equal(response.status,200);assert.equal(response.tlsAuthorized,true);
+    held.resolve({request:route.request(),turn:JSON.parse(response.body)});if(delayed)await release.promise;
+    await route.fulfill({status:200,body:response.body,contentType:'application/json'});
+   }catch(error){held.reject(error);await route.abort();}
+  },{times:1});
+  try{
+   await prepare.click();
+   const {setTimeout:delay}=await import('node:timers/promises');
+   const {request,turn}=await Promise.race([held.promise,delay(5000,null,{ref:false}).then(()=>{throw Error('Missing native response');})]);
+   assert.equal(JSON.parse(turn.snapshotBytes).constraints.noSend,true);if(!cold)assert.equal(turn.model,'NOT_RUN');
+   if(!delayed){await a.locator('.workspace-context-projection[data-state="PREPARED"]').waitFor();assert.ok(await include.isEnabled());assert.equal(await panel.getAttribute('data-snapshot-digest'),turn.snapshotDigest);}
+   await text.fill('Mein neuer Entwurf');await text.focus();
+   const [r]=await Promise.all([target.waitForResponse(r=>new URL(r.url()).pathname===path('revoke')),button(target,'Kontextprojektion entziehen').click()]);
+   assert.equal(r.status(),200);const receipt=await r.json();assert.equal(receipt.revoked,true);assert.equal(receipt.cachedProjectionBytesRetained,0);assert.equal(receipt.model,'NOT_RUN');
+   await target.locator('.workspace-context-projection[data-state="PRIVACY_REVOKED"]').waitFor();
+   await a.getByRole('region',{name:'Taskverlauf'}).getByText(/LIVE erneut laden/).waitFor({state:'attached'});
+   if(delayed){const returned=a.waitForResponse(r=>r.request()===request);release.resolve();assert.equal(await (await returned).finished(),null);await a.waitForTimeout(500);}
+   assert.equal(await panel.getAttribute('data-snapshot-digest'),'','Revoked invoice snapshot must not be usable in the other window');
+   assert.ok(await include.isDisabled());assert.ok(await prepare.isDisabled());assert.equal(await text.inputValue(),'Mein neuer Entwurf');assert.ok(await text.evaluate(el=>document.activeElement===el));
+   assert.equal(f.requests.filter(r=>r.path===path('prepare')).length,cold?0:1);
+   const [reset]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname===path('session')||new URL(r.url()).pathname===path('snapshot')&&r.status()!==200),button(a,'Neue lokale Vertragsession').click()]);
+   assert.equal(new URL(reset.url()).pathname,path('session'),'The explicit session action must work after revocation');
+   assert.equal(reset.status(),200);const resumed=await reset.json();assert.equal(resumed.oldProjectionBytesRetained,0);assert.equal(resumed.modelProviderCreated,false);
+   await a.locator('.workspace-context-projection[data-state="READY"]').waitFor();assert.ok(await include.isDisabled());
+   const [fresh]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname===path('prepare')),prepare.click()]);
+   assert.equal(fresh.status(),200);const next=await fresh.json();if(!cold)assert.notEqual(next.requestId,turn.requestId);assert.notEqual(next.snapshotDigest,turn.snapshotDigest);
+   assert.equal(JSON.parse(next.snapshotBytes).privacyEpoch,resumed.privacyEpoch);assert.equal(JSON.parse(next.promptBytes).modelDispatch,false);
+   await a.locator('.workspace-context-projection[data-state="PREPARED"]').waitFor();assert.ok(await include.isEnabled());
+   assert.equal(f.requests.filter(r=>r.path===path('request')||r.path.includes('/agent-run/')).length,0);assert.equal(count(),0);assert.deepEqual(f.errors,[]);
+  }finally{release.resolve();}
+ }));
+
 test('595 regular confirmed invoice and reversible personal card share the same local no-send context',()=>
  withRegularInvoiceSurfaces(async({a,f,native,button,count,target,id,targets,choose,feedback,prepare})=>{
   const press=label=>a.getByRole('button',{name:label,exact:true}).click(),text=a.getByLabel('Finaler Auftragstext',{exact:true});
