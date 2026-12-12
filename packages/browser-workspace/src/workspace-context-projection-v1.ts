@@ -38,7 +38,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const actions=document.createElement('div');actions.className='context-projection-actions';const button=(label:string)=>{const b=text('button',label)as HTMLButtonElement;b.type='button';actions.append(b);return b;};
  const prepare=button('Main-Vertragssnapshot fixieren'),rules=o.rulesVertical===true?button('Beide Kurzaktionen im lokalen Kontext fixieren'):null,include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),small=button('Minimierte Spezialistenprojektion lesen'),read=button('Abschluss und Delta unabhängig lesen'),proof=button('Zielbeleg unabhängig auflösen'),stop=button('Lokalen Checkpoint anhalten'),revoke=button('Kontextprojektion entziehen'),session=button('Neue lokale Vertragsession');
  const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions,status);o.container.append(root);
- let generation=0,busy=false,closed=false,prepared:Record<string,unknown>|null=null,lastSnapshot:Record<string,unknown>|null=null,phase='READY',requestPhase='READY',cursor=0,previous:string|null=null,privacyRevoked=false;let retentionTimer:ReturnType<typeof setTimeout>|null=null;
+ let generation=0,busy=false,closed=false,prepared:Record<string,unknown>|null=null,lastSnapshot:Record<string,unknown>|null=null,phase='READY',requestPhase='READY',cursor=0,previous:string|null=null,privacyRevoked=false,peerInvalidated=false;let retentionTimer:ReturnType<typeof setTimeout>|null=null;
  const live=()=>!closed&&!o.signal.aborted&&root.isConnected;
  const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul');
  mode.setAttribute('aria-live','polite');
@@ -47,7 +47,13 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  let scope='',loading=false,pendingHistory=0;
  const channelName='pan.workspace.native-privacy-revoke-confirmed/v1:'+o.base,bus=new BroadcastChannel(channelName);
  const fence=createRecorderFence(bus,()=>{
-  const pending=pendingHistory,selected=sequences.value;resetReader();
+  const pending=pendingHistory,selected=sequences.value;
+  // The peer notice can invalidate local bytes, not certify a native decision.
+  // Keep history navigation separate: each explicit read checks its own scope.
+  if(live()&&!privacyRevoked){
+   generation++;busy=false;peerInvalidated=true;clearCached();
+   say('PEER_CONTEXT_INVALIDATED','Kontext in einem anderen Fenster geändert. Lokaler Checkpoint verworfen. Für einen neuen Checkpoint eine neue lokale Vertragsession öffnen.');
+  }else resetReader();
   // Retain at most the numeric navigation target, never its old kind, digest or scope.
   if(selected&&!pending){const option=text('option','#'+selected) as HTMLOptionElement;option.value=selected;sequences.append(option);readerFrame();}
   mode.textContent=(pending?`HISTORIE · Sequenz ${pending}: `:'')+'Quelle nicht mehr gültig. LIVE erneut laden.';
@@ -147,11 +153,21 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  // A timeline selection navigates history; it is not an edit to a dirty preview.
  sequences.addEventListener('input',event=>event.stopPropagation(),{signal:o.signal});
  function say(state:string,message:string){if(!live())return;phase=state;root.dataset.state=state;status.textContent=message;frame();}
- function frame(){if(!live())return;const current=o.context.current();prepare.disabled=busy||privacyRevoked||!current||prepared!==null&&requestPhase!=='RESULT_CHECKED';if(rules)rules.disabled=prepare.disabled;include.disabled=busy||!prepared||requestPhase!=='PREPARED';check.disabled=busy||!prepared||requestPhase!=='INCLUDED_IN_PROMPT';small.disabled=busy||privacyRevoked||!current;read.disabled=busy||privacyRevoked;proof.disabled=busy||privacyRevoked||!lastSnapshot;correct.disabled=busy||privacyRevoked||!current?.primaryObject;location.disabled=correct.disabled;stop.disabled=false;revoke.disabled=privacyRevoked;session.disabled=busy||!current;}
+ function frame(){
+  if(!live())return;
+  const current=o.context.current(),blocked=busy||privacyRevoked||peerInvalidated;
+  prepare.disabled=blocked||!current||prepared!==null&&requestPhase!=='RESULT_CHECKED';
+  if(rules)rules.disabled=prepare.disabled;
+  include.disabled=blocked||!prepared||requestPhase!=='PREPARED';
+  check.disabled=blocked||!prepared||requestPhase!=='INCLUDED_IN_PROMPT';
+  small.disabled=blocked||!current;read.disabled=blocked;proof.disabled=blocked||!lastSnapshot;
+  correct.disabled=blocked||!current?.primaryObject;location.disabled=correct.disabled;
+  stop.disabled=false;revoke.disabled=privacyRevoked;session.disabled=busy||!current;
+ }
  function summarize(v:Record<string,unknown>){if(!live())return;const snapshot=typeof v.snapshotBytes==='string'?contextProjectionRecordV1(JSON.parse(v.snapshotBytes)):v,head=contextProjectionRecordV1(snapshot.streamHead),tasks=Array.isArray(snapshot.tasks)?snapshot.tasks.map(contextProjectionRecordV1):[];summary.textContent='Snapshot '+String(v.snapshotDigest??'')+' · Stream '+String(head.seq)+' · '+tasks.length+' Tasks · '+tasks.filter(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state))).length+' UNKNOWN/entzogen · No-send aktiv · kein Modelllauf.';root.dataset.snapshotDigest=String(v.snapshotDigest??'');root.dataset.streamHead=String(head.seq);}
  const verification=()=>{const c=o.context.current();if(!c)throw Error('CONTEXT_UI_NATIVE_CONTEXT_REQUIRED');return {schemaVersion:'pansphaira.workspace-context/verify/v1',tabId:c.binding.tabId,contextHandle:c.contextHandle};};
  async function act(fn:(n:number)=>Promise<void>){if(!live()||busy)return;const n=++generation,focused=document.activeElement;busy=true;frame();try{await fn(n);}catch{if(live()&&n===generation)say('OUTCOME_UNCONFIRMED','Checkpoint nicht vollständig bestätigt. Fixierte Bytes nicht verändern, keinen automatischen Retry oder Modellstart; gezielt unabhängig lesen oder entziehen.');}finally{if(live()&&generation===n){busy=false;frame();if(generation===n&&document.activeElement===document.body&&focused instanceof HTMLButtonElement&&root.contains(focused)){const next=!focused.disabled?focused:requestPhase==='PREPARED'?include:requestPhase==='INCLUDED_IN_PROMPT'?check:prepare;if(!next.disabled)next.focus();}}}}
- const matches=(n:number)=>live()&&generation===n&&!privacyRevoked;
+ const matches=(n:number)=>live()&&generation===n&&!privacyRevoked&&!peerInvalidated;
  const project=(n:number,operation:string,payload:unknown)=>o.context.contextProjectionTransportV1(operation,payload,()=>matches(n));
  function adoptPrepared(v:Record<string,unknown>){if(!Number.isSafeInteger(v.expiresAtMs)||Number(v.expiresAtMs)<=Date.now())throw Error('CONTEXT_UI_RETENTION_DENIED');prepared=v;if(retentionTimer!==null)clearTimeout(retentionTimer);retentionTimer=setTimeout(()=>{if(live()&&prepared===v){generation++;busy=false;clearCached();say('RETENTION_EXPIRED','Native Lease/Retention abgelaufen. Lokale Snapshot-/Promptbytes gelöscht; kein Retry oder Modelllauf.');}},Number(v.expiresAtMs)-Date.now());requestPhase='PREPARED';root.dataset.checkpointPhase=requestPhase;lastSnapshot=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));summarize(v);}
  rules?.addEventListener('click',()=>{void act(async n=>{
@@ -177,7 +193,17 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  function clearCached(){resetReader();if(retentionTimer!==null){clearTimeout(retentionTimer);retentionTimer=null;}requestPhase='READY';root.dataset.checkpointPhase=requestPhase;prepared=null;lastSnapshot=null;previous=null;root.dataset.snapshotDigest='';root.dataset.streamHead='';root.dataset.rulesProfile='';summary.textContent='Lokale Projektion-/Promptbytes verworfen. No-send bleibt aktiv.';}
  stop.addEventListener('click',()=>{generation++;busy=false;clearCached();say('LOCAL_STOPPED','Lokaler Checkpoint angehalten, späte Antworten verworfen. Kein Remote-Rollback oder Modell-/Zieleffektstopp behauptet.');},{signal:o.signal});
  revoke.addEventListener('click',()=>{if(!live())return;generation++;busy=false;privacyRevoked=true;clearCached();root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke/v1',{bubbles:true}));say('REVOKE_PENDING','Lokale Caches entwertet; nativen Privacyepoch-Entzug bestätigen.');void o.context.contextProjectionTransportV1('revoke',{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'},live).then(value=>{const v=contextProjectionRecordV1(value);if(v.revoked!==true||v.cachedProjectionBytesRetained!==0||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_PRIVACY_DENIED');const notice=new BroadcastChannel(channelName);try{notice.postMessage(null);}finally{notice.close();}if(live()){root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke-confirmed/v1',{bubbles:true}));root.dataset.privacyEpoch=String(v.privacyEpoch);say('PRIVACY_REVOKED','Privacyepoch nativ entzogen. In-flight-Outputs und alte Projektionen bleiben ungültig; historischer Own-Audit ist eine getrennte Lesefähigkeit.');}}).catch(()=>{if(live())say('REVOKE_UNCONFIRMED','Lokale Caches gelöscht; nativer Entzug unbestätigt. Nicht weiterverwenden, kein automatisches Wiederbeleben.');});},{signal:o.signal});
- session.addEventListener('click',()=>{void act(async n=>{const v=contextProjectionRecordV1(await o.context.contextProjectionTransportV1('session',{schemaVersion:'pansphaira.workspace-context-projection/contract-session-switch/v1',context:verification()},()=>live()&&generation===n));if(v.oldProjectionBytesRetained!==0||v.modelProviderCreated!==false||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_SESSION_DENIED');if(!live()||n!==generation)return;privacyRevoked=false;clearCached();root.dataset.privacyEpoch=String(v.privacyEpoch);say('READY','Neue lokale Vertragsession/Privacyepoch. Alte Daten nicht wiederbelebt, kein Modellprovider angelegt. Explizit neuen Snapshot fixieren.');});},{signal:o.signal});
+ session.addEventListener('click',()=>{void act(async n=>{
+  // Use the already authenticated tab, not a protected snapshot, for a cold restart.
+  const context=verification(),active=()=>live()&&generation===n;
+  const v=contextProjectionRecordV1(await o.context.contextProjectionTransportV1('session',
+   {schemaVersion:'pansphaira.workspace-context-projection/contract-session-switch/v1',context},active,
+   {schemaVersion:'pansphaira.workspace-context-projection/contract-session-readiness-request/v1',context}));
+  if(v.oldProjectionBytesRetained!==0||v.modelProviderCreated!==false||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_SESSION_DENIED');
+  if(!active())return;
+  privacyRevoked=false;peerInvalidated=false;clearCached();root.dataset.privacyEpoch=String(v.privacyEpoch);
+  say('READY','Neue lokale Vertragsession/Privacyepoch. Alte Daten nicht wiederbelebt, kein Modellprovider angelegt. Explizit neuen Snapshot fixieren.');
+ });},{signal:o.signal});
  let source=o.context.current();
  const unsubscribe=o.context.subscribe(current=>{
   const old=source;source=current;

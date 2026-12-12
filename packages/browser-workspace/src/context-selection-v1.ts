@@ -163,7 +163,7 @@ export function createWorkspaceContextSelectionV1(options: {
       open();await boot(options.signal);open();if(!proof||!tabId||!current||!['snapshot','delta'].includes(operation))throw Error('EVENT_UI_NATIVE_CONTEXT_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('EVENT_UI_SCOPE_REVOKED');
       const response=await fetch(base+'/workspace/readonly-events/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{...jsonTabHeaders()},body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error(response.status===401||response.status===403?'EVENT_UI_SCOPE_REVOKED':response.status===409?'EVENT_UI_RESYNC_REQUIRED':'EVENT_UI_SOURCE_DISCONNECTED');return response.json();
     },
-    async contextProjectionTransportV1(operation:string,payload:unknown,active:()=>boolean):Promise<unknown>{
+    async contextProjectionTransportV1(operation:string,payload:unknown,active:()=>boolean,sessionRead?:unknown):Promise<unknown>{
       if(!['snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');
       // A cold operation may need a snapshot first. Check the original action
       // both before each dispatch and before adopting any returned token.
@@ -172,10 +172,15 @@ export function createWorkspaceContextSelectionV1(options: {
         requireActive();
         const headers:Record<string,string>={...jsonTabHeaders(),...(contextProjectionCsrf?{'x-pan527-csrf':contextProjectionCsrf}:{})};const body=op==='request'?(typeof value==='string'?value:(()=>{throw Error('CONTEXT_PROJECTION_RAW_REQUEST_BYTES_REQUIRED');})()):JSON.stringify(value);const response=await fetch(base+'/workspace/context-projection/'+op,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body,signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('CONTEXT_PROJECTION_SERVER_DENIED_'+response.status);const result=await response.json() as Record<string,unknown>;
         requireActive();
-        if(op==='snapshot'&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;
+        if((op==='snapshot'||operation==='session'&&op==='read')&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;
         return result;
       };
-      if(!['snapshot','proof','audit','read'].includes(operation)&&!contextProjectionCsrf){await send('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'});if(!contextProjectionCsrf)throw Error('CONTEXT_PROJECTION_REVIEWER_CSRF_REQUIRED');}return send(operation,payload);
+      if(!['snapshot','proof','audit','read'].includes(operation)&&!contextProjectionCsrf){
+        if(operation==='session')await send('read',sessionRead);
+        else await send('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'});
+        if(!contextProjectionCsrf)throw Error('CONTEXT_PROJECTION_REVIEWER_CSRF_REQUIRED');
+      }
+      return send(operation,payload);
     },
     async surfaceTransportV2(operation:string,payload:unknown,capability?:Readonly<{surfaceId:string;surfaceProof:string}>):Promise<unknown>{
       if(!['register','list','catalog','state','accept','events','load','before-dom','ack','read','revoke','browser-pair-v1','labels-v1','display-session-v1'].includes(operation))throw Error('SURFACE_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');if(!sameSession())throw Error('SURFACE_BROWSER_SCOPE_DENIED');
