@@ -149,7 +149,18 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  const storage='pan597.surface.v2:'+location.origin+location.pathname;let previous:Record<string,unknown>|null=null;try{const raw=sessionStorage.getItem(storage);if(raw)previous=surfaceRecordV2(JSON.parse(raw));}catch{previous=null;}
  const live=()=>!closed&&!o.signal.aborted&&section.isConnected&&o.main.isConnected;
  const browserPair=createWorkspaceBrowserPairingV1({container:section,signal:o.signal,ready:()=>live()&&!stopped&&!pinned&&!o.dirty()&&!!capability,surfaceId:()=>surface?.surfaceId,selected:()=>validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)),request:body=>o.context.surfaceTransportV2('browser-pair-v1',body,capability),presentationRequest:body=>o.context.surfaceTransportV2('display-session-v1',body,capability)});
- function say(message:string,state:string,besideSend=false){if(!live())return;if(besideSend)send.after(status);else if(status.parentElement===controls)manual.after(status);status.textContent=message;section.dataset.state=state;}
+ function say(message:string,state:string,besideSend=false){
+  if(!live())return;
+  const action=state==='SURFACE_ACCEPT_UNKNOWN'?send:
+   state==='SURFACE_SOURCE_READBACK'&&document.activeElement===retry?retry:null;
+  if(action)action.after(status);else if(besideSend)send.after(status);else if(status.parentElement===controls)manual.after(status);
+  status.textContent=message;section.dataset.state=state;
+  // Keep the result with the action, without pulling focus back after navigation.
+  if(action&&document.activeElement===action&&status.getBoundingClientRect().bottom>innerHeight){
+   const rect=action.getBoundingClientRect();
+   if(rect.bottom>0&&rect.top<innerHeight)action.scrollIntoView({block:'start',inline:'nearest'});
+  }
+ }
  routes.addEventListener('change',()=>browserPair.sync(),{signal:o.signal});
  function syncCurrentReference(){const c=o.context.current();currentReference.disabled=!live()||stopped||!surface||!capability||o.dirty()||c?.moduleId!=='pan.erv'||!c.primaryObject;}
  async function chooseCurrentReference(){
