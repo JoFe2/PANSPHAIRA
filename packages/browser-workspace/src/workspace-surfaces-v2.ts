@@ -77,20 +77,54 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  // separate send button can submit a bounded command to the native owner.
  const intent=document.createElement('form'),input=document.createElement('input'),intentLabel=text('label','Auftrag für den Einrichtungsmonitor'),prepare=text('button','Monitorauftrag vorbereiten')as HTMLButtonElement;
  intent.className='surface-controls';input.id='surface.monitor-intent';input.maxLength=80;input.autocomplete='off';input.placeholder='Einrichtungsstatus anzeigen';intentLabel.setAttribute('for',input.id);prepare.type='submit';intent.append(intentLabel,input,prepare);section.insertBefore(intent,controls);
- // undefined: ordinary manual display; null: text proposal needs preparation.
- let proposal:{route:string;target:string}|null|undefined;
- const targetBinding=()=>{const opt=targets.selectedOptions[0];if(!opt)return '';const t=validateWorkspaceSurfaceV2(JSON.parse(opt.dataset.surface!));return canonicalJson([t.surfaceId,t.connectionEpoch,t.contextEpoch,t.localGeneration,t.revisionDigest,t.pinned,t.dirty]);};
- const staleProposal=()=>say('Ziel oder Quelle geändert. Monitorauftrag erneut vorbereiten; nichts gesendet.','SURFACE_SELECTION_STALE');
+ const documentText='Zeige das ausgewählte Dokument rechts';
+ const hint=text('p',`Rechnung geöffnet? „Aktuellen ERV-Vorgang wählen“, dann die Zielfläche selbst auswählen. Im Textfeld „${documentText}“ eingeben und mit Enter vorbereiten. „Rechts“ meint nur das gewählte Fenster. Für die manuelle Anzeige das Textfeld leeren und die Quelle neu wählen.`);
+ hint.id='surface.intent-help';input.setAttribute('aria-describedby',hint.id);intent.before(hint);
+ const isDocument=()=>input.value.trim().replace(/\.$/,'').toLowerCase()===documentText.toLowerCase();
+ // undefined: manual display; null: text edited, rejected or already submitted.
+ let proposal:{route:string;target:string;value:string;generation?:number}|null|undefined;
+ let selectedTarget='',selectedDocument='',selectionEpoch=-1;
+ const targetBinding=()=>{const opt=targets.selectedOptions[0];if(!opt)return '';const t=validateWorkspaceSurfaceV2(JSON.parse(opt.dataset.surface!));return canonicalJson([t.surfaceId,t.connectionEpoch,t.contextEpoch,t.localGeneration,t.revisionDigest,t.pinned,t.dirty,opt.textContent]);};
+ function requireTargetChoice(){if(selectedTarget!==targetBinding())targets.selectedIndex=-1;}
+ function currentDocument(){
+  const c=o.context.current(),object=c?.primaryObject,target=targets.selectedOptions[0];
+  if(c?.moduleId!=='pan.erv'||!object||selectionEpoch!==o.context.epoch()||!surface||surface.localGeneration!==localGeneration||!capability||o.dirty()||choosingCurrentReference)return false;
+  if(!target||selectedTarget!==targetBinding()||selectedDocument!==routes.value)return false;
+  const peer=validateWorkspaceSurfaceV2(JSON.parse(target.dataset.surface!));
+  if(!peer.available||peer.pinned||peer.dirty||peer.surfaceId===surface.surfaceId)return false;
+  const matches=[...routes.options].filter(opt=>matchesDocument(validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)),object));
+  return matches.length===1&&matches[0]!.selected;
+ }
+ function matchesDocument(route:WorkspaceSurfaceRouteV2,object:{objectId:string;revision:number}){
+  return route.kind==='DOCUMENT'&&route.objectId===object.objectId&&route.dataRevision===object.revision;
+ }
+ const staleProposal=()=>say('Text, Ziel oder Quelle geändert. '+(input.value.trim().toLowerCase()==='einrichtungsstatus anzeigen'?'Monitorauftrag':'Auftrag')+' erneut vorbereiten; nichts gesendet.','SURFACE_SELECTION_STALE');
+ function selectReference(){selectedDocument=routes.value;selectionEpoch=o.context.epoch();proposal=input.value?null:undefined;}
  for(const control of [input,targets,routes])control.addEventListener('input',()=>{
-  if(proposal===undefined)return;
-  // Explicitly choosing a different kind of source returns to manual display.
-  proposal=control===routes&&routes.value&&validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)).kind!=='MONITOR'?undefined:null;
+  if(proposal)say('Auswahl oder Text geändert. Bitte erneut vorbereiten.','SURFACE_INTENT_CHANGED');
+  if(control===targets)selectedTarget=targetBinding();
+  if(control===routes)selectReference();
+  else if(control===input||proposal)proposal=null;
+  // A single auto-selected option is not a deliberate choice of window.
+  if(control===input){
+   intentLabel.textContent=isDocument()?'Auftrag für das ausgewählte Dokument':'Auftrag für den Einrichtungsmonitor';
+   prepare.textContent=isDocument()?'Dokumentauftrag vorbereiten':'Monitorauftrag vorbereiten';
+   if(isDocument())requireTargetChoice();
+  }
  },{signal:o.signal});
  intent.addEventListener('submit',event=>{event.preventDefault();if(!live()||stopped)return;proposal=null;
-  if(input.value.trim().toLowerCase()!=='einrichtungsstatus anzeigen'){say('Kein passender Monitorauftrag. Verwende „Einrichtungsstatus anzeigen“. Keine Anfrage gesendet.','SURFACE_INTENT_UNRECOGNIZED');return;}
-  const matches=[...routes.options].filter(opt=>validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)).kind==='MONITOR');
-  if(matches.length!==1||!targets.selectedOptions[0]){say('Monitor oder Zielfläche fehlt. Öffne ein zweites Fenster und aktualisiere die Flächen und Quellen.','SURFACE_INTENT_UNAVAILABLE');return;}
-  routes.value=matches[0]!.value;browserPair.sync();proposal={route:routes.value,target:targetBinding()};const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+targets.selectedOptions[0].textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED');
+  if(isDocument()){
+   if(!currentDocument()){say('Aktuellen ERV-Vorgang und verfügbare Zielfläche ausdrücklich wählen. Nichts gesendet.','SURFACE_INTENT_UNAVAILABLE');return;}
+  }else{
+   if(input.value.trim().toLowerCase()!=='einrichtungsstatus anzeigen'){say('Kein passender Monitorauftrag oder Dokumentauftrag. Verwende „Einrichtungsstatus anzeigen“ oder „'+documentText+'“. Keine Anfrage gesendet.','SURFACE_INTENT_UNRECOGNIZED');return;}
+   const matches=[...routes.options].filter(opt=>validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)).kind==='MONITOR');
+   if(matches.length!==1||!targets.selectedOptions[0]){say('Monitor oder Zielfläche fehlt. Öffne ein zweites Fenster und aktualisiere die Flächen und Quellen.','SURFACE_INTENT_UNAVAILABLE');return;}
+   routes.value=matches[0]!.value;browserPair.sync();
+  }
+  const destination=targets.selectedOptions[0];if(!destination)return;
+  const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));
+  proposal={route:routes.value,target:targetBinding(),value:input.value,...(isDocument()?{generation:localGeneration}:{})};
+  say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+destination.textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED',true);
  },{signal:o.signal});
  const history=document.createElement('select'),historyLabel=text('label','Gesendeten Auftrag auswählen');history.id='surface.original';historyLabel.setAttribute('for',history.id);controls.insertBefore(historyLabel,retry);controls.insertBefore(history,retry);retry.disabled=true;
  let readEpoch=0;
@@ -127,9 +161,10 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    await stateQueue;
    if(!current())return;const currentCatalog=await call('catalog',{schemaVersion:'pansphaira.workspace-surface/catalog/v2'},'catalog-readback');if(!Array.isArray(currentCatalog.routes))throw Error('SURFACE_RESPONSE_DENIED');const available=currentCatalog.routes.map(validateWorkspaceSurfaceRouteV2);
    if(!current()||o.dirty())return;
-   const matches=available.filter(route=>route.kind==='DOCUMENT'&&route.objectId===captured.primaryObject!.objectId&&route.dataRevision===captured.primaryObject!.revision);
+   const matches=available.filter(route=>matchesDocument(route,captured.primaryObject!));
    if(matches.length!==1){say('Der aktuelle ERV-Vorgang ist in dieser nativen Revision nicht als Dokumentreferenz verfügbar. Keine andere Rechnung gewählt.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');return;}
    const options=available.map(route=>{const option=text('option',route.kind+' · '+route.objectId+' · Datenrevision '+route.dataRevision)as HTMLOptionElement;option.value=JSON.stringify(route);return option;});routes.replaceChildren(...options);routes.value=JSON.stringify(matches[0]!);browserPair.sync();send.disabled=stopped||!targets.options.length||!routes.options.length;
+   selectReference();requireTargetChoice();
    say('Aktueller ERV-Vorgang '+captured.primaryObject.objectId+' · Fachversion '+captured.primaryObject.revision+' als Referenz gewählt. Zielfläche und Anzeige separat bestätigen; die Auswahl allein liefert keine Daten.','SURFACE_CURRENT_DOCUMENT_SELECTED');
   }catch{if(current())say('Aktuelle ERV-Referenz nicht nativ bestätigt. Keine automatische Auswahl oder Anzeige.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');}
   finally{choosingCurrentReference=false;}
@@ -160,6 +195,7 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    const targetOptions=rows.filter(s=>s.surfaceId!==surface!.surfaceId&&s.available).map(s=>{const name=labelRead.labels.find(n=>n.surfaceId===s.surfaceId&&n.connectionEpoch===s.connectionEpoch)?.label;const opt=text('option',(name?name+' · ':'')+s.surfaceId+' · Verbindung '+s.connectionEpoch+(s.pinned?' · gepinnt':'')+(s.dirty?' · Entwurf':''))as HTMLOptionElement;opt.value=s.surfaceId;opt.dataset.surface=JSON.stringify(s);opt.selected=s.surfaceId===selected;return opt;});
    const routeOptions=confirmed.map(r=>{const opt=text('option',r.kind+' · '+r.objectId+' · Datenrevision '+r.dataRevision)as HTMLOptionElement;opt.value=JSON.stringify(r);opt.selected=chosen?.routeId===r.routeId&&chosen.objectId===r.objectId;return opt;});
    targets.replaceChildren(...targetOptions);labelOriginals();routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
+  if(isDocument())requireTargetChoice();
    analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':document.body.dataset.ownerAnalysisReader==='true'?'Keine Analysequelle für die Zweitfläche freigegeben.':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
    if(section.dataset.state==='SURFACE_CATALOG_DENIED')say('Flächen und Quellen nativ bestätigt.','SURFACE_READY');return true;
   }catch{if(current()){analysisAvailability.textContent='';send.disabled=true;say('Flächen-/Quellenkatalog nicht bestätigt.','SURFACE_CATALOG_DENIED');}return false;}
@@ -202,7 +238,11 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  labelInput.addEventListener('input',()=>{labelEdited=true;labelEditGeneration++;},{signal:o.signal});labelInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveName.click();}},{signal:o.signal});saveName.addEventListener('click',()=>{if(stopped)return;saveName.disabled=true;void saveLabel().then(()=>say('Fenstername nativ bestätigt. Nur Anzeigemetadaten; Fläche, Epoche und Rechte unverändert.','SURFACE_LABEL_SAVED')).catch(error=>{if(live()&&!stopped)saveName.disabled=false;nativeFailure(error,'Fenstername nicht nativ bestätigt; Eingabe bleibt erhalten.','SURFACE_LABEL_DENIED');});},{signal:o.signal});
  open.addEventListener('click',()=>{window.open(manual.href,'_blank','popup,width=1100,height=900,noopener');say('Fensteröffnung angefordert, nicht als Registrierung oder Rendern bestätigt. Falls kein Fenster erscheint, die stets sichtbare manuelle Route im selben Browserprofil nutzen.','SURFACE_OPEN_REQUESTED');},{signal:o.signal});refresh.addEventListener('click',()=>{void catalog();},{signal:o.signal});pin.addEventListener('change',()=>{pinned=pin.checked;invalidate();say(pinned?'Gepinnt: alte Events ändern weder DOM noch Fokus noch Entwurf.':'Pin lokal gelöst; Native Generation wird neu geprüft.','SURFACE_LOCAL_GUARD');},{signal:o.signal});
  send.addEventListener('click',()=>{if(stopped||!targets.value||!routes.value)return;const chosenTarget=targets.value,chosenRoute=routes.value,shown=proposal;
-  const currentProposal=()=>shown===undefined||!!shown&&shown===proposal&&shown.route===routes.value&&shown.target===targetBinding();
+  const currentProposal=()=>{
+   if(shown===undefined)return !input.value;
+   if(!shown||shown!==proposal||shown.value!==input.value||shown.route!==routes.value||shown.target!==targetBinding())return false;
+   return shown.generation===undefined||shown.generation===localGeneration&&currentDocument()&&section.dataset.state==='SURFACE_INTENT_SELECTED';
+  };
   if(!currentProposal()){staleProposal();return;}
   void(async()=>{if(!await catalog()||!live()||stopped)return;if(shown!==proposal||!currentProposal()){if(shown===proposal)proposal=null;staleProposal();return;}if(!surface||!targets.selectedOptions[0]||targets.value!==chosenTarget||routes.value!==chosenRoute){say('Quelle, Revision oder Zielfläche geändert. Bitte neu auswählen; kein Auftrag gesendet.','SURFACE_SELECTION_STALE');return;}const target=validateWorkspaceSurfaceV2(JSON.parse(targets.selectedOptions[0].dataset.surface!)),route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)),id='display:'+Array.from(crypto.getRandomValues(new Uint8Array(16))).map(n=>n.toString(16).padStart(2,'0')).join('');const c=Object.freeze({schemaVersion:'pansphaira.workspace-surface/display-command/v2',commandId:id,sourceSurfaceId:surface.surfaceId,sourceConnectionEpoch:surface.connectionEpoch,sourceContextEpoch:surface.contextEpoch,sourceRevisionDigest:surface.revisionDigest,targetSurfaceId:target.surfaceId,targetConnectionEpoch:target.connectionEpoch,targetContextEpoch:target.contextEpoch,targetRevisionDigest:target.revisionDigest,targetLocalGeneration:target.localGeneration,routeId:route.routeId,objectId:route.objectId,expectedRevision:route.dataRevision,expiresAtMs:Date.now()+60000});if(shown)proposal=null;trackOriginal(id,c);const epoch=readEpoch;clearDelivery();say('Annahme des Auftrags wird geprüft …','SURFACE_ACCEPT_PENDING');try{await reconcile(c,true,epoch);}catch(error){if(epoch===readEpoch&&live()&&!stopped)nativeFailure(error,'Annahmeausgang unbestätigt. Nicht erneut senden. Mit „Ursprünglichen Befehl wiederlesen“ den Status prüfen.','SURFACE_ACCEPT_DENIED');}})().catch(error=>nativeFailure(error,'Annahmeausgang unbestätigt. Originalbytes behalten; keine rekonstruierten Preconditions.','SURFACE_ACCEPT_DENIED'));},{signal:o.signal});
  retry.addEventListener('click',readSelected,{signal:o.signal});back.addEventListener('click',()=>{invalidate();o.returnToWorkspace();},{signal:o.signal});stop.addEventListener('click',()=>{stopped=true;section.querySelector('.work-session-picker')?.remove();saveName.disabled=true;labelInput.disabled=true;browserPair.stop();if(timer)clearTimeout(timer);send.disabled=true;invalidate();void call('revoke',{schemaVersion:'pansphaira.workspace-surface/revoke/v2'},'revoke-readback').then(()=>{say('Fläche nativ widerrufen. Erhaltene Task-/Outboxmarker werden nicht entfernt.','SURFACE_REVOKED');closed=true;if(timer)clearTimeout(timer);}).catch(()=>say('Widerruf unbestätigt; lokale Anzeige gestoppt.','SURFACE_REVOKE_UNKNOWN'));},{signal:o.signal});

@@ -422,6 +422,10 @@ test('P0 regular bootstrap: read original model-free monitor task and revision a
   await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
   const response=op=>p.waitForResponse(res=>res.url().endsWith('/workspace/surfaces/'+op),{timeout:5000});
   const entry=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await entry.fill('Dokument versenden');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Kein passender Monitorauftrag'}).waitFor();
+  const pickerTarget=area.getByLabel('Zielfläche',{exact:true});await pickerTarget.selectOption(await target.locator('.workspace-surfaces').getAttribute('data-surface-id'));
+  const textOrder=area.locator('[id="surface.monitor-intent"]');await textOrder.fill('Zeige das ausgewählte Dokument rechts');await textOrder.press('Enter');
+  assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');await area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click();
+  assert.equal(await area.getAttribute('data-state'),'SURFACE_SELECTION_STALE');await textOrder.fill('');
   await entry.fill('Einrichtungsstatus anzeigen');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,0);
   const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
   assert.equal(original.routeId,'pan.setup.monitor.v2');await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();
@@ -476,6 +480,96 @@ test('P0 prepared monitor order refuses a reconnected target until a new visible
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+test('595 regular invoice text prepares an explicit target without sending until confirmed, then rereads the same command',async()=>{
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ let native;
+ const f=await processBrowserFixture562({async prepareInstance(options){
+  const demo=await prepareDemoInvoice562(options);native=demo.native;
+  writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});
+ }});
+
+ try{
+  const a=f.page,open=async page=>{
+   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+   await page.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
+   return page.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(!r.ok)throw Error('Missing session');return (await r.json()).sessionId;});
+  };
+  await login(a,f,f.grants[0].grant);await open(a);
+  const routes=a.getByLabel('Native Referenz',{exact:true});
+  const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
+  const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
+  const [erv]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  assert.equal(erv.status(),200);assert.equal((await erv.json()).invoiceId,native.invoiceId);
+  await a.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.erv"]').waitFor({state:'attached'});
+  await a.getByRole('button',{name:'Aktuellen ERV-Vorgang wählen',exact:true}).click();
+  await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);
+  const area=a.locator('.workspace-surfaces'),button=name=>area.getByRole('button',{name,exact:true}), count=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;
+  const [target]=await Promise.all([f.context.waitForEvent('page'),button('Zweite Browserfläche öffnen').click()]);target.setDefaultTimeout(10000);
+  target.on('pageerror',e=>f.errors.push(e.message));const right=target.locator('.workspace-surfaces');await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const id=await right.getAttribute('data-surface-id');assert.ok(id);
+  await button('Flächen und Quellen aktualisieren').click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  const targets=area.getByLabel('Zielfläche',{exact:true}),send=button('Auf Zielfläche anzeigen');
+  const choose=async()=>{await button('Aktuellen ERV-Vorgang wählen').click();await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();};
+  const stale=async()=>{await send.click();await a.locator('.workspace-surfaces[data-state="SURFACE_SELECTION_STALE"]').waitFor({timeout:3000});assert.equal(count(),0);};
+  const intent=area.locator('[id="surface.monitor-intent"]'),feedback=area.locator('[id="surface.delivery-status"]');
+  const prepare=async()=>{await intent.fill('Zeige das ausgewählte Dokument rechts');await intent.press('Enter');};
+  await area.getByText(/Zeige das ausgewählte Dokument rechts/).waitFor();
+  await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');assert.equal(count(),0);
+  await targets.selectOption(id);await choose();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);assert.equal(count(),0);
+  await prepare();assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  assert.ok((await feedback.innerText()).includes(native.invoiceId));assert.ok((await feedback.innerText()).includes(id));
+  assert.ok((await feedback.innerText()).includes('Quellenrevision '+native.revision));
+  await intent.fill('Zeige ein anderes Dokument');await stale();
+  await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await intent.fill('');assert.equal(await intent.inputValue(),'');
+  await send.click();assert.equal(await area.getAttribute('data-state'),'SURFACE_SELECTION_STALE');
+  const [other]=await Promise.all([f.context.waitForEvent('page'),button('Zweite Browserfläche öffnen').click()]);
+  await other.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const otherId=await other.locator('.workspace-surfaces').getAttribute('data-surface-id');assert.notEqual(otherId,id);
+  await button('Flächen und Quellen aktualisieren').click();await targets.locator(`option[value="${otherId}"]`).waitFor({state:'attached'});
+  await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await targets.selectOption(otherId);await stale();await targets.selectOption(id);await stale();
+  await other.close();
+  await prepare();await routes.selectOption({label:await routes.locator('option').filter({hasText:'MONITOR ·'}).first().textContent()});await stale();
+  await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');
+  await choose();await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await target.reload();await target.locator('.workspace-surfaces[data-connection-epoch="2"] [id="surface.route"] option').first().waitFor({state:'attached'});
+  await stale();await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');
+  await targets.selectOption(id);
+  // Only negative probes alter a real catalog response, never the identity or the positive path.
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  for(const change of ['revision','ambiguous','missing']){
+   await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet:.*Verbindung 2/);
+   await a.route('**/workspace/surfaces/catalog',async route=>{
+    const actual=await forward549(f,route);assert.equal(actual.status,200);
+    const catalog=JSON.parse(actual.body),doc=catalog.routes.find(r=>r.objectId===native.invoiceId);
+    assert.equal(doc.dataRevision,native.revision);
+    if(change==='revision')doc.dataRevision++;
+    if(change==='ambiguous')catalog.routes.push(doc);
+    if(change==='missing')catalog.routes=catalog.routes.filter(r=>r!==doc);
+    await route.fulfill({status:200,json:catalog});
+   },{times:1});
+   await stale();await choose();
+  }
+  await prepare();assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet:.*Verbindung 2/);
+  const response=op=>a.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');
+  const [accepted]=await Promise.all([response('accept'),button('Auf Zielfläche anzeigen').click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
+  assert.equal(original.objectId,native.invoiceId);assert.equal(original.expectedRevision,native.revision);assert.equal(original.targetSurfaceId,id);assert.equal(original.targetConnectionEpoch,2);
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  assert.deepEqual(JSON.parse(await target.locator('.surface-content').textContent()),native);
+  await target.locator('[data-readable-native="DOCUMENT"]').waitFor();
+  await a.reload();await area.locator('[id="surface.original"] option').first().waitFor({state:'attached'});
+  await feedback.filter({hasText:original.commandId}).waitFor();
+  const [fresh]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);assert.equal(fresh.status(),200);
+  const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,native.revision);assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
+  assert.equal(row.task.model,'NOT_RUN');assert.equal(row.render.surfaceId,id);assert.equal(row.render.objectId,native.invoiceId);assert.deepEqual(row.task.result,row.render);
+  await feedback.filter({hasText:'Task COMPLETED'}).filter({hasText:original.commandId}).filter({hasText:native.invoiceId+' · Quellenrevision '+native.revision}).waitFor();
+
+ }finally{await f.close();}
+});
+
 test('605 regular owner pairs one explicitly bound demo invoice, renders only approved fields and revokes access',async()=>{
  const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
  let native;
