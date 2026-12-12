@@ -70,7 +70,7 @@ async function confirm(f){await f.page.locator(view).getByRole('button',{name:'G
 // native response, no polling), and maxTimeMs raises only this fixture's own
 // already-closed grant limit for the held-window test. Nothing else changes.
 // Real first-owner entry with an in-process task owner, not a CLI-provided grant.
-async function invoiceTaskFixture(connection){
+async function invoiceTaskFixture(connection,referenceFirst){
  const {bootstrapFixture562,prepareDemoInvoice562}=await import('../pan562/bootstrap-fixture.mjs');
  const {execFileSync}=await import('node:child_process');
  const f=await bootstrapFixture562({sessionTtlMs:180000});let browser;
@@ -83,7 +83,7 @@ async function invoiceTaskFixture(connection){
   const bytes=JSON.stringify(assignment),manifestDigest=hash(bytes);
   writeFileSync(join(f.root,'workspace-model-route-owner-v1.json'),bytes,{mode:0o600,flag:'wx'});
   const provision={tenantId,instanceId,generation,subjectId,manifestDigest,connection};let owner=provision;
-  f.options.modelRouteDigest=manifestDigest;f.options.viewTaskOwner=()=>owner;await f.restart();
+  f.options.modelRouteDigest=manifestDigest;if(!referenceFirst)f.options.viewTaskOwner=()=>owner;await f.restart();
   const home=join(f.root,'isolated-browser-home'),nss=join(home,'.pki/nssdb');mkdirSync(nss,{recursive:true,mode:0o700});
   execFileSync(process.env.PAN527_CERTUTIL,['-N','--empty-password','-d','sql:'+nss],{stdio:'ignore'});
   execFileSync(process.env.PAN527_CERTUTIL,['-A','-d','sql:'+nss,'-n','invoice-bootstrap','-t','CT,C,C','-i',f.tls.options.tls.certPath],{stdio:'ignore'});
@@ -102,6 +102,29 @@ async function invoiceTaskFixture(connection){
   await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
   await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  if(referenceFirst){
+   const connectionRead=()=>page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/model-connection')&&r.request().method()==='GET'&&r.status()===200);
+   const openConnection=()=>page.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+   await openConnection();
+   await page.locator('#pan565-connection-choice').selectOption(connection.summary.connectionId);
+   const [picked]=await Promise.all([connectionRead(),page.locator('#pan565-select').click()]);
+   const prior=await picked.json();assert.equal(prior.reason,'REFERENCE_ONLY');assert.equal(prior.selectedConnectionId,connection.summary.connectionId);assert.equal(prior.readyForInference,false);
+   await page.goto('about:blank');await page.context().clearCookies();f.options.viewTaskOwner=()=>owner;await f.restart();
+   const secondGrant=f.app.issueResume();await page.goto(f.tls.origin+f.app.browserPath);
+   await page.locator('[data-bootstrap-status][data-state="INITIALIZED"]').waitFor();
+   await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(secondGrant.proof);
+   await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+   const freshRead=connectionRead();
+   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+   await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+   const [again]=await Promise.all([freshRead,openConnection()]);const stale=await again.json();
+   assert.notEqual(stale.binding.sessionId,prior.binding.sessionId);assert.equal(stale.reason,'IDENTITY_OR_SECRET_CHANGED');assert.equal(stale.readyForInference,false);assert.equal(stale.consent,'NOT_GRANTED');
+   const area=page.locator('[id="shell.model-connection"][data-state="CURRENT_CONNECTION"]');await area.waitFor();
+   assert.match(await page.locator('#pan565-confirmed-reference').innerText(),/Referenz erneut setzen/);
+   assert.equal(await page.locator('#pan565-select').isEnabled(),true);
+   assert.equal(await page.locator('#pan565-probe-REACHABILITY').isDisabled(),true,'changed route requires a fresh selection before probing');
+   assert.doesNotMatch(await area.innerText(),/Unabhängig bestätigte persistierte Referenz:|Browserauswahl entspricht der unabhängig bestätigten Referenz/);
+  }
   return {page,tls:{origin:f.tls.origin,gateway:f.app.gateway},native,close,errors,requests,responses,flushResponses:()=>Promise.all(pending),revoke(){owner=null;},restore(){owner=provision;},runRows(){
    const dir=join(f.app.productRoot,'native-ui-runs');return readdirSync(dir).filter(n=>n.startsWith('ui-view-run-')).flatMap(n=>{
     const db=new DatabaseSync(join(dir,n,'resource-budget.sqlite'),{readOnly:true});
@@ -110,7 +133,8 @@ async function invoiceTaskFixture(connection){
   }};
  }catch(error){await close();throw error;}
 }
-async function connectedFixture({invoiceTask=false,taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
+async function connectedFixture({invoiceTask=false,referenceFirst=false,taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
+ const peerModel=referenceFirst?'model:local-controlled-01':'model:synthetic-v1';
  const privateRoot=mkdtempSync(join(tmpdir(),'pan548-browser-native-owner-'));
  const credentialFile=join(privateRoot,'existing-local-test-secret');
  writeFileSync(credentialFile,syntheticCredential565,{mode:0o600});
@@ -126,12 +150,12 @@ async function connectedFixture({invoiceTask=false,taskPurpose=true,empty=false,
    // RUN109: the local protocol peer answers only the CURRENT fixture-generated synthetic bearer bytes, exactly like the accepted565 peer; the observation records only the DIGEST, never credential bytes. Without rotation every accepted journey presents syntheticCredential565 and behaves byte-identically.
    if(invoiceTask?!!req.headers.authorization:req.headers.authorization!=='Bearer '+expectedCredential){res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"minimized-auth-failure"}');return;}
    res.writeHead(200,{'content-type':'application/json'});
-   if(req.method==='GET'){res.end(JSON.stringify({data:[{id:'model:synthetic-v1'}]}));return;}
+   if(req.method==='GET'){res.end(JSON.stringify({data:[{id:peerModel}]}));return;}
    posts++;
    if(hangProbeOnce&&posts===1&&!body?.tools?.length){hangProbeOnce=false;return;}
    if(holdPeer&&posts===1){markPeerHeld();await peerGate;}
    // RUN108: a genuine INFERENCE-probe dispatch is a tool-less bounded request, so the local peer answers it exactly like the accepted565 peer: plain synthetic framing with observed usage, no tool_calls. The closed outgoing-wire oracle below applies only to the tool-bearing feedback loop, so every accepted journey (whose only tool-less POST is the deliberately hung first probe) stays byte-identical.
-   if(!body?.tools?.length){res.end(JSON.stringify({model:'model:synthetic-v1',choices:[{message:{content:'Synthetic framing only; not a model.',tool_calls:[]}}],usage:{prompt_tokens:2,completion_tokens:3}}));return;}
+   if(!body?.tools?.length){res.end(JSON.stringify({model:peerModel,choices:[{message:{content:'Synthetic framing only; not a model.',tool_calls:[]}}],usage:{prompt_tokens:2,completion_tokens:3}}));return;}
    // The peer obeys the actual provider framing: like the real server it accepts
    // ONLY the closed wire names it was actually given (declared tools AND the
    // assistant transcript) and rejects any unexpected/dotted name instead of
@@ -147,7 +171,7 @@ async function connectedFixture({invoiceTask=false,taskPurpose=true,empty=false,
    if(unknown&&!result.toolCalls.length){const final=JSON.parse(result.text);final.answers[0].sum=0;result.text=JSON.stringify(final);}
    // Echo the advertised aliases; call IDs, arguments and content are preserved.
    const echoNames=result.toolCalls.map(c=>{const alias=wireAliasPeer548[c.name];assert.ok(typeof alias==='string','PAN548_SYNTHETIC_PEER_UNEXPECTED_NATIVE_TOOL:'+String(c.name));return alias;});
-   res.end(JSON.stringify({model:'model:synthetic-v1',choices:[{message:{content:result.toolCalls.length?null:result.text,tool_calls:result.toolCalls.map((c,i)=>({id:c.id,type:'function',function:{name:echoNames[i],arguments:JSON.stringify(c.arguments)}}))}}],usage:{prompt_tokens:2,completion_tokens:3}}));
+   res.end(JSON.stringify({model:peerModel,choices:[{message:{content:result.toolCalls.length?null:result.text,tool_calls:result.toolCalls.map((c,i)=>({id:c.id,type:'function',function:{name:echoNames[i],arguments:JSON.stringify(c.arguments)}}))}}],usage:{prompt_tokens:2,completion_tokens:3}}));
   }catch(error){try{console.error('PAN548_SYNTHETIC_PEER_FAILURE',String(error?.message??error));}catch{}res.destroy();}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -156,11 +180,12 @@ async function connectedFixture({invoiceTask=false,taskPurpose=true,empty=false,
  if(taskPurpose)options.productGrant.allowedPurposes=['purpose:ui-connection-probe','purpose:ui-view-proposal'];
  // RUN105 (default OFF): the same local peer behind an externally priced owner-bound reference — the only honest way to show a NON-reconcilable retained hold: settlement stays with the qualified owner usage reader, never a fake browser zero-price.
  if(ownerBoundPriced){options.summary.evidenceClass='OWNER_BOUND_NOT_QUALIFIED';options.summary.provider='provider:local-owner-test';options.pricing={currency:'EUR',revision:1,inputMicrosPerMillionTokens:0,outputMicrosPerMillionTokens:0};}
+ if(referenceFirst)options.summary.model=peerModel;
  if(invoiceTask){
   options.credentialFile=null;Object.assign(options.summary,{authMethod:'NONE_LOCAL',secretReference:null});
   options.productGrant.allowedPurposes=['purpose:ui-view-proposal'];
  }
- try{f=invoiceTask?await invoiceTaskFixture(options):await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
+ try{f=invoiceTask?await invoiceTaskFixture(options,referenceFirst):await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
  catch(error){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));rmSync(privateRoot,{recursive:true,force:true});throw error;}
  const nativeNetwork=[];
  f.tls.gateway.server.prependListener('request',(request,response)=>{if(!request.url.includes('/workspace/agent-run/'))return;const entry={path:request.url,method:request.method,receivedAt:Date.now()};nativeNetwork.push(entry);response.once('finish',()=>{entry.finishedAt=Date.now();entry.status=response.statusCode;});response.once('close',()=>{entry.closedAt=Date.now();});});
@@ -189,12 +214,12 @@ async function connect(f){
  }
  await f.flushResponses();assert.equal(f.posts(),0);
 }
-async function boundPlan(f){await showAgentTechnicalUI(f.page);
+async function boundPlan(f,evidenceClass='SYNTHETIC_ONLY'){await showAgentTechnicalUI(f.page);
  await f.page.locator(root).getByRole('button',{name:'Gebundenen Auftrag und Angebot planen',exact:true}).click();
  await state(f,'PLANNED_NOT_DISPATCHED');await f.flushResponses();
  const p=f.responses.filter(r=>r.path.endsWith('/agent-run/plan')&&r.status===200).at(-1).value;
  assert.equal(p.modelMode,'OWNER_BOUND_PROVIDER');assert.equal(p.realModelAcceptance,false);
- assert.equal(p.inferenceConsentOffer.evidenceClass,'SYNTHETIC_ONLY');
+ assert.equal(p.inferenceConsentOffer.evidenceClass,evidenceClass);
  assert.equal(p.inferenceConsentOffer.purpose,'purpose:ui-view-proposal');return p;
 }
 async function connectedCapture(f,name){
@@ -381,8 +406,10 @@ test('K1 embedded bootstrap: withdrawal at the first response blocks tools and r
   assert.equal(await a.locator(view).getAttribute('data-revision'),'0');assert.deepEqual(f.errors,[]);
  }finally{f.releasePeer();await f.close();}
 });
-test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two tools, reload before Undo, same run; NOT LLM',async()=>{
- const f=await connectedFixture({invoiceTask:true,compactProposal:true});
+test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two tools, reload before Undo, same run; NOT LLM',()=>invoiceJourney(false));
+test('565 to 548: reselect after reference-only login before separate checks and one task; controlled HTTP, NOT LLM',()=>invoiceJourney(true));
+async function invoiceJourney(referenceFirst){
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,ownerBoundPriced:referenceFirst,referenceFirst});
  try{
   const a=f.page,readView=()=>a.waitForResponse(r=>r.url().endsWith('/workspace/module-view')&&r.request().method()==='GET'&&r.status()===200);
   const size=v=>v.view.instances.find(i=>i.instanceId==='invoice-value').size;
@@ -390,9 +417,15 @@ test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two 
   const original=await first.json();assert.equal((await erv.json()).invoiceId,f.native.invoiceId);
   assert.deepEqual([original.revision,size(original)],[0,'regular']);
   await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
-  await selectConnectedView(f);await connect(f);
+  await selectConnectedView(f);
+  if(referenceFirst){
+   assert.equal(f.observations.length,0);
+   const area=a.locator('[id="shell.model-connection"]');
+   await area.getByRole('button',{name:'Verbindungsdialog schließen',exact:true}).click();
+  }
+  await connect(f);
   await a.locator('#pan548-agent-intent').fill('Karte kleiner');
-  const plan=await boundPlan(f);assert.deepEqual(plan.sourceRevisions,{erv:f.native.revision});assert.equal(plan.selectedInstanceId,'invoice-value');
+  const plan=await boundPlan(f,referenceFirst?'OWNER_BOUND_NOT_QUALIFIED':'SYNTHETIC_ONLY');assert.deepEqual(plan.sourceRevisions,{erv:f.native.revision});assert.equal(plan.selectedInstanceId,'invoice-value');
   const {validateWorkspaceAgentPlanV1}=await import('../../dist/packages/contracts/src/workspace-agent-run-v1.js');
   const context={binding:plan.binding,lease:{expiresAtMs:plan.expiresAtMs},selection:{rowId:plan.selectedInstanceId}};
   assert.throws(()=>validateWorkspaceAgentPlanV1(plan,context),/WORKSPACE_AGENT_DTO_DENIED/);
@@ -404,12 +437,13 @@ test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two 
   assert.equal(result.runId,plan.runId);assert.equal(result.sourceDigest,plan.sourceDigest);assert.equal(result.realModelAcceptance,false);
   assert.equal(result.personalViewPersistenceProduced,false);assert.equal(result.businessEffectProduced,false);
   const posts=f.observations.filter(r=>r.method==='POST');assert.equal(posts.length,2);
+  if(referenceFirst)assert.ok(posts.every(x=>x.body.model==='model:local-controlled-01'));
   assert.deepEqual(posts[1].body.messages.map(m=>m.role),['user','assistant','tool','tool']);
   const calls=posts[1].body.messages[1].tool_calls;assert.deepEqual(calls.map(c=>c.function.name),[...wireNamesPeer548]);
   assert.deepEqual(posts[1].body.messages.slice(2).map(m=>m.tool_call_id),calls.map(c=>c.id));
   assert.ok(f.observations.every(o=>!o.credentialPresent));
   await preview(f);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
-  await a.locator(view).screenshot({path:join(evidence(),'k1-embedded-preview.png')});
+  await a.locator(view).screenshot({path:join(evidence(),referenceFirst?'k1-reselect-preview.png':'k1-embedded-preview.png')});
   await confirm(f);const [read]=await Promise.all([readView(),a.reload()]);const saved=await read.json();
   assert.deepEqual([saved.independentNativeRead,saved.revision,size(saved)],[true,1,'compact']);
   await showCurrentViewDetailsUI(a);await a.locator(view+'[data-revision="1"] [data-instance="invoice-value"][data-size="compact"]').waitFor();
@@ -419,9 +453,9 @@ test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two 
   assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored),restored.viewDigest],[true,2,'regular',original.viewDigest]);
   await a.reload();await state(f,'RESULT_READY');assert.equal(await a.locator(root).getAttribute('data-run'),plan.runId);
   assert.equal(count(f,'start'),1);assert.equal(f.posts(),2);assert.deepEqual(f.errors,[]);
-  writeFileSync(join(evidence(),'k1-embedded.json'),JSON.stringify({runId:result.runId,sourceDigest:result.sourceDigest,sourceRevisions:result.sourceRevisions,realModelAcceptance:false,toolCalls:calls.map(c=>c.function.name),view:[original,saved,restored].map(v=>({revision:v.revision,size:size(v),digest:v.viewDigest}))}));
+  writeFileSync(join(evidence(),referenceFirst?'k1-reselect.json':'k1-embedded.json'),JSON.stringify({runId:result.runId,sourceDigest:result.sourceDigest,sourceRevisions:result.sourceRevisions,realModelAcceptance:false,toolCalls:calls.map(c=>c.function.name),view:[original,saved,restored].map(v=>({revision:v.revision,size:size(v),digest:v.viewDigest}))}));
  }finally{await f.close();}
-});
+}
 test('DUI09 internal connected browser native565 dynamic selection -> exact unchecked purpose/payload offer -> once-only actual HTTP/two native tools -> separate546 preview/CAS/read/Undo/reload; NOT LLM',async()=>{
  const f=await connectedFixture({compactProposal:true});try{
   const before=f.business();await open(f);await selectConnectedView(f);await connect(f);
