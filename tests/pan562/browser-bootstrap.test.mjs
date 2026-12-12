@@ -821,6 +821,10 @@ test('595 regular confirmed invoice and reversible personal card share the same 
    profile.push({kind:receipt.kind,revision:fresh.revision,digest:fresh.viewDigest,size:await invoice.getAttribute('data-size')});
   }
   await save(result.preview,1,'compact');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+  assert.match(await invocations.innerText(),/Vorschau beendet/);
+  assert.doesNotMatch(await invocations.innerText(),/Kartenvorschau tatsächlich gerendert/);
+  assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
   const [reread]=await Promise.all([received('module-view','GET'),press('Neu lesen — Entwurf behalten')]);
   const current=await reread.json();assert.equal(current.revision,1);assert.equal(current.viewDigest,result.preview.afterDigest);
   await a.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"][data-revision="1"]').waitFor();
@@ -828,6 +832,7 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,result.preview.beforeDigest);
   await a.locator('[id="shell.module-view"][data-state="PREVIEW_ONLY"]').waitFor();assert.equal(requests('module-view/confirm'),1);
   await save(previous,2,'regular');assert.equal(await editor.getAttribute('data-effect-phase'),'RESTORED');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
   await measureCard('undo');
   for(const {width,zoom,before,preview,undo} of geometry){
    assert.equal(undo,before,`Undo must restore the selected card height at ${width}px zoom ${zoom}`);
