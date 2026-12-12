@@ -7,7 +7,8 @@ import {isAbsolute,resolve,join} from 'node:path';
 import {readProtectedOwnerSecretFileV1,createOptionalHttpsProductIngressV1,mountProtectedWorkspaceBootstrapV1,protectedGuidedOwnerContextV1} from '../pan527/origin-session-adapter.mjs';
 import {attachOwnerScopedRouteV1,attachSyntheticModelReferenceV1} from '../pan565/native-model-connection.mjs';
 import {enableWorkspaceBrowserV1} from '../pan541/workspace-browser.mjs';
-import {createLocalDemoInvoiceReaderV1,createUnconfiguredNativeErvReadAdapterV1} from '../pan541/native-erv-read-adapter.mjs';
+import {createLocalInvoiceViewSourceV1} from '../pan546/native-data-catalog.mjs';
+import {createUnconfiguredNativeErvReadAdapterV1} from '../pan541/native-erv-read-adapter.mjs';
 import {createAgentConfigurationDraftStoreV1} from '../pan563/draft-store.mjs';
 import {createGuidedNativeOwnerV1} from '../pan528/native-journey-controller.mjs';
 import {createGuidedHelperBrokerV1} from '../pan528/guided-helper-broker.mjs';
@@ -24,7 +25,7 @@ function localInvoice(instanceRoot,identity,subjectId){
  const config=join(instanceRoot,'workspace-erv-owner-v1.json');
  const stat=lstatSync(config,{throwIfNoEntry:false});
  const {tenantId,instanceId,generation}=identity;
- if(!stat)return createUnconfiguredNativeErvReadAdapterV1(tenantId);
+ if(!stat)return {nativeReader:createUnconfiguredNativeErvReadAdapterV1(tenantId)};
  if(!stat.isFile()||stat.size>4096)throw Error('BROWSER_BOOTSTRAP_ERV_OWNER_DENIED');
  const map=JSON.parse(readProtectedOwnerSecretFileV1(config).toString('utf8'));
  exact(map,['schemaVersion','tenantId','instanceId','generation','subjectId','bindingDigest']);
@@ -32,7 +33,7 @@ function localInvoice(instanceRoot,identity,subjectId){
     map.instanceId!==instanceId||map.generation!==generation||subjectId!=='owner:local-demo'||
     map.subjectId!==subjectId||!identity.effectiveRights.includes('demo.status.read')||
     typeof map.bindingDigest!=='string'||!/^[a-f0-9]{64}$/.test(map.bindingDigest))throw Error('BROWSER_BOOTSTRAP_ERV_OWNER_DENIED');
- return createLocalDemoInvoiceReaderV1({tenantId,root:root(join(instanceRoot,'pan472-owned-v1'))},map.bindingDigest);
+ return createLocalInvoiceViewSourceV1({tenantId,root:root(join(instanceRoot,'pan472-owned-v1'))},map.bindingDigest);
 }
 function localStock(instanceRoot,identity,sessions){
  const config=join(instanceRoot,'workspace-stock-owner-v1.json');
@@ -88,7 +89,7 @@ export function createProtectedBrowserBootstrapV1(options){
   referenceDocument=mountProtectedGuidedDocumentV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,...referenceAssets,journey:createGuidedHelperBrokerV1({optIn:true,identity:owner.identity,nativeClient:referenceOwner.client})});
   const administration=localOffer(instanceRoot,identity,sessions,productRoot,options.subjectId);
   if(Object.hasOwn(options,'syntheticContactRule')){if(tenantId!=='panskys-zoo-demo'||options.subjectId!=='owner:local-demo'||!identity.effectiveRights.includes('demo.governed.effect'))throw Error('CONTACT_OWNER_REQUIRED');administration.administrationApproval=createContactAdministrationSource({sessions,productRoot,port:options.syntheticContactRule,existing:administration.administrationApproval??null});}
-  workspace=enableWorkspaceBrowserV1({...stock,...administration,optIn:true,gateway,tenantId,origin:options.origin,nativeReader:options.nativeReader??localInvoice(instanceRoot,identity,options.subjectId),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
+  workspace=enableWorkspaceBrowserV1({...stock,...administration,optIn:true,gateway,tenantId,origin:options.origin,...(options.nativeReader!=null?{nativeReader:options.nativeReader}:localInvoice(instanceRoot,identity,options.subjectId)),contextSelection:true,knowledgeExplorer:localKnowledge(instanceRoot,identity),surfaces:true,administration:true,configurationDrafts:store,configurationApplication:application,modelConnections:[]});
   if(Object.hasOwn(options,'modelReference'))attachSyntheticModelReferenceV1(workspace.modelConnectionOwnerV1(),options.modelReference);
   if(Object.hasOwn(options,'modelRouteDigest'))attachOwnerScopedRouteV1(workspace.modelConnectionOwnerV1(),instanceRoot,options.subjectId,options.modelRouteDigest);
   bootstrap=mountProtectedWorkspaceBootstrapV1(gateway,{optIn:true,tenantId,origin:options.origin,identityDigest:sessions.binding.identityDigest,subjectId:options.subjectId,proofTtlMs:options.proofTtlMs,sessionTtlMs:options.sessionTtlMs,html:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.html',import.meta.url),'utf8'),style:readFileSync(new URL('../../packages/browser-workspace/src/workspace-bootstrap-v1.css',import.meta.url),'utf8'),script:readFileSync(new URL('../../dist/browser-workspace/workspace-bootstrap.js',import.meta.url),'utf8')});

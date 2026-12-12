@@ -20,6 +20,25 @@ test('605 demo invoice needs a private matching binding and the actual authentic
   await f.restart();assert.equal((await read(binding.subjectId)).status,200);
   assert.equal((await read('reader:other')).status,403,'A different user in the same tenant must not inherit invoice access');
   assert.equal((await read(binding.subjectId,'reader')).status,403);
+  // Even a current session and its own valid tab are not a grant to another owner's card.
+  const {createHash}=await import('node:crypto'),workspace='/t/tenant-a/workspace';
+  for(const [subjectId,role,allowed] of [[binding.subjectId,'reviewer',true],['reader:other','reviewer',false],[binding.subjectId,'reader',false]]){
+   const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role,expiresAtMs:Date.now()+60000});
+   const headers={origin:f.tls.origin,cookie,'x-pan548-session':'session:'+createHash('sha256').update(cookie).digest('hex')};
+   const boot=await f.request(workspace+'/context-selection/tab',headers,'POST',{});assert.equal(boot.status,200);
+   const {tabProof,snapshot:{context:c}}=JSON.parse(boot.body),tabId=c.binding.tabId;
+   const tab={...headers,'x-pan548-tab':tabProof,'x-pan548-tab-id':tabId};
+   const claim=await f.request(workspace+'/context-selection',tab,'POST',{schemaVersion:'pansphaira.workspace-context/claim/v1',tabId,moduleId:'pan.erv',viewId:'pan.erv.view',primaryObjectId:native.invoiceId,selection:null,expected:{...c.revisions,domainRevision:native.revision,epoch:c.binding.epoch}});
+   assert.equal(claim.status,allowed?200:403);
+   if(!allowed)assert.equal(JSON.parse(claim.body).error,'HOSTED_ROLE_DENIED');
+   const context=allowed?JSON.parse(claim.body).context:c;
+   const view=await f.request(workspace+'/module-view',{...tab,'x-pan546-context':context.contextHandle});
+   assert.equal(view.status,allowed?200:403);
+   if(allowed){
+    const preview=await f.request(workspace+'/module-view/preview',tab,'POST',{schemaVersion:'pansphaira.workspace-module-view/preview/v1',context:{schemaVersion:'pansphaira.workspace-context/verify/v1',tabId,contextHandle:context.contextHandle},delta:{schemaVersion:'pansphaira.workspace-module-view/delta/v1',operations:[{kind:'RESIZE',instanceId:'native-review',size:'compact'}]}});
+    assert.equal(preview.status,400);assert.equal(JSON.parse(preview.body).error,'VIEW_INSTANCE_DENIED');
+   }
+  }
   unlinkSync(file);await f.restart();assert.equal((await read(binding.subjectId)).status,503);
  }finally{await f.close();}
 });

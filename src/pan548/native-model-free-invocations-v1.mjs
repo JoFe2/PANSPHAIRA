@@ -4,7 +4,7 @@ import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {isNativeWorkspaceContextSelectionV1} from './native-context-selection.mjs';
 import {nativeWorkspaceUiTaskOwnerConnectionV2,createNativeWorkspaceUiTaskReadbackV2,uiTaskClosedV2,uiTaskDigestV2} from './native-ui-task-projection-v2.mjs';
-import {isNativeWorkspaceViewOwnerV1,nativeWorkspaceViewContextProofConnectionV1} from '../pan546/native-view-owner.mjs';
+import {isInvoiceOnlyViewOwnerV1,isNativeWorkspaceViewOwnerV1,nativeWorkspaceViewContextProofConnectionV1} from '../pan546/native-view-owner.mjs';
 import {nativeWorkspaceSurfaceInvocationConnectionV1} from '../pan597/native-surfaces-v2.mjs';
 import {modelFreeUiBudgetBindingV1,modelFreeUiBudgetOperationV1,modelFreeUiTaskReservationV1,readModelFreeUiTaskBudgetV1} from './native-ui-task-budget-v1.mjs';
 import {nativeUiContextTaskCoreV1} from './native-context-journal-v1.mjs';
@@ -138,6 +138,8 @@ export function createNativeWorkspaceInvocationsV1(options){
    if(verification&&Object.values(verification).some(v=>typeof v!=='string'))throw Error('INVOCATION_CONTEXT_INPUT_DENIED');
    const request=copy({...raw,input,context:verification}),a=leading(headers);
    if(parsed.outcome!=='RESOLVE')return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:parsed.outcome,reason:parsed.reason,set:null,...noEffects});
+   // In the regular launcher only PAN597's separate confirmation sends a document.
+   if(isInvoiceOnlyViewOwnerV1(viewOwner)&&parsed.intent==='DISPLAY_SELECTED_DOCUMENT')return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:'NONE',reason:'SEPARATE_SURFACE_CONFIRMATION_REQUIRED',set:null,...noEffects});
    if(request.context===null)return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:'CLARIFY',reason:'NATIVE_CONTEXT_REQUIRED',set:null,...noEffects});
    const context=contextSelection.verify(headers,request.context),snapshot=surface.snapshot(headers),expiresAtMs=Math.min(context.lease.expiresAtMs,snapshot.binding.expiresAtMs,Date.now()+60000),invocationId='invocation:'+randomBytes(16).toString('hex'),setId='set:'+randomBytes(16).toString('hex');
    const candidates=[],scope=freeze({binding:copy(snapshot.binding),source:copy(snapshot.source),contextHandle:context.contextHandle});
