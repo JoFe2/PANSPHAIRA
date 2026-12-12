@@ -282,8 +282,12 @@ test('595 AC02 configured personal ERV: confirm, render the selected native refe
   const acceptURL='**/workspace/surfaces/accept', attempts=[];
   source.on('request',req=>{if(req.url().endsWith('/workspace/surfaces/accept'))attempts.push(req.postDataJSON().commandId);});
   async function selectDocument(){
-   await button(source,'Flächen und Quellen aktualisieren').click();
-   const targetId=await target.locator('.workspace-surfaces').getAttribute('data-surface-id');await source.locator('[id="surface.target"]').selectOption(targetId);
+   const receiver=target.locator('.workspace-surfaces'),picker=source.locator('[id="surface.target"]');
+   const targetId=await receiver.getAttribute('data-surface-id'),epoch=await receiver.getAttribute('data-connection-epoch');
+   const refreshed=source.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/catalog')&&r.request().method()==='POST');
+   await button(source,'Flächen und Quellen aktualisieren').click();assert.equal((await refreshed).status(),200);
+   // Reload preserves the surface ID, not the connection. Wait for the new option in the sender's DOM.
+   await picker.selectOption({value:targetId,label:`${targetId} · Verbindung ${epoch}`});
    await button(source,'Aktuellen ERV-Vorgang wählen').click();await source.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();
    const route=JSON.parse(await source.locator('[id="surface.route"]').inputValue());assert.deepEqual([route.kind,route.objectId,route.dataRevision],['DOCUMENT',invoice,original.revision]);
   }
@@ -298,8 +302,16 @@ test('595 AC02 configured personal ERV: confirm, render the selected native refe
   await send.click();await source.locator('.workspace-surfaces[data-state="SURFACE_ACCEPT_UNKNOWN"]').waitFor();
   assert.match(await status.innerText(),/Annahmeausgang unbestätigt/);assert.ok(!(await status.innerText()).includes(hint));assert.equal(attempts.length,2);
   await target.reload();await target.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();
+  // A stale manual choice cannot silently follow the receiver into its new connection.
+  await send.click();
+  await source.waitForFunction(()=>document.querySelector('.workspace-surfaces')?.dataset.state!=='SURFACE_ACCEPT_UNKNOWN');
+  assert.equal(await source.locator('.workspace-surfaces').getAttribute('data-state'),'SURFACE_SELECTION_STALE');
+  assert.equal(attempts.length,2);assert.equal(await source.locator('[id="surface.target"]').inputValue(),'');
   await selectDocument();assert.equal(attempts.length,2,'Reload and selection do not retry');
   const reply=source.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/accept'));await button(source,'Auf Zielfläche anzeigen').click();const accepted=await reply;assert.equal(attempts.length,3);assert.equal(new Set(attempts).size,3);const cmd=await accepted.json();assert.equal(accepted.status(),200,JSON.stringify(cmd));await target.waitForFunction(id=>{const el=document.querySelector('.workspace-surfaces');return el?.dataset.delivery==='RENDERED'&&el.dataset.commandId===id;},cmd.commandId);const frame=target.locator('.surface-document'),card=frame.locator('.erv-record-card');assert.deepEqual(JSON.parse(await frame.locator('.surface-content').textContent()),original);assert.equal(await card.getAttribute('data-invoice-reference'),invoice);assert.ok((await frame.locator('.surface-provenance').innerText()).includes(invoice));for(const width of [1280,390]){await target.setViewportSize({width,height:900});await card.scrollIntoViewIfNeeded();assert.equal(await card.isVisible(),true);await card.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,`document-${width}.png`)});}
+  const sent=accepted.request().postDataJSON();
+  assert.equal(sent.targetSurfaceId,await target.locator('.workspace-surfaces').getAttribute('data-surface-id'));
+  assert.equal(sent.targetConnectionEpoch,Number(await target.locator('.workspace-surfaces').getAttribute('data-connection-epoch')));
   await button(view,'Letzten gespeicherten Viewstand zurückholen').click();await waitView('PREVIEW_ONLY');await confirm();const end=f.readPersisted();assert.deepEqual(end.view,before.view);assert.equal(end.revision,saved.revision+1);assert.equal(f.business(),business);assert.deepEqual(f.errors,[]);console.log('confirmed and restored',before.revision,saved.revision,end.revision,'command',cmd.commandId);
  } finally {await f.close();}
 });

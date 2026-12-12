@@ -855,7 +855,7 @@ c0888372244f11a4afcf0f6f90fecefe9c6f3c177a69df07dbb95e943ceb1613  ./packages/bro
 11e31cda99266db3c6592339d7999d1e4e31a0c9022586922752e9930ddb64cf  ./packages/browser-workspace/src/workspace-readonly-events-v1.css
 507ffe97dba92bf70d6e466f9b9ba76f160a8c6e0be8e731e6110664faf844b4  ./packages/browser-workspace/src/workspace-readonly-events-v1.ts
 1c765a11532fa6fe1d42b0fbfb270fe2cc568f06dbe8f3527ccddf8ebe445532  ./packages/browser-workspace/src/workspace-surfaces-v2.css
-56bcd134ef9f894bf82a89d99486a906f2a505103a6db378e5b64d073d530cb0  ./packages/browser-workspace/src/workspace-surfaces-v2.ts
+191d9461e8dc1a51d48d362a7b4923d1ff24d6a926102c9415dec6c6c35a1a7d  ./packages/browser-workspace/src/workspace-surfaces-v2.ts
 cee6364bea3b318e7eae4b24beabe2eadb5ac9716bc91e2c88ede44fad845bc0  ./packages/browser-workspace/src/workspace.css
 1128e586d4d32cf10610d99136fa934c16a1e8232bff0415dab98d174f21b1ea  ./packages/browser-workspace/src/workspace.html
 72b5f28175673cbc8328d9005a849b8409dadb58a8dce61153c049bd7a46a1c1  ./packages/cks/src/applicability-aware-retrieval-indexed.ts
@@ -2472,7 +2472,7 @@ fd288832e262cb222e256fb3aa4c56651f2f11bce6848b5b034b141acca22170  ./tests/pan544
 3b58ad3c613f51320bb2f19069f2bc9513383c5983e0bd4c21cd63b44edf20dd  ./tests/pan546/browser-human-combined.test.mjs
 0c7cd1e960a0ea4c48b31e50d5ccc62936deba7af108d8cd3b8109873f8df016  ./tests/pan546/browser-human.test.mjs
 147254a2c282fcd7130c9f3042044a66e1e3c5157218e18f645ef3470a2a5c68  ./tests/pan546/browser-navigation.test.mjs
-5b4e866101e029c27f12ae03241f5ac3555cac5e858d8887294c3bb7a1978389  ./tests/pan546/browser-view.test.mjs
+1d4982a0c01c2abc79c3440c130059f058344859387cb679a7c44520c3a67191  ./tests/pan546/browser-view.test.mjs
 57b51a11c38f73541688d45e3aca0d7205937688bf32a08287cecc6c366d42fe  ./tests/pan546/module-view.test.mjs
 bea7e98a181f090e9cb77ecd8c6dba3ec1a4d46c8f6a57334e8ba26bbe8681e2  ./tests/pan546/native-association.test.mjs
 f9e130d33b355a0d502b977bec7b02f163a81b9318a948d62057d75405e0dce3  ./tests/pan546/native-fixture.mjs
@@ -2892,5 +2892,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-4e12691c07f924fee82a2a4fd2be80f99ec4479f516375161cde248dc69718e7  ./verification/verification-dag-v2.json
+af7a03dab79a256dbcdda3f9a801c3ecca3ed9d2d706b4da245914e12eed1420  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
