@@ -10376,7 +10376,7 @@
         {
           "path": "packages/browser-workspace/src/module-view-editor-v1.ts",
           "role": "SOURCE",
-          "sha256": "2d4b2f8b67e946559d633c3ceb9567d7cc7f3fa81bf87e198702f345e1ec1261"
+          "sha256": "3378f47bf2b991b0f9cbc9b7087cf9013afbe9884b98f2703f552e1f87633aa1"
         },
         {
           "path": "packages/browser-workspace/src/module-view-v1.css",
@@ -10771,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "945c599e1fd881a21eba6c6c11d76deec0f1310b0c8e7cb6f30b398d7375093f"
+          "sha256": "1f3caa85505c03e10473adc413274bee4f065a166678f2b52645f5d1e92465d2"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11604,7 +11604,7 @@
         {
           "path": "tests/pan548/browser-agent-panel.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "e916211c610b22d72277e337432076537cabc7b96daf3fcf6768e05a6da5c7ca"
+          "sha256": "567f0766a17745823f1421373762f0534299b03e2192d0986b08d6fbf9b37b36"
         },
         {
           "path": "src/pan548/native-ui-task-projection-v2.mjs",
@@ -11829,7 +11829,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.ts",
           "role": "SOURCE",
-          "sha256": "6c72104d066c8a28a03de17f5ae8d5e1749585c895f58d1dff9648c65be108ed"
+          "sha256": "35da9ddbba54932d52b4077d81e2df919373e5aa379daeb6cddc8dbc276b3f97"
         },
         {
           "path": "packages/browser-workspace/src/workspace-invocations-v1.css",

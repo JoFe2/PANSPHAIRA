@@ -3576,6 +3576,26 @@ test('612 in-flight: two quick actions while the bound synthetic invoice respons
   assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
   await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
   const sends=events.filter(x=>x.op==='accept').length,acks=events.filter(x=>x.op==='ack');assert.equal(sends,1);assert.equal(acks.length,1);assert.equal(acks[0].id,cmd.commandId);
+  // A deadline can invalidate the locator and the live frame without dismissing the draft.
+  const {expiresAtMs}=await effect.json();assert.ok(Number.isSafeInteger(expiresAtMs));
+  await invocations.locator('[id="invocation.read-id"]').evaluate((field,expires)=>{
+   const now=Date.now;
+   try{Date.now=()=>expires;field.dispatchEvent(new Event('input',{bubbles:true}));}
+   finally{Date.now=now;}
+  },expiresAtMs);
+  assert.equal(await invoice.getAttribute('data-size'),'compact');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_RENDERED');
+  // Closing the shared editor must also retire the quick action's on-screen preview.
+  await editor.getByRole('button',{name:'Vorschau abbrechen — nichts speichern',exact:true}).click();
+  assert.equal(await invoice.getAttribute('data-size'),'regular');
+  assert.equal(await editor.getAttribute('data-revision'),'0');
+  assert.equal(await editor.getAttribute('data-effect-phase'),'LOCAL_PREVIEW_DISCARDED');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+  assert.match(await invocations.innerText(),/Vorschau beendet/);
+  assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  const [fresh]=await Promise.all([readView(),press('Neu lesen — Entwurf behalten')]);
+  const current=await fresh.json();assert.equal(current.viewDigest,original.viewDigest);assert.equal(current.revision,0);
+  await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
   writeFileSync(join(evidence(),'inflight.json'),JSON.stringify({run:plan.runId,command:cmd.commandId,preview:invocationId,invoice:native.invoiceId,revision:native.revision,starts:count(f,'start'),posts:f.posts(),calls:calls.map(c=>c.function.name),turn:initialTurn.requestId,successor:checked.requestId,decision:checked.decision,checked:checked.independentlyChecked,model:false,display:sends,acks:acks.length}));
  }finally{await f.close();}
 });
