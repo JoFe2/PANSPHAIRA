@@ -91,6 +91,7 @@ export function createWorkspaceContextSelectionV1(options: {
     }
     await bootstrap.promise;
   }
+  let pendingStart: WorkspaceContextSnapshotV1 | null = null;
   function serialized<T>(operation: () => Promise<T>): Promise<T> {
     const result = queue.then(operation); queue = result.catch(() => {}); return result;
   }
@@ -221,9 +222,9 @@ export function createWorkspaceContextSelectionV1(options: {
       // write only observes that write's transport timeout, never a genuine
       // RUNNING. This closed allowlist is a direct call, not a second queue:
       // the operation body re-enters nothing queue-serialized (verify/select/
-      // bind/retire are separate closures; every other operation, including
-      // AGENT_PLAN/AGENT_START, DATA/PREVIEW/CONFIRM/CANCEL and all CAS
-      // writes, mutation/CAS/plan/start semantics stay effect-queue serialized).
+      // bind/retire are separate closures). While START occupies the queue,
+      // the local invocation preview must also read its current DATA cells.
+      // PREVIEW, CONFIRM, CANCEL, plan/start and CAS stay serialized.
       // The read keeps every guard below unchanged: captured context/epoch/
       // lifetime, verify before/after, drift check, no replay, no writeSent.
       // RUN56: operation-specific bounded START transport. ONLY the admitted
@@ -236,36 +237,40 @@ export function createWorkspaceContextSelectionV1(options: {
       // reads, plan, verify, all CAS writes — keeps the unchanged 5000ms
       // window. No global timeout was raised or removed, no retry was added,
       // and a still-lost START reply keeps writeSent → UNKNOWN (no replay).
-      const transportMs = operation === "AGENT_START" && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
+      const start = operation === "AGENT_START", configRead = operation === "CONFIGURATION_READ";
+      const transportMs = start && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
       const runOperation = async (): Promise<WorkspaceModuleViewResponseV1> => {
         let writeSent = false;
+        const stale = (): WorkspaceModuleViewResponseV1 => ({ outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string });
         try {
-          if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
-          await verify(captured.context, undefined, operation === "CONFIGURATION_READ");
-          if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          if (!live()) return stale();
+          await verify(captured.context, undefined, configRead);
+          if (!live()) return stale();
           const verification = { schemaVersion: browserWorkspaceStringValuesV1[78], tabId: captured.context.binding.tabId, contextHandle: captured.context.contextHandle };
           const headers: Record<string, string> = { "x-pan548-session": initial.sessionId, "x-pan548-tab": proof!, "x-pan548-tab-id": tabId!, "x-pan546-context": captured.context.contextHandle };
           if ((operation === browserWorkspaceStringValuesV1[168] || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND") && csrfProof !== undefined) headers["x-pan527-csrf"] = csrfProof;
           if (operation === browserWorkspaceStringValuesV1[127]) { if (typeof payload?.runId !== "string" || !/^operation:ui-[a-f0-9]{48}$/.test(payload.runId)) throw Error("AGENT_RUN_ID_DENIED"); headers["x-pan548-run"] = payload.runId; }
-          const body = operation === "READ" || operation === "CONFIGURATION_READ" || operation === browserWorkspaceStringValuesV1[127] ? undefined : operation === browserWorkspaceStringValuesV1[62] ? verification : { ...payload, context: verification };
+          const body = operation === "READ" || configRead || operation === browserWorkspaceStringValuesV1[127] ? undefined : operation === browserWorkspaceStringValuesV1[62] ? verification : { ...payload, context: verification };
           if (body !== undefined) headers[browserWorkspaceStringValuesV1[141]] = browserWorkspaceStringValuesV1[31] as string;
-          writeSent = operation === browserWorkspaceStringValuesV1[63] || operation === browserWorkspaceStringValuesV1[168] || operation === "AGENT_START" || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND";
-          const response = await fetch(base + (operation.startsWith("CONFIGURATION_APP_") ? "/workspace/configuration-application" : operation === "CONFIGURATION_READ" ? "/workspace/configuration" : operation.startsWith("ADMIN_") ? "/workspace/administration" : operation.startsWith("KNOWLEDGE_") ? "/workspace/knowledge" : operation.startsWith("NAV_") ? "/workspace/invoice-navigation" : operation.startsWith("AGENT_") ? "/workspace/agent-run" : operation.startsWith("HUMAN_") ? "/workspace/erv-human" : "/workspace/module-view") + suffixes[operation], { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], headers, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }), signal: AbortSignal.any([options.signal, AbortSignal.timeout(transportMs)]) });
-          if (!live()) return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          writeSent = operation === browserWorkspaceStringValuesV1[63] || operation === browserWorkspaceStringValuesV1[168] || start || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND";
+          if (start) pendingStart = captured;
+          const response = await fetch(base + (operation.startsWith("CONFIGURATION_APP_") ? "/workspace/configuration-application" : configRead ? "/workspace/configuration" : operation.startsWith("ADMIN_") ? "/workspace/administration" : operation.startsWith("KNOWLEDGE_") ? "/workspace/knowledge" : operation.startsWith("NAV_") ? "/workspace/invoice-navigation" : operation.startsWith("AGENT_") ? "/workspace/agent-run" : operation.startsWith("HUMAN_") ? "/workspace/erv-human" : "/workspace/module-view") + suffixes[operation], { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], headers, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }), signal: AbortSignal.any([options.signal, AbortSignal.timeout(transportMs)]) });
+          if (!live()) return stale();
           if (response.status !== 200) return { outcome: browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_SERVER_DENIED_" + response.status };
           const value: unknown = await response.json();
-          if (!live()) return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          if (!live()) return stale();
           // A successful CAS deliberately invalidates the prior view revision.
           // It is only a write receipt: the consumer must refresh and GET the
           // authoritative target separately, never replay CONFIRM automatically.
-          if (!writeSent) { await verify(captured.context, undefined, operation === "CONFIGURATION_READ"); if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string }; }
+          if (!writeSent) { await verify(captured.context, undefined, configRead); if (!live()) return stale(); }
           return { outcome: browserWorkspaceStringValuesV1[148], value, context: captured.context };
         } catch (error) {
           if (error === staleDraftContext && live()) return { outcome: "MODULE_VIEW_DENIED", error: "CONTEXT_REVISION_STALE" };
           return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_RESPONSE_NOT_CONFIRMED" };
-        }
+        } finally { if (start) pendingStart = null; }
       };
-      return operation === "AGENT_READ" || operation === "CATALOG" ? runOperation() : serialized(runOperation);
+      return operation === "AGENT_READ" || operation === "CATALOG" || (operation === "DATA" && pendingStart === captured)
+        ? runOperation() : serialized(runOperation);
     },
     async refreshModuleViewContext(source?: WorkspaceContextReadbackV1): Promise<boolean> {
       const captured = current?.context ?? source;
