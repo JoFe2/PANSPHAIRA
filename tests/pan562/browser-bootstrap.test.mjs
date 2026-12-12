@@ -158,6 +158,7 @@ test('595 cold manual agent panel opens the separate monitor and rereads its one
   await locked.waitFor();assert.equal(await locked.isDisabled(),true);
   const open=panel.getByRole('button',{name:/Einrichtungsmonitor öffnen/i});assert.equal(await open.isVisible(),true,'no visible entry from locked panel to separate monitor');await open.scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-locked-panel-monitor-entry.png')});await open.click();
   const area=p.locator('.workspace-surfaces'),intent=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await intent.waitFor();assert.ok(await intent.evaluate(e=>document.activeElement===e));
+  assert.equal(await p.locator('.workspace-invocations,[id="shell.module-view"],.workspace-context-projection').count(),0);
   const acceptCount=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;assert.equal(acceptCount(),0);
   const [target]=await Promise.all([f.context.waitForEvent('page'),area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click()]);await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
   await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
@@ -480,7 +481,7 @@ test('P0 prepared monitor order refuses a reconnected target until a new visible
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
-test('595 regular invoice text prepares an explicit target without sending until confirmed, then rereads the same command',async()=>{
+async function withRegularInvoiceSurfaces(check,viewport){
  const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
  let native;
  const f=await processBrowserFixture562({async prepareInstance(options){
@@ -489,12 +490,11 @@ test('595 regular invoice text prepares an explicit target without sending until
  }});
 
  try{
-  const a=f.page,open=async page=>{
-   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
-   await page.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
-   return page.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(!r.ok)throw Error('Missing session');return (await r.json()).sessionId;});
-  };
-  await login(a,f,f.grants[0].grant);await open(a);
+  const a=f.page;if(viewport)await a.setViewportSize(viewport);
+  await login(a,f,f.grants[0].grant);
+  await a.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  await a.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
+  assert.ok(await a.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});return r.ok&&!!(await r.json()).sessionId;}));
   const routes=a.getByLabel('Native Referenz',{exact:true});
   const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
   const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
@@ -515,6 +515,11 @@ test('595 regular invoice text prepares an explicit target without sending until
   const intent=area.locator('[id="surface.monitor-intent"]'),feedback=area.locator('[id="surface.delivery-status"]');
   const prepare=async()=>{await intent.fill('Zeige das ausgewählte Dokument rechts');await intent.press('Enter');};
   await area.getByText(/Zeige das ausgewählte Dokument rechts/).waitFor();
+  await check({a,f,native,routes,area,button,count,target,id,targets,send,choose,stale,intent,feedback,prepare});
+ }finally{await f.close();}
+}
+test('595 regular invoice text prepares an explicit target without sending until confirmed, then rereads the same command',()=>
+ withRegularInvoiceSurfaces(async({a,f,native,routes,area,button,count,target,id,targets,send,choose,stale,intent,feedback,prepare})=>{
   await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');assert.equal(count(),0);
   await targets.selectOption(id);await choose();
   assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);assert.equal(count(),0);
@@ -566,10 +571,149 @@ test('595 regular invoice text prepares an explicit target without sending until
   const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,native.revision);assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
   assert.equal(row.task.model,'NOT_RUN');assert.equal(row.render.surfaceId,id);assert.equal(row.render.objectId,native.invoiceId);assert.deepEqual(row.task.result,row.render);
   await feedback.filter({hasText:'Task COMPLETED'}).filter({hasText:original.commandId}).filter({hasText:native.invoiceId+' · Quellenrevision '+native.revision}).waitFor();
+ }));
 
- }finally{await f.close();}
-});
-
+test('595 regular confirmed invoice and reversible personal card share the same local no-send context',()=>
+ withRegularInvoiceSurfaces(async({a,f,native,button,count,target,id,targets,choose,feedback,prepare})=>{
+  await choose();await targets.selectOption(id);await prepare();
+  assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  assert.ok((await feedback.innerText()).includes(native.invoiceId));assert.ok((await feedback.innerText()).includes(id));
+  assert.ok((await feedback.innerText()).includes('Quellenrevision '+native.revision));
+  await feedback.scrollIntoViewIfNeeded();assert.ok(await feedback.evaluate(el=>el.clientWidth>=el.scrollWidth&&el.getBoundingClientRect().right<=innerWidth));
+  await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-display-check-390.png')});
+  const response=op=>a.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');
+  const [accepted]=await Promise.all([response('accept'),button('Auf Zielfläche anzeigen').click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
+  assert.equal(original.objectId,native.invoiceId);assert.equal(original.expectedRevision,native.revision);assert.equal(original.targetSurfaceId,id);assert.equal(original.targetConnectionEpoch,1);
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  assert.deepEqual(JSON.parse(await target.locator('.surface-content').textContent()),native);
+  await target.locator('[data-readable-native="DOCUMENT"]').waitFor();
+  await target.locator('[data-readable-native="DOCUMENT"]').scrollIntoViewIfNeeded();
+  await target.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-rendered-invoice.png')});
+  const [delivery]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);
+  const display=await delivery.json();assert.deepEqual(display.originalCommand,original);assert.equal(display.task.state,'COMPLETED');
+  assert.deepEqual(display.task.result,display.render);assert.equal(display.task.model,'NOT_RUN');assert.equal(display.render.surfaceId,id);
+  assert.equal(display.render.objectId,native.invoiceId);assert.equal(display.render.dataRevision,native.revision);
+  const editor=a.locator('[id="shell.module-view"]'),card=a.getByLabel('Native Karte für Auftrag',{exact:true});
+  assert.equal(await editor.count(),1,'The regular workspace has no personal invoice view for the selected, readable invoice');
+  assert.equal(await card.count(),1,'No native card to select');
+  const details=a.locator('[id="workspace.module-editor-details"]');
+  if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();
+  const invoice=editor.locator('[data-instance="invoice-value"]'),invocations=a.locator('.workspace-invocations');
+  await invoice.waitFor();assert.equal(await invoice.getAttribute('data-size'),'regular');
+  assert.equal(await editor.getAttribute('data-revision'),'0');
+  assert.deepEqual(await card.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','invoice-value','invoice-table']);
+  assert.equal(await a.locator('[data-instance="native-review"],[id="invocation.target"]').count(),0);
+  const press=label=>a.getByRole('button',{name:label,exact:true}).click(),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const received=(path,method='POST')=>a.waitForResponse(r=>r.url().endsWith('/workspace/'+path)&&r.request().method()===method);
+  const requests=path=>f.requests.filter(r=>r.path.endsWith('/'+path)).length;
+  // Probe forbidden fields against the same valid context, not a missing tab proof.
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  await a.route('**/workspace/module-view/data',async route=>{
+   for(const field of ['erv.human.reviewState','erv.invoice.orderReference']){
+    const denied=await forward549(f,route,q=>{q.fieldIds.push(field);});
+    assert.equal(denied.status,403);assert.equal(JSON.parse(denied.body).error,'DATA_FIELD_DENIED');
+   }
+   await route.continue();
+  },{times:1});
+  const [data]=await Promise.all([received('module-view/data'),card.selectOption('invoice-value')]);
+  const row=await data.json();assert.equal(row.objectId,original.objectId);assert.deepEqual(row.sourceRevisions,{erv:original.expectedRevision});
+  assert.deepEqual(row.components,['VALUE','TABLE']);assert.equal(row.budgets.maximumNativeObjects,1);
+  assert.deepEqual(row.fields.map(f=>f.fieldId),['erv.invoice.amountMinor','erv.invoice.currency','erv.invoice.liabilityStatus']);
+  assert.deepEqual(Object.fromEntries(row.cells.map(c=>[c.fieldId,c.value])),{'erv.invoice.amountMinor':native.invoiceAmountMinor,'erv.invoice.currency':native.currency,'erv.invoice.liabilityStatus':native.status});
+  assert.ok(row.cells.every(c=>c.source==='ERV_NATIVE'&&c.sourceRevision===native.revision&&c.leadingStore===native.leadingStore));
+  await a.locator('[id="shell.context-selection"][data-selection="pan.erv.module-card"]').waitFor({state:'attached'});
+  await a.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"] [data-instance="invoice-value"][data-selected="true"]').waitFor();
+  // Even with a real destination, the card form must not offer a display executable.
+  await a.route('**/workspace/invocations/resolve',async route=>{
+   const denied=await forward549(f,route,q=>{q.targetSurfaceId=id;});
+   assert.equal(denied.status,200);assert.equal(JSON.parse(denied.body).set,null);assert.equal(JSON.parse(denied.body).outcome,'NONE');
+   await route.continue();
+  },{times:1});
+  await text.fill('Zeige das ausgewählte Dokument rechts');await text.press('Enter');
+  await a.locator('.workspace-invocations[data-state="NONE"]').waitFor();
+  assert.equal(requests('invocations/admit'),0);assert.equal(count(),1);
+  await invocations.getByText(/die Anzeige separat bestätigen/).scrollIntoViewIfNeeded();
+  await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-display-refused-390.png')});
+  const geometry=[{width:1280,zoom:1},{width:390,zoom:2},{width:390,zoom:1}];
+  async function measureCard(phase){
+   for(const sample of geometry){
+    const {width,zoom}=sample;
+    await a.setViewportSize({width,height:900});await a.evaluate(z=>{document.body.style.zoom=String(z);},zoom);
+    await invoice.scrollIntoViewIfNeeded();
+    const box=await invoice.evaluate(async el=>{
+     await document.fonts.ready;
+     const {left,right,width,height}=el.getBoundingClientRect();
+     return {selected:el.dataset.selected,width,height,fits:left>=0&&right<=innerWidth};
+    });
+    assert.equal(box.selected,'true');assert.ok(box.fits&&box.height>0);
+    if(phase==='before')sample.cardWidth=box.width;
+    assert.equal(box.width,sample.cardWidth);sample[phase]=box.height;
+    if(phase==='preview')await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`595-invoice-preview-${width}-${zoom}.png`)});
+   }
+  }
+  await measureCard('before');
+  await text.fill('Mach die Karte kleiner');
+  const [effect]=await Promise.all([received('invocations/execute'),press('Finalen Auftrag prüfen')]);
+  await a.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  const {invocationId,result}=await effect.json();assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  assert.equal(result.phase,'PREVIEW_VALIDATED');assert.equal(result.personalProfileSaved,false);
+  assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
+  const confirm='Genau diese persönliche View bestätigen und speichern';
+  await measureCard('preview');
+  // A directly confirmed PAN597 display has no invocation parent. Its real proof
+  // and the preview can be checked in CONTEXT, not asserted as a RULES pair.
+  const phase=async(label,op,state)=>{
+   const [r]=await Promise.all([received('context-projection/'+op),press(label)]);assert.equal(r.status(),200);
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();return r;
+  };
+  const prepared=await (await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED')).json(),snapshot=JSON.parse(prepared.snapshotBytes);
+  assert.equal(prepared.realModelAcceptance,false);assert.equal(prepared.checkpointRequestSent,false);assert.equal(snapshot.constraints.noSend,true);
+  assert.equal(JSON.parse(prepared.promptBytes).modelDispatch,false);assert.equal(prepared.model,'NOT_RUN');assert.equal(prepared.executionAuthorityGranted,false);
+  const tasks=[original.commandId,invocationId].map(id=>snapshot.tasks.find(t=>t.taskId===id));
+  assert.deepEqual(tasks.map(t=>t.resultPhase),['DOCUMENT_RENDERED','PREVIEW_VALIDATED']);
+  assert.ok(tasks.every(t=>t.state==='COMPLETED'&&t.independentTargetEffectVerified&&t.resourceRefs.objectRef.objectId===native.invoiceId&&t.constraints.noSend&&!t.proof.personalViewPersistenceProduced));
+  assert.equal(tasks[0].sourceBinding,null);assert.equal(tasks[0].resourceRefs.documentRef.dataRevision,native.revision);
+  assert.equal(tasks[0].resourceRefs.target.surfaceId,id);assert.equal(tasks[1].resourceRefs.objectRef.instanceId,'invoice-value');
+  const included=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(included.request().postData(),prepared.promptBytes);assert.equal((await included.json()).observedRequestDigest,prepared.promptDigest);
+  const checked=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(checked.contractResultAccepted,true);assert.equal(checked.realModelAcceptance,false);assert.equal(checked.constraints.noSend,true);
+  for(const task of tasks)assert.ok(checked.independentlyChecked.some(p=>p.taskId===task.taskId&&p.proofRef===task.proof.proofRef&&p.kind===task.proof.issuerKind));
+  assert.equal(requests('module-view/confirm'),0);
+  const profile=[];
+  async function save(candidate,revision,size){
+   const button=editor.getByRole('button',{name:confirm,exact:true});await button.focus();assert.ok(await button.evaluate(e=>document.activeElement===e));
+   const [write,read]=await Promise.all([received('module-view/confirm'),received('module-view','GET'),button.press('Enter')]);
+   assert.equal(write.status(),200);assert.equal(read.status(),200);
+   const receipt=await write.json(),fresh=await read.json();assert.equal(receipt.kind,candidate.kind);assert.equal(receipt.independentReadbackRequired,true);
+   assert.equal(receipt.confirmedCandidateDigest,candidate.candidateDigest);assert.equal(fresh.confirmedCandidateDigest,candidate.candidateDigest);
+   assert.equal(fresh.viewDigest,candidate.afterDigest);assert.equal(fresh.independentNativeRead,true);assert.equal(fresh.revision,revision);
+   assert.equal(fresh.view.instances.find(i=>i.instanceId==='invoice-value').size,size);
+   await a.locator('[id="shell.module-view"][data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"][data-revision="'+revision+'"]').waitFor();
+   assert.equal(await invoice.getAttribute('data-size'),size);assert.equal(requests('module-view/confirm'),revision);
+   profile.push({kind:receipt.kind,revision:fresh.revision,digest:fresh.viewDigest,size:await invoice.getAttribute('data-size')});
+  }
+  await save(result.preview,1,'compact');
+  const [reread]=await Promise.all([received('module-view','GET'),press('Neu lesen — Entwurf behalten')]);
+  const current=await reread.json();assert.equal(current.revision,1);assert.equal(current.viewDigest,result.preview.afterDigest);
+  await a.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"][data-revision="1"]').waitFor();
+  const [undo]=await Promise.all([received('module-view/undo-preview'),press('Letzten gespeicherten Viewstand zurückholen')]);
+  const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,result.preview.beforeDigest);
+  await a.locator('[id="shell.module-view"][data-state="PREVIEW_ONLY"]').waitFor();assert.equal(requests('module-view/confirm'),1);
+  await save(previous,2,'regular');assert.equal(await editor.getAttribute('data-effect-phase'),'RESTORED');
+  await measureCard('undo');
+  for(const {width,zoom,before,preview,undo} of geometry){
+   assert.equal(undo,before,`Undo must restore the selected card height at ${width}px zoom ${zoom}`);
+   assert.ok(preview<before,`Compact must shrink the selected card at ${width}px zoom ${zoom}: ${before} → ${preview} → ${undo}`);
+  }
+  assert.equal(count(),1);assert.equal(requests('invocations/execute'),1);assert.equal(requests('invocations/admit'),1);
+  assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')||r.path.includes('/erv-human/')).length,0);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-regular-invoice.json'),JSON.stringify({
+   invoiceId:display.render.objectId,revision:display.render.dataRevision,surfaceId:display.render.surfaceId,displayTask:original.commandId,previewTask:invocationId,
+   displaySourceBinding:tasks[0].sourceBinding,phases:tasks.map(t=>t.resultPhase),checkpoint:checked.phase,noSend:checked.constraints.noSend,model:checked.model,
+   verified:checked.independentlyChecked.map(p=>({task:p.taskId,kind:p.kind})),displayAccepts:count(),executions:requests('invocations/execute'),profile,geometry
+  },null,2)+'\n');
+ },{width:390,height:844}));
 test('605 regular owner pairs one explicitly bound demo invoice, renders only approved fields and revokes access',async()=>{
  const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
  let native;

@@ -3,7 +3,7 @@ import { constants, closeSync, lstatSync, openSync, realpathSync } from "node:fs
 import { isAbsolute, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { defaultBrowserProfileV1, migrateBrowserProfileV1, resolveBrowserProfileV1, validateBrowserProfileWriteV1 } from "../../dist/packages/contracts/src/browser-profile-v1.js";
-import { defaultWorkspaceModuleViewV1, validateWorkspaceModuleViewV1 } from "../../dist/packages/contracts/src/workspace-module-view-v1.js";
+import { defaultWorkspaceModuleViewV1, invoiceOnlyViewFieldsV1, validateWorkspaceModuleViewV1 } from "../../dist/packages/contracts/src/workspace-module-view-v1.js";
 import { modelConnectionClosedV1, validateModelConnectionLimitsV1, MODEL_CONNECTION_PHASES_V1 } from '../../dist/packages/contracts/src/workspace-model-connection-v1.js';
 import {defaultWorkspaceAppearanceV1,validateWorkspaceAppearanceV1,validateWorkspaceAppearanceWriteV1,validateWorkspaceAppearanceReadV1} from '../../dist/packages/contracts/src/browser-profile-v1.js';
 const ownedModuleViewStores = new WeakMap();
@@ -120,8 +120,8 @@ export function createWorkspaceModuleViewStoreV1({ root, fields }) {
   if (!file.isFile() || file.isSymbolicLink() || file.nlink !== 1 || file.uid !== process.getuid() || (file.mode & 0o777) !== 0o600) throw new Error("VIEW_STORE_ROOT_DENIED");
   // Validate/copy caller-owned metadata once, never execute a callback inside a
   // transaction. Current native field/rights checks are a separate owner gate.
-  const defaultView = validateWorkspaceModuleViewV1(defaultWorkspaceModuleViewV1(), fields);
-  const metadata = Object.freeze(fields.map(f => Object.freeze({ ...f })));
+  const defaultView = validateWorkspaceModuleViewV1(defaultWorkspaceModuleViewV1(fields), fields);
+  const metadata = fields === invoiceOnlyViewFieldsV1 ? fields : Object.freeze(fields.map(f => Object.freeze({ ...f })));
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout=3000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS workspace_module_views (tenant_id TEXT NOT NULL,subject_id TEXT NOT NULL,instance_id TEXT NOT NULL,generation INTEGER NOT NULL,module_id TEXT NOT NULL,view_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=1),view_json TEXT NOT NULL,view_digest TEXT NOT NULL,candidate_digest TEXT NOT NULL,PRIMARY KEY(tenant_id,subject_id,instance_id,generation,module_id,view_id)) STRICT; CREATE TABLE IF NOT EXISTS workspace_module_view_history (tenant_id TEXT NOT NULL,subject_id TEXT NOT NULL,instance_id TEXT NOT NULL,generation INTEGER NOT NULL,module_id TEXT NOT NULL,view_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=0),view_json TEXT NOT NULL,view_digest TEXT NOT NULL,candidate_digest TEXT,PRIMARY KEY(tenant_id,subject_id,instance_id,generation,module_id,view_id,revision)) STRICT;");
   let closed = false, reservation = null;
