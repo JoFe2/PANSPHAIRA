@@ -263,13 +263,32 @@ async function start() {
     if(native&&source&&activation.live()){const invoice=api.invoice();if(invoice)return {context:contextSelection!.current(),invoice,root:target,main,isLive:activation.live};}
   }
   disposal(); window.addEventListener("hashchange", () => {if(navigation)navigation.hashChange(acceptedHash,()=>{latestActivation=Object.freeze({});},()=>{void activate();});else if(workspaceFlags().ownerInvoiceNavigation==='true'&&(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty()))){history.replaceState(null,'',acceptedHash);widget.textContent='Navigation angehalten: Entwurf behalten. Erst verwerfen oder nativ zurücklesen; kein Retry.';}else void activate();}, { signal: lifetime.signal });
-  element(browserWorkspaceStringValuesV1[216] as string).addEventListener("click", async () => {
-    const response = await fetch(base + "/workspace/logout", { method: "POST", credentials: browserWorkspaceStringValuesV1[6] });
-    if (response.status !== 200) { widget.textContent = "Abmelden nicht bestätigt. Keine Erfolgsmeldung."; return; }
+  function retireWorkspace(confirmed: boolean) {
+    if (lifetime.signal.aborted) return;
     mobileArea('TASK');taskMode.disabled=true;assistantMode.disabled=true;
     contextSelection?.close(); owner.close(); registry.close(); lifetime.abort();currentObjectId=null; syncWorkspaceNavigation(); nav.replaceChildren(); actions.replaceChildren(); panel.replaceChildren(); panel.hidden = true;
-    denyNotice("Abgemeldet", "Die aktuelle Session wurde serverseitig widerrufen.");
-    (element(browserWorkspaceStringValuesV1[216] as string) as HTMLButtonElement).disabled = true; widget.textContent = "Session beendet.";
+    delete main.dataset.surfaceObjectId; delete main.dataset.surfaceProjectionDigest; delete workspaceFlags().nativeRevision;
+    if (confirmed) denyNotice("Abgemeldet", "Die aktuelle Session wurde serverseitig widerrufen.");
+    else denyNotice("Sitzung nicht mehr bestätigt", "Der bisherige Arbeitsplatz wurde geschlossen. Bitte neu anmelden oder die Seite neu laden.");
+    (element(browserWorkspaceStringValuesV1[216] as string) as HTMLButtonElement).disabled = true;
+    widget.textContent = confirmed ? "Session beendet." : "Bisherige Ansicht geschlossen.";
+  }
+  // A sibling can request a fresh check, never grant access or log another session out.
+  const sessionChanges = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pan.workspace.session-change/v1:' + base) : null;
+  lifetime.signal.addEventListener('abort', () => sessionChanges?.close(), {once:true});
+  sessionChanges?.addEventListener('message', async event => {
+    if (event.data !== 'recheck' || lifetime.signal.aborted) return;
+    const binding = owner.context();
+    const reply = await get(browserWorkspaceStringValuesV1[18] as string, AbortSignal.any([lifetime.signal, AbortSignal.timeout(3000)])).catch(() => null);
+    const current = reply?.value as BrowserContextV1 | undefined;
+    if (reply?.status === 200 && current?.sessionId === binding.sessionId && current.tenantId === binding.tenantId) return;
+    retireWorkspace(false);
+  });
+  element(browserWorkspaceStringValuesV1[216] as string).addEventListener("click", async () => {
+    const response = await fetch(base + "/workspace/logout", { method: "POST", credentials: browserWorkspaceStringValuesV1[6] });
+    if (lifetime.signal.aborted) return;
+    if (response.status !== 200) { widget.textContent = "Abmelden nicht bestätigt. Keine Erfolgsmeldung."; return; }
+    try { sessionChanges?.postMessage('recheck'); } finally { retireWorkspace(true); }
   }, { signal: lifetime.signal });
   const profileReady = createWorkspaceProfileEditorV1({ root: element(browserWorkspaceStringValuesV1[199] as string), base, sessionId: owner.context().sessionId, signal: lifetime.signal,
     apply: applyPresentation, denied() { presentation = null; owner.switchContext({ ...owner.context(), objectId: null, revision: owner.context().revision + 1 }); disposal(); denyNotice(browserWorkspaceStringValuesV1[235] as string, "Aktuelle Session abgelaufen oder gewechselt. Keine fachlichen Daten aus dem alten Kontext."); },

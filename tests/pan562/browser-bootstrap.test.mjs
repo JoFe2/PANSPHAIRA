@@ -571,6 +571,23 @@ test('595 regular invoice text prepares an explicit target without sending until
   const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,native.revision);assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
   assert.equal(row.task.model,'NOT_RUN');assert.equal(row.render.surfaceId,id);assert.equal(row.render.objectId,native.invoiceId);assert.deepEqual(row.task.result,row.render);
   await feedback.filter({hasText:'Task COMPLETED'}).filter({hasText:original.commandId}).filter({hasText:native.invoiceId+' · Quellenrevision '+native.revision}).waitFor();
+  // The target stays open: logging out the shared session must retire its live projection too.
+  const rendered=target.locator('[data-readable-native="DOCUMENT"]');assert.ok(await rendered.isVisible());
+  // A hint without a server-side sign-out is not authority to close a valid session.
+  const [check]=await Promise.all([
+   target.waitForResponse(r=>r.url().endsWith('/workspace/context')&&r.request().method()==='GET'),
+   a.evaluate(()=>{const bus=new BroadcastChannel('pan.workspace.session-change/v1:'+location.pathname.replace(/\/workspace$/,''));bus.postMessage('recheck');bus.close();})
+  ]);
+  assert.equal(check.status(),200);await check.finished();assert.ok(await rendered.isVisible());
+  const [logout]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/workspace/logout')),a.getByRole('button',{name:'Abmelden',exact:true}).click()]);
+  assert.equal(logout.status(),200);await a.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();
+  assert.equal(await target.evaluate(async()=>(await fetch(location.pathname+'/context',{cache:'no-store'})).status),401);
+  await rendered.waitFor({state:'detached',timeout:5000});
+  await target.getByRole('heading',{name:'Sitzung nicht mehr bestätigt',exact:true}).waitFor();
+  assert.equal(await target.locator('.surface-content,.workspace-surfaces,[data-surface-object-id]').count(),0);
+  assert.equal(await target.evaluate(id=>document.body.textContent.includes(id),native.invoiceId),false);
+  assert.ok(await target.getByRole('button',{name:'Abmelden',exact:true}).isDisabled());
+  assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.endsWith('/workspace/logout')).length,1);assert.deepEqual(f.errors,[]);
  }));
 
 test('595 regular confirmed invoice and reversible personal card share the same local no-send context',()=>
