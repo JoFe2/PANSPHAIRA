@@ -590,9 +590,67 @@ test('595 regular invoice text prepares an explicit target without sending until
   assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.endsWith('/workspace/logout')).length,1);assert.deepEqual(f.errors,[]);
  }));
 
+for(const [action,first,next] of [
+ ['Main-Vertragssnapshot fixieren','snapshot','prepare'],
+ ['Abschluss und Delta unabhängig lesen','reconcile','snapshot'],
+ ['Abschluss und Delta unabhängig lesen','snapshot','reconcile']
+])test(`612 regular invoice: stopping a held ${first} prevents ${next} until an explicit new action`,()=>
+ withRegularInvoiceSurfaces(async({a,f,count})=>{
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  const press=name=>a.getByRole('button',{name,exact:true}).click();
+  const panel=a.locator('.workspace-context-projection'),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const path=op=>'/t/tenant-a/workspace/context-projection/'+op;
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  await a.route('**'+path(first),async route=>{
+   try{
+    const response=await forward549(f,route);
+    assert.equal(response.status,200);assert.equal(response.tlsAuthorized,true);
+    held.resolve();await release.promise;
+    await route.fulfill({status:200,body:response.body,contentType:'application/json'});
+   }catch(error){held.reject(error);await route.abort();}
+  },{times:1});
+  try{
+   const operations=from=>f.requests.slice(from).map(r=>r.path).filter(p=>p.includes(path('')));
+   const from=f.requests.length;await press(action);
+   const {setTimeout:delay}=await import('node:timers/promises');
+   await Promise.race([held.promise,delay(5000,null,{ref:false}).then(()=>{throw Error('Missing native '+first+' response');})]);
+   if(next==='reconcile')assert.deepEqual(operations(from),[path('snapshot')]);
+   await press('Lokalen Checkpoint anhalten');await text.focus();
+   assert.equal(await panel.getAttribute('data-state'),'LOCAL_STOPPED');
+   const before=f.requests.length,returned=a.waitForResponse(r=>r.url().endsWith(path(first)));
+   release.resolve();assert.equal(await (await returned).finished(),null);
+   // Bound only the observation of a forbidden follow-up to the real, completed response.
+   await a.waitForTimeout(500);
+   assert.deepEqual(operations(before),[]);
+   assert.equal(await panel.getAttribute('data-state'),'LOCAL_STOPPED');
+   assert.equal(await panel.getAttribute('data-snapshot-digest'),'');
+   assert.ok(await text.evaluate(el=>document.activeElement===el));
+   const [fresh]=await Promise.all([a.waitForResponse(r=>r.url().endsWith(path(next))),press(action)]);
+   assert.equal(fresh.status(),200);assert.equal(f.requests.slice(before).filter(r=>r.path.endsWith(path(next))).length,1);
+   const state=next==='prepare'?'PREPARED':'INDEPENDENT_READBACK';
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();
+   // A delayed bootstrap token must not prime the next independent read.
+   if(next==='reconcile')assert.deepEqual(operations(before),[path('snapshot'),path('reconcile'),path('snapshot')]);
+   assert.equal(count(),0);assert.deepEqual(f.errors,[]);
+  }finally{release.resolve();}
+ }));
+
 test('595 regular confirmed invoice and reversible personal card share the same local no-send context',()=>
  withRegularInvoiceSurfaces(async({a,f,native,button,count,target,id,targets,choose,feedback,prepare})=>{
-  await choose();await targets.selectOption(id);await prepare();
+  const press=label=>a.getByRole('button',{name:label,exact:true}).click(),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const received=(path,method='POST')=>a.waitForResponse(r=>r.url().endsWith('/workspace/'+path)&&r.request().method()===method);
+  const phase=async(label,op,state)=>{
+   const [r]=await Promise.all([received('context-projection/'+op),press(label)]);assert.equal(r.status(),200);
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();return r;
+  };
+  await choose();await targets.selectOption(id);
+  // Hold a real local checkpoint across both short actions. No model is dispatched.
+  const turn=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const first=await turn.json(),initial=turn.request().postDataJSON();
+  assert.equal(initial.boundary,'TURN');assert.equal(initial.previousRequestId,null);
+  assert.equal(JSON.parse(first.snapshotBytes).constraints.noSend,true);
+  assert.equal(JSON.parse(first.promptBytes).modelDispatch,false);
+  await prepare();
   assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet/);
   assert.ok((await feedback.innerText()).includes(native.invoiceId));assert.ok((await feedback.innerText()).includes(id));
   assert.ok((await feedback.innerText()).includes('Quellenrevision '+native.revision));
@@ -620,8 +678,6 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   assert.equal(await editor.getAttribute('data-revision'),'0');
   assert.deepEqual(await card.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','invoice-value','invoice-table']);
   assert.equal(await a.locator('[data-instance="native-review"],[id="invocation.target"]').count(),0);
-  const press=label=>a.getByRole('button',{name:label,exact:true}).click(),text=a.getByLabel('Finaler Auftragstext',{exact:true});
-  const received=(path,method='POST')=>a.waitForResponse(r=>r.url().endsWith('/workspace/'+path)&&r.request().method()===method);
   const requests=path=>f.requests.filter(r=>r.path.endsWith('/'+path)).length;
   // Probe forbidden fields against the same valid context, not a missing tab proof.
   const {forward549}=await import('../pan549/browser-fixture.mjs');
@@ -679,11 +735,21 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   await measureCard('preview');
   // A directly confirmed PAN597 display has no invocation parent. Its real proof
   // and the preview can be checked in CONTEXT, not asserted as a RULES pair.
-  const phase=async(label,op,state)=>{
-   const [r]=await Promise.all([received('context-projection/'+op),press(label)]);assert.equal(r.status(),200);
-   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();return r;
-  };
-  const prepared=await (await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED')).json(),snapshot=JSON.parse(prepared.snapshotBytes);
+  const receiver=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(receiver.request().postData(),first.promptBytes);
+  assert.equal((await receiver.json()).observedRequestDigest,first.promptDigest);
+  const baseline=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(baseline.requestId,first.requestId);assert.equal(baseline.decision,'CONTINUE_LOCAL_NO_SEND');
+  assert.equal(baseline.realModelAcceptance,false);
+  const tool=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const next=tool.request().postDataJSON();
+  assert.equal(next.boundary,'TOOL');assert.equal(next.previousRequestId,first.requestId);assert.equal(next.cursor,baseline.cursor);
+  const prepared=await tool.json(),snapshot=JSON.parse(prepared.snapshotBytes);
+  assert.notEqual(prepared.requestId,first.requestId);
+  assert.notEqual(prepared.snapshotDigest,first.snapshotDigest);
+  assert.ok(snapshot.streamHead.seq>baseline.cursor);
+  const earlier=JSON.parse(first.snapshotBytes).tasks.map(t=>t.taskId);
+  assert.ok(!earlier.includes(original.commandId)&&!earlier.includes(invocationId));
   assert.equal(prepared.realModelAcceptance,false);assert.equal(prepared.checkpointRequestSent,false);assert.equal(snapshot.constraints.noSend,true);
   assert.equal(JSON.parse(prepared.promptBytes).modelDispatch,false);assert.equal(prepared.model,'NOT_RUN');assert.equal(prepared.executionAuthorityGranted,false);
   const tasks=[original.commandId,invocationId].map(id=>snapshot.tasks.find(t=>t.taskId===id));
@@ -694,6 +760,7 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   const included=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
   assert.equal(included.request().postData(),prepared.promptBytes);assert.equal((await included.json()).observedRequestDigest,prepared.promptDigest);
   const checked=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(checked.decision,'CONTINUE_LOCAL_NO_SEND');assert.equal(checked.requestId,prepared.requestId);
   assert.equal(checked.contractResultAccepted,true);assert.equal(checked.realModelAcceptance,false);assert.equal(checked.constraints.noSend,true);
   for(const task of tasks)assert.ok(checked.independentlyChecked.some(p=>p.taskId===task.taskId&&p.proofRef===task.proof.proofRef&&p.kind===task.proof.issuerKind));
   assert.equal(requests('module-view/confirm'),0);
@@ -727,6 +794,7 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')||r.path.includes('/erv-human/')).length,0);assert.deepEqual(f.errors,[]);
   writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-regular-invoice.json'),JSON.stringify({
    invoiceId:display.render.objectId,revision:display.render.dataRevision,surfaceId:display.render.surfaceId,displayTask:original.commandId,previewTask:invocationId,
+   resumedFrom:first.requestId,continuedAt:prepared.requestId,decision:checked.decision,
    displaySourceBinding:tasks[0].sourceBinding,phases:tasks.map(t=>t.resultPhase),checkpoint:checked.phase,noSend:checked.constraints.noSend,model:checked.model,
    verified:checked.independentlyChecked.map(p=>({task:p.taskId,kind:p.kind})),displayAccepts:count(),executions:requests('invocations/execute'),profile,geometry
   },null,2)+'\n');
