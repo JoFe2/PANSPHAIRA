@@ -10731,7 +10731,7 @@
         {
           "path": "docs/architecture/protected-browser-bootstrap-resume-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "a1b0c59d61b4adc1336bdf5179a55cf363415e037ba3038f8d511b718818b988"
+          "sha256": "97419e5201072520b908e37300f0e7c0aa73b73aa5f6aa39ce57cc2e9b01f702"
         },
         {
           "path": "packages/browser-workspace/src/workspace-bootstrap-v1.css",
@@ -10771,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "477db461426d2b29eb7084cf4345fca56f3473880467c1fc3d7d45d22779bec0"
+          "sha256": "24ea5fcc3425e71f150ccc0cd79dadda0889fb80b625f2921c9def06da77c65d"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
@@ -11740,7 +11740,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.ts",
           "role": "SOURCE",
-          "sha256": "93801b48c69777508b022fadeacf988040a4ce5b147e63e1cb8775ced1d28b90"
+          "sha256": "56bcd134ef9f894bf82a89d99486a906f2a505103a6db378e5b64d073d530cb0"
         },
         {
           "path": "packages/browser-workspace/src/workspace-surfaces-v2.css",
