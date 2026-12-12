@@ -10176,7 +10176,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "cb5d03e170d4f9d207f3af1f48fa5dc3fba7d5def31d8db3028974326b53992b"
+          "sha256": "3955a4a9d1f5fcf750fb2d6a25f9ef1befa4b446b70bdd85b7f9e71d4922c437"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
