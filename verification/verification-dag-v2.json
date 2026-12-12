@@ -10176,7 +10176,7 @@
         {
           "path": "packages/browser-workspace/src/app.ts",
           "role": "SOURCE",
-          "sha256": "1bd5085f6fc6a9e27a01db645a8d1e2bb165b5c6e36dc50a3a6e1e3601f0f639"
+          "sha256": "3955a4a9d1f5fcf750fb2d6a25f9ef1befa4b446b70bdd85b7f9e71d4922c437"
         },
         {
           "path": "packages/browser-workspace/src/plugin-diagnostics-v1.ts",
@@ -10771,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "e4b3012c36bc48a9689ef554ad103af9483e9242b058e72f75b7e10a2efac998"
+          "sha256": "519d39bac9245e00ed48d4420809924b1f8647dfce793f3b3551f60be80201c1"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",

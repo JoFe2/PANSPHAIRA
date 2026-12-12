@@ -24,12 +24,16 @@ const element = (id: string): HTMLElement => { const node = byId(id); if (!node)
 async function start() {
   const scope = /^\/t\/([a-z0-9][a-z0-9-]{0,63})\/workspace$/.exec(location.pathname); if (!scope) throw new Error("WORKSPACE_ROUTE_DENIED");
   const base = "/t/" + scope[1]; const main = element(browserWorkspaceStringValuesV1[17] as string); const panel = element(browserWorkspaceStringValuesV1[218] as string); const actions = element(browserWorkspaceStringValuesV1[215] as string); const nav = element(browserWorkspaceStringValuesV1[37] as string); const widget = element(browserWorkspaceStringValuesV1[119] as string);
-  const lifetime = new AbortController(); let link: BrowserDeepLinkV1 | null = null;let currentObjectId:string|null=null;
-  nav.addEventListener('focusin',event=>{const item=event.target instanceof Element?event.target.closest<HTMLElement>('.workspace-nav-item'):null;if(item?.parentElement===nav)item.scrollIntoView({block:'nearest',inline:'nearest'});},{signal:lifetime.signal});
+  const lifetime = new AbortController();
+  const workspaceSignal = lifetime.signal;
+  const retired = () => workspaceSignal.aborted;
+  const untilRetired = { signal: workspaceSignal };
+  let link: BrowserDeepLinkV1 | null = null;let currentObjectId:string|null=null;
+  nav.addEventListener('focusin',event=>{const item=event.target instanceof Element?event.target.closest<HTMLElement>('.workspace-nav-item'):null;if(item?.parentElement===nav)item.scrollIntoView({block:'nearest',inline:'nearest'});},untilRetired);
 
   const taskMode=element('workspace.mode-task')as HTMLButtonElement,assistantMode=element('workspace.mode-assistant')as HTMLButtonElement;workspaceFlags().mobileWorkArea='TASK';assistantMode.disabled=true;
   function mobileArea(area:'TASK'|'ASSISTANT',focus=true){if(area==='ASSISTANT'&&!byId('shell.agent-panel'))area='TASK';workspaceFlags().mobileWorkArea=area;taskMode.setAttribute('aria-pressed',String(area==='TASK'));assistantMode.setAttribute('aria-pressed',String(area==='ASSISTANT'));if(!focus)return;if(area==='TASK'&&!main.hidden)main.focus({preventScroll:true});else byId('shell.agent-panel')?.querySelector<HTMLElement>('.agent-title')?.focus({preventScroll:true});}
-  taskMode.addEventListener('click',()=>mobileArea('TASK'),{signal:lifetime.signal});assistantMode.addEventListener('click',()=>mobileArea('ASSISTANT'),{signal:lifetime.signal});
+  taskMode.addEventListener('click',()=>mobileArea('TASK'),untilRetired);assistantMode.addEventListener('click',()=>mobileArea('ASSISTANT'),untilRetired);
   let profileEditor: Awaited<ReturnType<typeof createWorkspaceProfileEditorV1>> | null = null;
   let presentation: BrowserProfileReadV1 | null = null; let panelEpoch = 0;
   let notifications: ReturnType<typeof createWorkspaceNotificationsV1> | null = null;
@@ -49,7 +53,7 @@ async function start() {
     }
     composeReferenceModules(); syncWorkspaceNavigation(); return true;
   }
-  function fitAssistantDock(){if(lifetime.signal.aborted)return;const root=assistantHost.querySelector<HTMLElement>('[id="shell.agent-panel"]'),visible=!!root?.getClientRects().length;
+  function fitAssistantDock(){if(retired())return;const root=assistantHost.querySelector<HTMLElement>('[id="shell.agent-panel"]'),visible=!!root?.getClientRects().length;
     // Project the existing owned information slot; never clone it or create a second owner.
     if(visible&&!panel.hidden&&panel.parentElement!==assistantHost)assistantHost.append(panel);
     else if(!visible&&panel.parentElement===assistantHost){const order=presentation?.profile.items??[],index=order.findIndex(item=>cards.get(item.id)===panel),next=order.slice(index+1).map(item=>cards.get(item.id)).find(node=>node?.parentElement===canvas);canvas.insertBefore(panel,next??null);}
@@ -57,7 +61,7 @@ async function start() {
     if(!visible||!root)return;if(assistantHost.style.getPropertyValue('--workspace-assistant-offset')!=='0px')assistantHost.style.setProperty('--workspace-assistant-offset','0px');
     const available=Math.max(180,window.innerHeight-Math.max(0,root.getBoundingClientRect().top)-12),chrome=Math.ceil(((root.querySelector<HTMLElement>('.agent-header')?.getBoundingClientRect().height??0)+(root.querySelector<HTMLElement>('.agent-integrated-composer')?.getBoundingClientRect().height??0))/(parseFloat(getComputedStyle(root).zoom)||1))+30,height=Math.floor(Math.max(available,chrome))+'px';if(assistantHost.style.getPropertyValue('--workspace-assistant-height')!==height)assistantHost.style.setProperty('--workspace-assistant-height',height);
   }
-  const dockObserver=new ResizeObserver(()=>requestAnimationFrame(fitAssistantDock));for(const e of [document.querySelector('.product-header'),document.querySelector('.workspace-module-strip'),document.querySelector('.workspace-workarea')])if(e)dockObserver.observe(e);window.addEventListener('resize',()=>requestAnimationFrame(fitAssistantDock),{signal:lifetime.signal});window.addEventListener('scroll',()=>requestAnimationFrame(fitAssistantDock),{passive:true,signal:lifetime.signal});lifetime.signal.addEventListener('abort',()=>dockObserver.disconnect(),{once:true}); const boundary = element(browserWorkspaceStringValuesV1[113] as string);
+  const dockObserver=new ResizeObserver(()=>requestAnimationFrame(fitAssistantDock));for(const e of [document.querySelector('.product-header'),document.querySelector('.workspace-module-strip'),document.querySelector('.workspace-workarea')])if(e)dockObserver.observe(e);window.addEventListener('resize',()=>requestAnimationFrame(fitAssistantDock),untilRetired);window.addEventListener('scroll',()=>requestAnimationFrame(fitAssistantDock),{passive:true,signal:workspaceSignal});workspaceSignal.addEventListener('abort',()=>dockObserver.disconnect(),{once:true}); const boundary = element(browserWorkspaceStringValuesV1[113] as string);
   const cards=new Map([...canvas.children].filter((node):node is HTMLElement=>node instanceof HTMLElement&&!!node.id).map(node=>[node.dataset.profileContribution??node.id,node]));
   const selectedPanel=()=>routePanelV1(registry,link?.path);
   async function renderPanel() {
@@ -99,51 +103,55 @@ async function start() {
     if (configurationFocus?.isConnected && !main.hidden) configurationFocus.focus({ preventScroll: true });
   }
   const skip = document.querySelector<HTMLAnchorElement>(".skip-link"); if (!skip) throw new Error("SHELL_SKIP_LINK_MISSING");
-  skip.addEventListener("click", event => { event.preventDefault(); if (main.hidden) element(browserWorkspaceStringValuesV1[199] as string).querySelector<HTMLButtonElement>(browserWorkspaceStringValuesV1[1] as string)?.focus(); else main.focus(); }, { signal: lifetime.signal });
+  skip.addEventListener("click", event => { event.preventDefault(); if (main.hidden) element(browserWorkspaceStringValuesV1[199] as string).querySelector<HTMLButtonElement>(browserWorkspaceStringValuesV1[1] as string)?.focus(); else main.focus(); }, untilRetired);
   async function get(path: string, signal?: AbortSignal) {
     const response = await fetch(base + path, { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], ...(signal ? { signal } : {}) });
     return { status: response.status, value: response.status === 200 ? await response.json() as unknown : null };
   }
-  const bootstrap = await get(browserWorkspaceStringValuesV1[18] as string); if (bootstrap.status !== 200) throw new Error("WORKSPACE_SESSION_DENIED");
+  const readSession = (signal?: AbortSignal) => get(browserWorkspaceStringValuesV1[18] as string, signal);
+  function matchesSession(reply: Awaited<ReturnType<typeof readSession>> | null, expected: BrowserContextV1) {
+    const current = reply?.value as BrowserContextV1 | null;
+    return reply?.status === 200 && current?.tenantId === expected.tenantId && current.sessionId === expected.sessionId;
+  }
+  const bootstrap = await readSession(); if (bootstrap.status !== 200) throw new Error("WORKSPACE_SESSION_DENIED");
   const owner = createBrowserContextOwnerV1({ initialContext: bootstrap.value as BrowserContextV1, async readBackend(context, signal) {
-    const expected = link; const fresh = await get(browserWorkspaceStringValuesV1[18] as string, signal);
-    const current = fresh.value as BrowserContextV1 | null;
-    if (fresh.status !== 200 || current?.tenantId !== context.tenantId || current.sessionId !== context.sessionId) return { status: 401, value: null };
+    const expected = link; const fresh = await readSession(signal);
+    if (!matchesSession(fresh, context)) return { status: 401, value: null };
     const path=context.objectId===null?'/api/status':registry.routeSlots(expected?.path,'VIEW')[0]?.objectRoute?.readPath?.(context.objectId,expected?.revision??null);
     if(!path)return {status:403,value:null};
     const response=await get(path,signal);
-    const after = await get(browserWorkspaceStringValuesV1[18] as string, signal); const binding = after.value as BrowserContextV1 | null;
-    if (after.status !== 200 || binding?.tenantId !== context.tenantId || binding.sessionId !== context.sessionId) return { status: 401, value: null };
+    const after = await readSession(signal);
+    if (!matchesSession(after, context)) return { status: 401, value: null };
     return response;
   } });
   const contextSelection = workspaceFlags().ownerContextSelection === "true"
-    ? createWorkspaceContextSelectionV1({ root: element("shell.context-selection"), base, context: owner.context, signal: lifetime.signal }) : null;
-  if(workspaceFlags().ownerAdministration==='true'&&workspaceFlags().ownerAgentRuns!=='true'&&contextSelection)void import(base+'/workspace/administration/app.js').then(async module=>{if(!lifetime.signal.aborted){await module.mountWorkspaceAdministrationManualPanelV1({
-    ...(workspaceFlags().ownerSurfacesV2==='true'?{work:(v:unknown)=>surfacesV2?.address(v),showMonitorArea:()=>!!surfacesV2&&(mobileArea('TASK',false),true)}:{}),container:element("workspace.assistant-host"),context:contextSelection,signal:lifetime.signal});if(!lifetime.signal.aborted)assistantMode.disabled=!byId('shell.agent-panel');syncWorkspaceNavigation();}}).catch(()=>{if(!lifetime.signal.aborted)notice('Gemeinsames Manuellpanel nicht verfügbar; Einrichtung, Fachnavigation und Abmelden bleiben unabhängig.');});
+    ? createWorkspaceContextSelectionV1({ root: element("shell.context-selection"), base, context: owner.context, signal: workspaceSignal }) : null;
+  if(workspaceFlags().ownerAdministration==='true'&&workspaceFlags().ownerAgentRuns!=='true'&&contextSelection)void import(base+'/workspace/administration/app.js').then(async module=>{if(!retired()){await module.mountWorkspaceAdministrationManualPanelV1({
+    ...(workspaceFlags().ownerSurfacesV2==='true'?{work:(v:unknown)=>surfacesV2?.address(v),showMonitorArea:()=>!!surfacesV2&&(mobileArea('TASK',false),true)}:{}),container:element("workspace.assistant-host"),context:contextSelection,signal:workspaceSignal});if(!retired())assistantMode.disabled=!byId('shell.agent-panel');syncWorkspaceNavigation();}}).catch(()=>{if(!retired())notice('Gemeinsames Manuellpanel nicht verfügbar; Einrichtung, Fachnavigation und Abmelden bleiben unabhängig.');});
   let moduleViewEditor: ReturnType<typeof createWorkspaceModuleViewEditorV1> | null = null;
   let workspaceArea='TASK';
   function composeReferenceModules(){composeWorkspaceNavigationV1(nav);}
-  function syncWorkspaceNavigation(){requestAnimationFrame(fitAssistantDock);for(const a of document.querySelectorAll<HTMLAnchorElement>('a[data-workspace-module-link]')){const path=a.dataset.workspaceModuleLink,b=navButton(path);a.hidden=!b||b.disabled||b.hidden||lifetime.signal.aborted;if(path===link?.path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
-    for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-workspace-module-action]')){const target=navButton(b.dataset.workspaceModuleAction),available=!lifetime.signal.aborted&&!!target&&!target.disabled;b.hidden=!!target?.hidden;b.disabled=!available;const hint=b.querySelector('small');if(hint)hint.textContent=available?'Nur lesen':'Noch nicht angebunden';b.setAttribute('aria-label',available?'Vorhandene gebundene Bestandsanalyse über die Seitenleiste öffnen':'BI — Noch nicht angebunden');if(available&&b.dataset.workspaceModuleAction===link?.path)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
-    const live=!lifetime.signal.aborted,hasSource=!!main.querySelector('[data-workspace-source-details]'),hasAssistant=!!byId('shell.agent-panel'),hasPersonalView=!!moduleViewEditor?.frame()||!!profileEditor;const sessionLabel=byId('workspace.session-label'),sessionState=byId('workspace.session-state');if(sessionLabel&&sessionState){if(!live){sessionLabel.textContent='Sitzung beendet';sessionState.textContent='Abgemeldet';}else{try{sessionLabel.textContent='Mandant '+owner.context().tenantId;sessionState.textContent='Geschützte Sitzung';}catch{sessionLabel.textContent='Lokale Sitzung';sessionState.textContent='Nicht bestätigt';}}}
+  function syncWorkspaceNavigation(){requestAnimationFrame(fitAssistantDock);for(const a of document.querySelectorAll<HTMLAnchorElement>('a[data-workspace-module-link]')){const path=a.dataset.workspaceModuleLink,b=navButton(path);a.hidden=!b||b.disabled||b.hidden||retired();if(path===link?.path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+    for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-workspace-module-action]')){const target=navButton(b.dataset.workspaceModuleAction),available=!retired()&&!!target&&!target.disabled;b.hidden=!!target?.hidden;b.disabled=!available;const hint=b.querySelector('small');if(hint)hint.textContent=available?'Nur lesen':'Noch nicht angebunden';b.setAttribute('aria-label',available?'Vorhandene gebundene Bestandsanalyse über die Seitenleiste öffnen':'BI — Noch nicht angebunden');if(available&&b.dataset.workspaceModuleAction===link?.path)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+    const live=!retired(),hasSource=!!main.querySelector('[data-workspace-source-details]'),hasAssistant=!!byId('shell.agent-panel'),hasPersonalView=!!moduleViewEditor?.frame()||!!profileEditor;const sessionLabel=byId('workspace.session-label'),sessionState=byId('workspace.session-state');if(sessionLabel&&sessionState){if(!live){sessionLabel.textContent='Sitzung beendet';sessionState.textContent='Abgemeldet';}else{try{sessionLabel.textContent='Mandant '+owner.context().tenantId;sessionState.textContent='Geschützte Sitzung';}catch{sessionLabel.textContent='Lokale Sitzung';sessionState.textContent='Nicht bestätigt';}}}
     for(const b of document.querySelectorAll<HTMLButtonElement>('button[data-workspace-view]')){const key=b.dataset.workspaceView;b.disabled=!live||(key==='ASSISTANT'?!hasAssistant||assistantMode.disabled:key==='PROFILE'?!hasPersonalView:key==='SOURCES'?!hasSource:key==='CONTEXT'?!contextSelection:main.hidden);b.setAttribute('aria-pressed',String(key===workspaceArea));if(b.closest('.workspace-module-tools'))b.hidden=key==='ASSISTANT'?!hasAssistant:key==='PROFILE'?!hasPersonalView:!hasSource;if(key==='CONTEXT'){const card=b.closest<HTMLElement>('.erv-context-card');if(card)card.hidden=!contextSelection;}if(b.dataset.referenceModule==='agent'){const s=b.querySelector('.nav-binding-state');if(s)s.textContent=hasAssistant?'Lokal':'Noch nicht angebunden';}}
     const label=byId('workspace.sidebar-context'),object=byId('workspace.sidebar-object');if(label)label.textContent=element('workspace.section-name').textContent;if(object)object.textContent=currentObjectId??'Bereich ohne ausgewählten Beleg';
   }
-  document.addEventListener('click',event=>{const moduleAction=(event.target as Element|null)?.closest<HTMLButtonElement>('button[data-workspace-module-action]');if(moduleAction){if(moduleAction.disabled||lifetime.signal.aborted)return;const target=navButton(moduleAction.dataset.workspaceModuleAction);if(target&&!target.disabled)target.click();return;}const b=(event.target as Element|null)?.closest<HTMLButtonElement>('button[data-workspace-view]');if(!b||b.disabled||lifetime.signal.aborted)return;const key=b.dataset.workspaceView;workspaceArea=key??'TASK';if(key==='ASSISTANT')mobileArea('ASSISTANT');else{mobileArea('TASK');if(key==='PROFILE'){if(!moduleViewEditor?.openManual()){openDetails('workspace.profile-details');}}else if(key==='SOURCES'){const d=main.querySelector<HTMLDetailsElement>('[data-workspace-source-details]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector<HTMLElement>('summary')?.focus();}}else if(key==='CONTEXT'){openDetails('workspace.context-details');}else main.focus({preventScroll:true});}syncWorkspaceNavigation();},{signal:lifetime.signal});
+  document.addEventListener('click',event=>{const moduleAction=(event.target as Element|null)?.closest<HTMLButtonElement>('button[data-workspace-module-action]');if(moduleAction){if(moduleAction.disabled||retired())return;const target=navButton(moduleAction.dataset.workspaceModuleAction);if(target&&!target.disabled)target.click();return;}const b=(event.target as Element|null)?.closest<HTMLButtonElement>('button[data-workspace-view]');if(!b||b.disabled||retired())return;const key=b.dataset.workspaceView;workspaceArea=key??'TASK';if(key==='ASSISTANT')mobileArea('ASSISTANT');else{mobileArea('TASK');if(key==='PROFILE'){if(!moduleViewEditor?.openManual()){openDetails('workspace.profile-details');}}else if(key==='SOURCES'){const d=main.querySelector<HTMLDetailsElement>('[data-workspace-source-details]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector<HTMLElement>('summary')?.focus();}}else if(key==='CONTEXT'){openDetails('workspace.context-details');}else main.focus({preventScroll:true});}syncWorkspaceNavigation();},untilRetired);
   function mountWorkspaceTabs(target:HTMLElement){const template=byId('workspace.context-tabs-template')as HTMLTemplateElement|null;if(!template)return;const tabs=template.content.cloneNode(true);element('workspace.context-nav').replaceChildren(tabs);syncWorkspaceNavigation();}
   // Optional editor transport never gates the shared registry, navigation or logout.
   const moduleViewReady = workspaceFlags().ownerModuleViews === "true" && contextSelection
     ? import(base+"/workspace/module-view/app.js").then(module=>{
-      if(lifetime.signal.aborted)return null;
-      const editor=module.createWorkspaceModuleViewEditorV1({main,context:contextSelection,signal:lifetime.signal});moduleViewEditor=editor;editor.subscribeFrame(syncWorkspaceNavigation);
+      if(retired())return null;
+      const editor=module.createWorkspaceModuleViewEditorV1({main,context:contextSelection,signal:workspaceSignal});moduleViewEditor=editor;editor.subscribeFrame(syncWorkspaceNavigation);
       if(workspaceFlags().ownerAgentRuns==="true")void import(base+"/workspace/agent-run/app.js")
-        .then(module=>{if(!lifetime.signal.aborted){module.createWorkspaceAgentPanelV1({container:element("workspace.assistant-host"),context:contextSelection,editor,signal:lifetime.signal,showTask:()=>mobileArea('TASK'),openInfo:()=>{mobileArea('TASK');api.openInvoicePanel();}});assistantMode.disabled=false;syncWorkspaceNavigation();}})
-        .catch(()=>{if(!lifetime.signal.aborted){assistantMode.disabled=true;mobileArea('TASK');notice('Auftragspanel nicht verfügbar. Kein Lauf bestätigt; Fachnavigation, Profile und Abmelden bleiben unabhängig.');}});
+        .then(module=>{if(!retired()){module.createWorkspaceAgentPanelV1({container:element("workspace.assistant-host"),context:contextSelection,editor,signal:workspaceSignal,showTask:()=>mobileArea('TASK'),openInfo:()=>{mobileArea('TASK');api.openInvoicePanel();}});assistantMode.disabled=false;syncWorkspaceNavigation();}})
+        .catch(()=>{if(!retired()){assistantMode.disabled=true;mobileArea('TASK');notice('Auftragspanel nicht verfügbar. Kein Lauf bestätigt; Fachnavigation, Profile und Abmelden bleiben unabhängig.');}});
       return editor;
-    }).catch(()=>{if(!lifetime.signal.aborted)notice("Persönliche Modulansicht nicht verfügbar. Kein gespeicherter Effekt oder Auftrag bestätigt; andere Module und Abmelden bleiben unabhängig.");return null;}) : Promise.resolve(null);
+    }).catch(()=>{if(!retired())notice("Persönliche Modulansicht nicht verfügbar. Kein gespeicherter Effekt oder Auftrag bestätigt; andere Module und Abmelden bleiben unabhängig.");return null;}) : Promise.resolve(null);
   if (workspaceFlags().ownerHumanDecisions === "true" && contextSelection) void import(base+"/workspace/erv-human/app.js")
-    .then(module=>{if(!lifetime.signal.aborted)module.createWorkspaceErvHumanV1({main,context:contextSelection,signal:lifetime.signal,refreshNativeSources:()=>moduleViewEditor?.refreshNativeSources()??Promise.resolve(false)});})
-    .catch(()=>{if(!lifetime.signal.aborted)main.append(text('p','Native Human-Browserkontrollen nicht verfügbar. Keine Fachentscheidung bestätigt; andere Module und Abmelden bleiben unabhängig.'));});
+    .then(module=>{if(!retired())module.createWorkspaceErvHumanV1({main,context:contextSelection,signal:workspaceSignal,refreshNativeSources:()=>moduleViewEditor?.refreshNativeSources()??Promise.resolve(false)});})
+    .catch(()=>{if(!retired())main.append(text('p','Native Human-Browserkontrollen nicht verfügbar. Keine Fachentscheidung bestätigt; andere Module und Abmelden bleiben unabhängig.'));});
   let registry: ReturnType<typeof createBrowserShellRegistryV1<HTMLElement>>;
   const api=createErvWorkspaceApiV1(owner.context,owner.read,()=>profileEditor?.refreshAuthority(),async show=>{
     if(!show){panel.hidden=true;panel.replaceChildren();return;}if(profileEditor?.setVisible(browserWorkspaceStringValuesV1[13])){await renderPanel();if(!panel.hidden)panel.focus();}
@@ -197,8 +205,8 @@ async function start() {
     if (result.outcome !== browserWorkspaceStringValuesV1[2] || !(browserWorkspaceStringValuesV1[83] in result) || result.reason !== browserWorkspaceStringValuesV1[196]) throw new Error("DIAGNOSTIC_VERSION_DENIAL_MISSING");
     diagnosticStates.push("Inkompatible Shellversion: " + diagnostic.incompatible.id);
   }
-  if(workspaceFlags().ownerAppearanceV1==='true')void import(base+'/workspace/appearance/app.js').then(module=>{if(lifetime.signal.aborted)return;const appearance=module.createWorkspaceAppearanceEditorV1({base,sessionId:owner.context().sessionId,signal:lifetime.signal,main,nav,assistantHost,context:owner.context,routes:()=>registry.routes(),openEditor(){if(moduleViewEditor?.openManual())return true;openDetails('workspace.profile-details');return !!profileEditor;},openInfo:api.openInvoicePanel,primaryArea:(area:'TASK'|'ASSISTANT')=>mobileArea(area,false),changed:syncWorkspaceNavigation,denied(){if(lifetime.signal.aborted)return;contextSelection?.close();owner.close();registry.close();lifetime.abort();main.hidden=false;main.replaceChildren(text('h1','Zugriff nicht bestätigt'),text('p','Sitzungsbindung nicht mehr aktuell. Alte Inhalte und Bedienung wurden verworfen; kein gespeicherter Erfolg behauptet.'));}});draftOwners.add(appearance);lifetime.signal.addEventListener('abort',()=>draftOwners.delete(appearance),{once:true});}).catch(()=>{if(!lifetime.signal.aborted)widget.append(text('p','Designprofile nicht verfügbar. Notebook, native Arbeit und Abmelden bleiben unabhängig.'));});
-  if (workspaceFlags().ownerNotifications === "true") notifications = createWorkspaceNotificationsV1({ root: element(browserWorkspaceStringValuesV1[217] as string), base, context: owner.context, signal: lifetime.signal,
+  if(workspaceFlags().ownerAppearanceV1==='true')void import(base+'/workspace/appearance/app.js').then(module=>{if(retired())return;const appearance=module.createWorkspaceAppearanceEditorV1({base,sessionId:owner.context().sessionId,signal:workspaceSignal,main,nav,assistantHost,context:owner.context,routes:()=>registry.routes(),openEditor(){if(moduleViewEditor?.openManual())return true;openDetails('workspace.profile-details');return !!profileEditor;},openInfo:api.openInvoicePanel,primaryArea:(area:'TASK'|'ASSISTANT')=>mobileArea(area,false),changed:syncWorkspaceNavigation,denied(){if(retired())return;contextSelection?.close();owner.close();registry.close();lifetime.abort();main.hidden=false;main.replaceChildren(text('h1','Zugriff nicht bestätigt'),text('p','Sitzungsbindung nicht mehr aktuell. Alte Inhalte und Bedienung wurden verworfen; kein gespeicherter Erfolg behauptet.'));}});draftOwners.add(appearance);workspaceSignal.addEventListener('abort',()=>draftOwners.delete(appearance),{once:true});}).catch(()=>{if(!retired())widget.append(text('p','Designprofile nicht verfügbar. Notebook, native Arbeit und Abmelden bleiben unabhängig.'));});
+  if (workspaceFlags().ownerNotifications === "true") notifications = createWorkspaceNotificationsV1({ root: element(browserWorkspaceStringValuesV1[217] as string), base, context: owner.context, signal: workspaceSignal,
     onSessionDenied() {
       const c = owner.context(); owner.switchContext({ ...c, objectId: null, revision: c.revision + 1 }); disposal();
       workspaceFlags().nativeRevision = browserWorkspaceStringValuesV1[58]; main.hidden = false;
@@ -214,7 +222,7 @@ async function start() {
   let latestActivation: object | null = null;
   function captureActivation(invocation: object) {
     const binding = owner.context(), nativeContextEpoch = contextSelection?.epoch();
-    return { binding, nativeContextEpoch, live: () => latestActivation === invocation && !lifetime.signal.aborted
+    return { binding, nativeContextEpoch, live: () => latestActivation === invocation && !retired()
       && owner.context() === binding && contextSelection?.epoch() === nativeContextEpoch };
   }
   async function activate(native?:WorkspaceNavigationNativeReadbackV1):Promise<WorkspaceNativeNavigationFrameV1|undefined> {
@@ -262,31 +270,49 @@ async function start() {
     if (activation.live() && target.isConnected && !main.hidden && document.activeElement === document.body) main.focus();
     if(native&&source&&activation.live()){const invoice=api.invoice();if(invoice)return {context:contextSelection!.current(),invoice,root:target,main,isLive:activation.live};}
   }
-  disposal(); window.addEventListener("hashchange", () => {if(navigation)navigation.hashChange(acceptedHash,()=>{latestActivation=Object.freeze({});},()=>{void activate();});else if(workspaceFlags().ownerInvoiceNavigation==='true'&&(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty()))){history.replaceState(null,'',acceptedHash);widget.textContent='Navigation angehalten: Entwurf behalten. Erst verwerfen oder nativ zurücklesen; kein Retry.';}else void activate();}, { signal: lifetime.signal });
-  element(browserWorkspaceStringValuesV1[216] as string).addEventListener("click", async () => {
-    const response = await fetch(base + "/workspace/logout", { method: "POST", credentials: browserWorkspaceStringValuesV1[6] });
-    if (response.status !== 200) { widget.textContent = "Abmelden nicht bestätigt. Keine Erfolgsmeldung."; return; }
+  const hasDirtyDraft = () => !!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty()));
+  disposal(); window.addEventListener("hashchange", () => {if(navigation)navigation.hashChange(acceptedHash,()=>{latestActivation=Object.freeze({});},()=>{void activate();});else if(workspaceFlags().ownerInvoiceNavigation==='true'&&hasDirtyDraft()){history.replaceState(null,'',acceptedHash);widget.textContent='Navigation angehalten: Entwurf behalten. Erst verwerfen oder nativ zurücklesen; kein Retry.';}else void activate();}, untilRetired);
+  function retireWorkspace(confirmed: boolean) {
+    if (retired()) return;
     mobileArea('TASK');taskMode.disabled=true;assistantMode.disabled=true;
     contextSelection?.close(); owner.close(); registry.close(); lifetime.abort();currentObjectId=null; syncWorkspaceNavigation(); nav.replaceChildren(); actions.replaceChildren(); panel.replaceChildren(); panel.hidden = true;
-    denyNotice("Abgemeldet", "Die aktuelle Session wurde serverseitig widerrufen.");
-    (element(browserWorkspaceStringValuesV1[216] as string) as HTMLButtonElement).disabled = true; widget.textContent = "Session beendet.";
-  }, { signal: lifetime.signal });
-  const profileReady = createWorkspaceProfileEditorV1({ root: element(browserWorkspaceStringValuesV1[199] as string), base, sessionId: owner.context().sessionId, signal: lifetime.signal,
+    delete main.dataset.surfaceObjectId; delete main.dataset.surfaceProjectionDigest; delete workspaceFlags().nativeRevision;
+    if (confirmed) denyNotice("Abgemeldet", "Die aktuelle Session wurde serverseitig widerrufen.");
+    else denyNotice("Sitzung nicht mehr bestätigt", "Der bisherige Arbeitsplatz wurde geschlossen. Bitte neu anmelden oder die Seite neu laden.");
+    (element(browserWorkspaceStringValuesV1[216] as string) as HTMLButtonElement).disabled = true;
+    widget.textContent = confirmed ? "Session beendet." : "Bisherige Ansicht geschlossen.";
+  }
+  // A sibling can request a fresh check, never grant access or log another session out.
+  const sessionChanges = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pan.workspace.session-change/v1:' + base) : null;
+  workspaceSignal.addEventListener('abort', () => sessionChanges?.close(), {once:true});
+  sessionChanges?.addEventListener('message', async event => {
+    if (event.data !== 'recheck' || retired()) return;
+    const binding = owner.context();
+    const reply = await readSession(AbortSignal.any([workspaceSignal, AbortSignal.timeout(3000)])).catch(() => null);
+    if (!matchesSession(reply, binding)) retireWorkspace(false);
+  });
+  element(browserWorkspaceStringValuesV1[216] as string).addEventListener("click", async () => {
+    const response = await fetch(base + "/workspace/logout", { method: "POST", credentials: browserWorkspaceStringValuesV1[6] });
+    if (retired()) return;
+    if (response.status !== 200) { widget.textContent = "Abmelden nicht bestätigt. Keine Erfolgsmeldung."; return; }
+    try { sessionChanges?.postMessage('recheck'); } finally { retireWorkspace(true); }
+  }, untilRetired);
+  const profileReady = createWorkspaceProfileEditorV1({ root: element(browserWorkspaceStringValuesV1[199] as string), base, sessionId: owner.context().sessionId, signal: workspaceSignal,
     apply: applyPresentation, denied() { presentation = null; owner.switchContext({ ...owner.context(), objectId: null, revision: owner.context().revision + 1 }); disposal(); denyNotice(browserWorkspaceStringValuesV1[235] as string, "Aktuelle Session abgelaufen oder gewechselt. Keine fachlichen Daten aus dem alten Kontext."); },
   });
   await activate();
   profileEditor = await profileReady;
   syncWorkspaceNavigation();
-  await moduleViewReady; if(lifetime.signal.aborted)return;
-  if(workspaceFlags().ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(lifetime.signal.aborted)return;surfacesV2=module.createWorkspaceSurfacesV2({sessionId:owner.context().sessionId,container:canvas,main,context:contextSelection,signal:lifetime.signal,dirty:()=>!!(moduleViewEditor?.isDirty()||profileEditor?.isDirty()||[...draftOwners].some(d=>d.isDirty())),returnToWorkspace:()=>{main.focus();void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
+  await moduleViewReady; if(retired())return;
+  if(workspaceFlags().ownerSurfacesV2==='true'&&contextSelection){try{const module=await import(base+'/workspace/surfaces/app.js');if(retired())return;surfacesV2=module.createWorkspaceSurfacesV2({sessionId:owner.context().sessionId,container:canvas,main,context:contextSelection,signal:workspaceSignal,dirty:hasDirtyDraft,returnToWorkspace:()=>{main.focus();void activate();},render(projection:import('../../contracts/src/workspace-surface-v2.js').WorkspaceSurfaceProjectionV2){
     latestActivation=Object.freeze({});panelEpoch++;registry.retireAll();currentObjectId=null;actions.replaceChildren();panel.replaceChildren();panel.hidden=true;contextSelection.adoptSurfaceContextV2(projection.routeId,projection.objectId);
     const frame=module.createSurfaceProjectionFrameV2(projection,owner.context().tenantId);
     main.hidden=false;main.replaceChildren(frame);main.dataset.surfaceObjectId=projection.objectId;main.dataset.surfaceProjectionDigest=projection.projectionDigest;workspaceFlags().nativeRevision=String(projection.dataRevision);
   }});}catch{notice('Surfaceanzeige nicht verbunden. Fachnavigation und Abmelden bleiben unabhängig.');}}
-  if(workspaceFlags().ownerInvocationsV1==='true'&&contextSelection&&moduleViewEditor&&surfacesV2){try{const module=await import(base+'/workspace/invocations/app.js');if(!lifetime.signal.aborted)module.createWorkspaceInvocationsV1({container:canvas,context:contextSelection,editor:moduleViewEditor,surfaces:surfacesV2,signal:lifetime.signal});}catch{notice('Modellfreier Schnellauftrag nicht verbunden; native Fachnavigation bleibt unabhängig.');}}
-  if(workspaceFlags().ownerMailLocalV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/mail-local/app.js');if(!lifetime.signal.aborted)module.createWorkspaceMailLocalV1({container:canvas,context:contextSelection,signal:lifetime.signal});}catch{notice('Lokale synthetische Nachrichtenquelle nicht verbunden; keine Mail-, Modell- oder Versandrechte.');}}
-  if(workspaceFlags().ownerReadonlyEventsV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/readonly-events/app.js');if(!lifetime.signal.aborted)module.createWorkspaceReadonlyEventsV1({container:canvas,context:contextSelection,signal:lifetime.signal});}catch{notice('Native Ereignisquelle nicht verbunden; keine Frische oder Werte erfunden.');}}
-  if(workspaceFlags().ownerContextProjectionV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/context-projection/app.js');if(!lifetime.signal.aborted)module.createWorkspaceContextProjectionV1({base,container:canvas,context:contextSelection,signal:lifetime.signal,rulesVertical:workspaceFlags().ownerRulesVerticalV1==='true'});}catch{notice('Lokaler Kontextvertrag nicht verbunden; Fachnavigation bleibt unabhängig.');}}
-  if(workspaceFlags().ownerInvoiceNavigation==='true'&&contextSelection&&moduleViewEditor){try{const module=await import(base+'/workspace/invoice-navigation/app.js');if(lifetime.signal.aborted)return;navigation=module.createWorkspaceInvoiceNavigationV1({container:element('workspace.invoice-search'),context:contextSelection,signal:lifetime.signal,drafts:draftOwners,editor:moduleViewEditor,profile:profileEditor,shellContext:owner.context,registry,activate});}catch{notice('Suche nicht verfügbar.');}}
+  if(workspaceFlags().ownerInvocationsV1==='true'&&contextSelection&&moduleViewEditor&&surfacesV2){try{const module=await import(base+'/workspace/invocations/app.js');if(!retired())module.createWorkspaceInvocationsV1({container:canvas,context:contextSelection,editor:moduleViewEditor,surfaces:surfacesV2,signal:workspaceSignal});}catch{notice('Modellfreier Schnellauftrag nicht verbunden; native Fachnavigation bleibt unabhängig.');}}
+  if(workspaceFlags().ownerMailLocalV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/mail-local/app.js');if(!retired())module.createWorkspaceMailLocalV1({container:canvas,context:contextSelection,signal:workspaceSignal});}catch{notice('Lokale synthetische Nachrichtenquelle nicht verbunden; keine Mail-, Modell- oder Versandrechte.');}}
+  if(workspaceFlags().ownerReadonlyEventsV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/readonly-events/app.js');if(!retired())module.createWorkspaceReadonlyEventsV1({container:canvas,context:contextSelection,signal:workspaceSignal});}catch{notice('Native Ereignisquelle nicht verbunden; keine Frische oder Werte erfunden.');}}
+  if(workspaceFlags().ownerContextProjectionV1==='true'&&contextSelection){try{const module=await import(base+'/workspace/context-projection/app.js');if(!retired())module.createWorkspaceContextProjectionV1({base,container:canvas,context:contextSelection,signal:workspaceSignal,rulesVertical:workspaceFlags().ownerRulesVerticalV1==='true'});}catch{notice('Lokaler Kontextvertrag nicht verbunden; Fachnavigation bleibt unabhängig.');}}
+  if(workspaceFlags().ownerInvoiceNavigation==='true'&&contextSelection&&moduleViewEditor){try{const module=await import(base+'/workspace/invoice-navigation/app.js');if(retired())return;navigation=module.createWorkspaceInvoiceNavigationV1({container:element('workspace.invoice-search'),context:contextSelection,signal:workspaceSignal,drafts:draftOwners,editor:moduleViewEditor,profile:profileEditor,shellContext:owner.context,registry,activate});}catch{notice('Suche nicht verfügbar.');}}
 }
 void start().catch(() => { const main = element(browserWorkspaceStringValuesV1[17] as string); main.replaceChildren(text("h1", "Arbeitsplatz nicht verfügbar"), text("p", "Keine gültige aktuelle Session oder kein gültiges Frontendbinding. Es wurde kein fachlicher Erfolg bestätigt.")); });
