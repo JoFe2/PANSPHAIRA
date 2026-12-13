@@ -768,6 +768,9 @@ repository_only_files = {
     "src/pan548/native-context-checkpoints-v1.mjs",
     "src/pan548/native-context-journal-v1.mjs",
     "src/pan548/native-context-projection-v1.mjs",
+    "tests/pan607/ks321-receiver-bind.test.mjs",
+    "src/pan548/ks321-receiver-owner-v1.mjs",
+    "src/pan548/ks321-source-confirmation-v1.mjs",
     "tests/pan607/ks321-local-preview.test.mjs",
     "dependencies/ks321-local-recipient-v1/pair-lock.json",
     "dependencies/ks321-local-recipient-v1/canonical-json.js",
@@ -869,6 +872,7 @@ repository_only_files = {
     "docs/architecture/erv-human-source-compatibility-v3.md",
     # Exact V4 source metadata only; legacy payload and rights remain unchanged.
     "src/pan542/source-compatibility-catalog-v4.json",
+    "src/pan542/source-compatibility-catalog-v5.json",
     "docs/architecture/erv-human-source-compatibility-v4.md",
     "tests/pan542/source-compatibility-fixture.mjs",
     "tests/pan542/native-human-backend.test.mjs",
