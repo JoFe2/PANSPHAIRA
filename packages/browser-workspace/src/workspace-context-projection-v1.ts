@@ -37,7 +37,9 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  const explanation=text('p','Fixierter Snapshot aus bestehendem Taskowner, getrennte Zielbelege und drei geprüfte Phasen. Kein Modellprovider, Rohtext-/Audioexport, Fachwrite oder Sendrecht.'),summary=text('p','No-send aktiv. Noch kein fixierter Request.'),status=text('p','Aktuellen nativen Fachkontext öffnen.');status.setAttribute('role','status');status.setAttribute('aria-label','Checkpoint-Status');status.setAttribute('aria-live','polite');
  const actions=document.createElement('div');actions.className='context-projection-actions';const button=(label:string)=>{const b=text('button',label)as HTMLButtonElement;b.type='button';actions.append(b);return b;};
  const prepare=button('Main-Vertragssnapshot fixieren'),rules=o.rulesVertical===true?button('Beide Kurzaktionen im lokalen Kontext fixieren'):null,include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),small=button('Minimierte Spezialistenprojektion lesen'),read=button('Abschluss und Delta unabhängig lesen'),proof=button('Zielbeleg unabhängig auflösen'),stop=button('Lokalen Checkpoint anhalten'),revoke=button('Kontextprojektion entziehen'),session=button('Neue lokale Vertragsession');
- const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions,status);o.container.append(root);
+ const location=document.createElement('select');location.id='context.projection.location';for(const key of ['WAREHOUSE_A','WAREHOUSE_B']){const option=text('option',key)as HTMLOptionElement;option.value=key;location.append(option);}const label=text('label','Lokaler Standortconstraint, keine ERP-Änderung');label.setAttribute('for',location.id);const correct=button('Standortconstraint korrigieren');root.append(heading,explanation,summary,label,location,actions);
+ const recovery=document.createElement('div');read.before(recovery);recovery.append(read,status);
+ status.id='context.projection.status';read.setAttribute('aria-describedby',status.id);o.container.append(root);
  let generation=0,busy=false,closed=false,prepared:Record<string,unknown>|null=null,lastSnapshot:Record<string,unknown>|null=null,phase='READY',requestPhase='READY',cursor=0,previous:string|null=null,privacyRevoked=false,peerInvalidated=false;let retentionTimer:ReturnType<typeof setTimeout>|null=null;
  const live=()=>!closed&&!o.signal.aborted&&root.isConnected;
  const recorder=taskHistoryRegionV1(), mode=text('p','Noch nicht geladen'), rows=document.createElement('ul');
@@ -167,7 +169,25 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  }
  function summarize(v:Record<string,unknown>){if(!live())return;const snapshot=typeof v.snapshotBytes==='string'?contextProjectionRecordV1(JSON.parse(v.snapshotBytes)):v,head=contextProjectionRecordV1(snapshot.streamHead),tasks=Array.isArray(snapshot.tasks)?snapshot.tasks.map(contextProjectionRecordV1):[];summary.textContent='Snapshot '+String(v.snapshotDigest??'')+' · Stream '+String(head.seq)+' · '+tasks.length+' Tasks · '+tasks.filter(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state))).length+' UNKNOWN/entzogen · No-send aktiv · kein Modelllauf.';root.dataset.snapshotDigest=String(v.snapshotDigest??'');root.dataset.streamHead=String(head.seq);}
  const verification=()=>{const c=o.context.current();if(!c)throw Error('CONTEXT_UI_NATIVE_CONTEXT_REQUIRED');return {schemaVersion:'pansphaira.workspace-context/verify/v1',tabId:c.binding.tabId,contextHandle:c.contextHandle};};
- async function act(fn:(n:number)=>Promise<void>){if(!live()||busy)return;const n=++generation,focused=document.activeElement;busy=true;frame();try{await fn(n);}catch{if(live()&&n===generation)say('OUTCOME_UNCONFIRMED','Checkpoint nicht vollständig bestätigt. Fixierte Bytes nicht verändern, keinen automatischen Retry oder Modellstart; gezielt unabhängig lesen oder entziehen.');}finally{if(live()&&generation===n){busy=false;frame();if(generation===n&&document.activeElement===document.body&&focused instanceof HTMLButtonElement&&root.contains(focused)){const next=!focused.disabled?focused:requestPhase==='PREPARED'?include:requestPhase==='INCLUDED_IN_PROMPT'?check:prepare;if(!next.disabled)next.focus();}}}}
+ function awaitingReply(){return requestPhase==='REQUEST_UNCONFIRMED'||requestPhase==='RESULT_UNCONFIRMED';}
+ async function act(fn:(n:number)=>Promise<void>){
+  if(!live()||busy)return;
+  const n=++generation,focused=document.activeElement;busy=true;frame();
+  try{await fn(n);}
+  catch{if(live()&&n===generation)say('OUTCOME_UNCONFIRMED',awaitingReply()?'Antwort unbestätigt. Unabhängig lesen, nicht erneut senden.':'Checkpoint nicht vollständig bestätigt. Fixierte Bytes nicht verändern, keinen automatischen Retry oder Modellstart; gezielt unabhängig lesen oder entziehen.');}
+  finally{
+   if(live()&&generation===n){
+    busy=false;frame();
+    if(generation===n&&document.activeElement===document.body&&focused instanceof HTMLButtonElement&&root.contains(focused)){
+     const next=!focused.disabled?focused:awaitingReply()?read:requestPhase==='PREPARED'?include:requestPhase==='INCLUDED_IN_PROMPT'?check:prepare;
+     if(!next.disabled){
+      next.focus();
+      if(next===read&&document.activeElement===read)recovery.scrollIntoView({block:'center',behavior:'instant'});
+     }
+    }
+   }
+  }
+ }
  const matches=(n:number)=>live()&&generation===n&&!privacyRevoked&&!peerInvalidated;
  const project=(n:number,operation:string,payload:unknown)=>o.context.contextProjectionTransportV1(operation,payload,()=>matches(n));
  function adoptPrepared(v:Record<string,unknown>){if(!Number.isSafeInteger(v.expiresAtMs)||Number(v.expiresAtMs)<=Date.now())throw Error('CONTEXT_UI_RETENTION_DENIED');prepared=v;if(retentionTimer!==null)clearTimeout(retentionTimer);retentionTimer=setTimeout(()=>{if(live()&&prepared===v){generation++;busy=false;clearCached();say('RETENTION_EXPIRED','Native Lease/Retention abgelaufen. Lokale Snapshot-/Promptbytes gelöscht; kein Retry oder Modelllauf.');}},Number(v.expiresAtMs)-Date.now());requestPhase='PREPARED';root.dataset.checkpointPhase=requestPhase;lastSnapshot=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));summarize(v);}

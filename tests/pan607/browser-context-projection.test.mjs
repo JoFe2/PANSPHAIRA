@@ -5,6 +5,41 @@ async function fixture(){const f=await nativeViewBrowserFixture546({surfaces:tru
 async function prepare(f,keyboard=false){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),keyboard?f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).press('Enter'):f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="PREPARED"]').waitFor();return response.json();}
 async function clickPhase(f,label,phase,suffix){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+suffix)),f.page.getByRole('button',{name:label,exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="'+phase+'"]').waitFor();return response.json();}
 async function capture(f,name,page=f.page){const dir=process.env.PAN607_BROWSER_EVIDENCE;assert.ok(dir);mkdirSync(dir,{recursive:true,mode:0o700});const file=join(dir,name+'.png');await page.screenshot({path:file,fullPage:true});const geometry=await page.evaluate(()=>({viewport:{width:innerWidth,height:innerHeight},documentWidth:document.documentElement.scrollWidth,cssZoom:getComputedStyle(document.body).zoom,phase:document.querySelector('.workspace-context-projection')?.getAttribute('data-state'),checkpointPhase:document.querySelector('.workspace-context-projection')?.getAttribute('data-checkpoint-phase'),snapshotDigest:document.querySelector('.workspace-context-projection')?.getAttribute('data-snapshot-digest'),contextBox:(()=>{const r=document.querySelector('.workspace-context-projection')?.getBoundingClientRect();return r?{x:r.x,y:r.y+scrollY,width:r.width,height:r.height}:null;})(),focused:document.activeElement?.id??null,controls:[...document.querySelectorAll('.workspace-context-projection button,.workspace-context-projection select')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {label:e.textContent,left:r.left,right:r.right,width:r.width,height:r.height};})}));assert.ok(geometry.documentWidth<=geometry.viewport.width,'607_ACTUAL_CONTEXT_UI_HORIZONTAL_OVERFLOW');assert.ok(geometry.controls.every(c=>c.left>=0&&c.right<=geometry.viewport.width&&c.height>0&&c.width>0),'607_ACTUAL_CONTEXT_UI_CONTROL_CLIPPING');const paths=['dist/browser-workspace/app.js','dist/browser-workspace/workspace-context-projection.js','dist/browser-workspace/workspace-invocations.js','packages/browser-workspace/src/workspace-context-projection-v1.css'],pins=Object.fromEntries(paths.map(p=>[p,hash(readFileSync(p))]));writeFileSync(file+'.json',JSON.stringify({file,sha256:hash(readFileSync(file)),pins,geometry,persistedRevision:f.readPersisted().revision,visualSighted:false,nativeBrowserZoomClaim:false,physicalDeviceClaim:false,realModelAcceptance:false},null,2)+'\n');}
+for(const [width,zoom] of [[1280,1],[390,1],[390,2]])test(`595 keyboard checkpoint: independent recovery without replay at ${width}px zoom ${zoom}`,async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>root.getByRole('button',{name,exact:true});
+  await page.setViewportSize({width,height:844});await page.evaluate(z=>{document.body.style.zoom=String(z);},zoom);
+  const read=button('Abschluss und Delta unabhängig lesen'),notice=root.getByRole('status',{name:'Checkpoint-Status',exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen');
+  const p=await prepare(f,true),ops=[];
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/t/tenant-a/workspace/context-projection/'))ops.push(path.split('/').pop());});
+  async function recoveryVisible(){
+   assert.equal(await read.evaluate(b=>b===document.activeElement),true,'Focus must stay on the independent read');
+   for(const el of [read,notice])assert.equal(await el.evaluate(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth;}),true,'Read control and message must be visible together');
+  }
+  for(const [op,action,phase]of [['request',include,'INCLUDED_IN_PROMPT'],['result',check,'RESULT_CHECKED']]){
+   let accepted;await page.route('**/workspace/context-projection/'+op,async route=>{
+    const reply=await forward549(f,route);accepted=reply.tlsAuthorized&&reply.status===200&&JSON.parse(reply.body).requestId===p.requestId;await route.abort('connectionclosed');
+   },{times:1});
+   await action.focus();await page.keyboard.press('Enter');await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+   assert.equal(accepted,true);assert.equal(await action.isDisabled(),true);await recoveryVisible();
+   await page.keyboard.press('Enter');await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),phase);await recoveryVisible();
+  }
+  assert.deepEqual(ops,['request','reconcile','snapshot','read','result','reconcile','snapshot','read']);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
+test('595 keyboard checkpoint: an interrupted response must not steal a newer focus',async()=>{
+ const f=await fixture();let release;try{
+  const page=f.page,root=page.locator(panel),draft=page.getByLabel('Finaler Auftragstext',{exact:true});await prepare(f);
+  let received;const ready=new Promise(r=>{received=r;}),held=new Promise(r=>{release=r;});
+  await page.route('**/workspace/context-projection/request',async route=>{const reply=await forward549(f,route);received(reply.status);await held;await route.abort('connectionclosed');},{times:1});
+  await root.getByRole('button',{name:'Fixierte Requestbytes lokal prüfen',exact:true}).press('Enter');
+  assert.equal(await Promise.race([ready,new Promise(r=>AbortSignal.timeout(6000).addEventListener('abort',()=>r(null),{once:true}))]),200);
+  await draft.fill('Entwurf behalten');release();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  assert.equal(await draft.evaluate(e=>e===document.activeElement),true);assert.equal(await draft.inputValue(),'Entwurf behalten');
+ }finally{release?.();await f.close();}
+});
 test('612 CONTEXT: recover lost local request and result replies from the original checkpoint without replay',async()=>{
  const f=await fixture();try{
   const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
