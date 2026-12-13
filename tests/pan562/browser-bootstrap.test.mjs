@@ -496,6 +496,8 @@ async function withRegularInvoiceSurfaces(check,viewport){
   await a.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
   assert.ok(await a.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});return r.ok&&!!(await r.json()).sessionId;}));
   const routes=a.getByLabel('Native Referenz',{exact:true});
+  // Pairing becomes ready before the asynchronous native route catalog is rendered.
+  await routes.getByRole('option',{name:`DOCUMENT · ${native.invoiceId} · Datenrevision ${native.revision}`,exact:true}).waitFor({state:'attached'});
   const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
   const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
   const [erv]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);

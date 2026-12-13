@@ -10771,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1f3caa85505c03e10473adc413274bee4f065a166678f2b52645f5d1e92465d2"
+          "sha256": "b7fdde9963d2f64d89e0627bb98867fbf0d57b3215f052b319873222fe50579f"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
