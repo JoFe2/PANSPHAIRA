@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "d17aecc7ef62e70a4f9fd933d424cee4a045c1dc1da9954ea5626128f133ee61"
+          "sha256": "b3ea23e0195eb06b0020ad65158c5915372f5242cf2a0c6d7b56676179299b8c"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "4ca89c5533f3eb1559307bb095d65d3da476982b7c6bf90f3941d835263837d4"
+          "sha256": "6e4eb461b1137fb69e9c78fba2d41c8449ff1d52b968804e5ff258d06cf03a64"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5240,7 +5240,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "6dea58ae7efa09b597cac01249a65c40480b7a26af5a95411cc739b069ddcfe5"
+          "sha256": "afaa283a96db37bf5ae29195365cdf97d23952afc64937b1325ef34fd53ae472"
         },
         {
           "path": "tests/release-governance.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "bda8ff739539bcba18cb116348fb8770b069e31dfeb78ff6766f4f2cf15e1c0b"
+          "sha256": "c36377195cf1ed1f067374b21de7e882a49366ce0fb287f1b7afbc5db51ff39c"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -9248,7 +9248,7 @@
         {
           "path": "src/pan527/origin-session-adapter.mjs",
           "role": "SOURCE",
-          "sha256": "0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f"
+          "sha256": "fbb99068775d9aec52e4ebf7cc13e8978ff48a69d69ee4598de1e116a394d6b7"
         },
         {
           "path": "scripts/run-pan527-origin-session-tests.mjs",
@@ -10231,7 +10231,7 @@
         {
           "path": "src/pan541/workspace-browser.mjs",
           "role": "SOURCE",
-          "sha256": "928e38ee5270474b40f7f939792ad1a5052e848fc8bd31cf0098003dddf939f3"
+          "sha256": "dfbbe7d316d50e3e94710424159b7a79f69adff75fc5ed2027ade9d86466a36f"
         },
         {
           "path": "tests/pan541/browser-context-safety.test.mjs",
@@ -10521,7 +10521,7 @@
         {
           "path": "tests/pan546/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "579265c5b119336d8bce325eb1e0ef809c08d97074798f1b7c4cf84cd6aadbdc"
+          "sha256": "e77793f907acf0284f961478bffa51e1622453a2f42b3cbf814f4d5fac6c13b1"
         },
         {
           "path": "tests/pan546/native-profile-reservation-probe.mjs",
@@ -11238,7 +11238,7 @@
         {
           "path": "src/pan542/native-human-backend.mjs",
           "role": "SECURITY",
-          "sha256": "cf60c46ce00d3185094538064a9199c9be222535efa541e66f15ede16c003578"
+          "sha256": "f8a1b2499b057828a0c65f9cbe37426f4687102e4fead41b9a8a9d566ff6d9ed"
         },
         {
           "path": "src/pan542/source-compatibility-catalog-v1.json",
@@ -11248,12 +11248,12 @@
         {
           "path": "tests/pan542/source-compatibility-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "196e263363d7d9464de85589993cc60644050d1554baee43b8b99df4556c26e0"
+          "sha256": "88ca6f54d54109f9b71ffc7fac7587946353e0e7ad27ea89d924e54802bef340"
         },
         {
           "path": "tests/pan542/native-human-backend.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "053d535559ad1eb80647b761395db2881136ec9f7b1156fc728fbdcbd6256bec"
+          "sha256": "4f9ec0034e57fd8b6f43ddf1dd1f4a7cb0fb993cada79da4c71db7bdf46921f3"
         },
         {
           "path": "tests/pan542/ks-price-variance-query.test.mjs",
@@ -11263,7 +11263,7 @@
         {
           "path": "tests/pan542/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7f982464ddb73963c70470a335e6e8dec8dbf9e64599964ca5313eec3b782ab6"
+          "sha256": "7f15a3800ac72df71640ca6658f11b8f8afe3d7f38fde28b9d9b68e12add6777"
         },
         {
           "path": "tests/pan542/restart-reader.mjs",
@@ -11299,6 +11299,11 @@
           "path": "src/pan542/source-compatibility-catalog-v5.json",
           "role": "SECURITY",
           "sha256": "52e94361a215b194bcf329e87e20164bb08beb9df22af385b3afe3661245e29e"
+        },
+        {
+          "path": "src/pan542/source-compatibility-catalog-v6.json",
+          "role": "SECURITY",
+          "sha256": "eb68a74361be2e4ce8b2bfe55213a81d137f582bc30e20b81ffff9408502e441"
         },
         {
           "path": "docs/architecture/erv-human-source-compatibility-v4.md",
@@ -11524,7 +11529,7 @@
         {
           "path": "packages/browser-workspace/src/context-selection-v1.ts",
           "role": "SOURCE",
-          "sha256": "3185d863be2a57e61f9f75cc85d36826299ff41aea8324b73a530c85e1118622"
+          "sha256": "9dc5265966a73c27bc62aca8d6b7d8a4f8420decd53acff2bcc38321b7943cd7"
         },
         {
           "path": "packages/contracts/src/workspace-context-selection-v1.ts",
@@ -11569,7 +11574,7 @@
         {
           "path": "tests/pan548/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "4f252b185751541830b64c275262ac08d95ca3d1e8416d55b5f0ed370ade61d8"
+          "sha256": "2a731f237af6d1fb15b43e05c6c1c63be5fe7eb175b3b652551f3d67948c9fbe"
         },
         {
           "path": "docs/architecture/workspace-agent-panel-v1.md",
@@ -11584,7 +11589,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "fbcebe672793f47d8a49a715b07db822f8c78508489dee89051f9c92f195f0d8"
+          "sha256": "810c7c4a3227eb9807ef6579eec45e91e044a4fbb750e6a65863548d0fce0f53"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",
@@ -11595,6 +11600,21 @@
           "path": "src/pan548/native-agent-run.mjs",
           "role": "SECURITY",
           "sha256": "147b82a168403dded8d2a48d791517e9aa922ba7b9f2ea0bdf923483502c13e2"
+        },
+        {
+          "path": "packages/browser-workspace/src/voice-draft-v1.ts",
+          "role": "SOURCE",
+          "sha256": "51844d74e3156ad5400f58ffda70524634c583052dcfe4eb1861550d6e028162"
+        },
+        {
+          "path": "src/pan548/native-voice-ptt.mjs",
+          "role": "SECURITY",
+          "sha256": "0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91"
+        },
+        {
+          "path": "tests/pan548-local-stt/browser-ptt.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "24a46cd607ce9b80b8ef971b73547b561ad7ea679db9fc2c0ceff77f793b4760"
         },
         {
           "path": "tests/pan548/native-agent-run.test.mjs",
@@ -11982,7 +12002,7 @@
         {
           "path": "tests/pan607/browser-context-projection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ffec0d5e71985c0d3b1bb044857f135e7f645b668ad4277f23e1dbb73e5d0a3e"
+          "sha256": "45087a56fbb0b5328da8dbcd4f3d3f768af3de586766942d5624f2ceb067c14a"
         },
         {
           "path": "tests/pan607/registration.test.mjs",

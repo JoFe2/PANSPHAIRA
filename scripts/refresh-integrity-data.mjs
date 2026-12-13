@@ -2940,6 +2940,7 @@ const pan542Inputs = [
   ["docs/architecture/erv-human-source-compatibility-v3.md", "DERIVED_EVIDENCE"],
   ["src/pan542/source-compatibility-catalog-v4.json", "SECURITY"],
   ["src/pan542/source-compatibility-catalog-v5.json", "SECURITY"],
+  ["src/pan542/source-compatibility-catalog-v6.json", "SECURITY"],
   ["docs/architecture/erv-human-source-compatibility-v4.md", "DERIVED_EVIDENCE"],
   ["src/pan542/ks-price-variance-query.mjs", "SECURITY"],
   ["docs/architecture/erv-human-ks-price-variance-query-v1.md", "DERIVED_EVIDENCE"]
@@ -3130,6 +3131,9 @@ const pan548Inputs = [
   ["packages/browser-workspace/src/workspace-agent-panel-v1.ts", "SOURCE"],
   ["packages/contracts/src/workspace-agent-run-v1.ts", "CONTRACT"],
   ["src/pan548/native-agent-run.mjs", "SECURITY"],
+  ["packages/browser-workspace/src/voice-draft-v1.ts", "SOURCE"],
+  ["src/pan548/native-voice-ptt.mjs", "SECURITY"],
+  ["tests/pan548-local-stt/browser-ptt.test.mjs", "VALIDATOR"],
   ["tests/pan548/native-agent-run.test.mjs", "VALIDATOR"],
   ["tests/pan548/agent-run-transport-contract.test.mjs", "VALIDATOR"],
   ["tests/pan548/browser-agent-panel.test.mjs", "VALIDATOR"]
@@ -4191,7 +4195,7 @@ for (const relative of [
 ]) entries.set(relative, null);
 // Deliberate bounded PAN542 source-compatibility additions; never infer an
 // admissible source transition or policy from the checksum refresh itself.
-for (const relative of ["src/pan542/source-compatibility-catalog-v1.json", "src/pan542/source-compatibility-catalog-v5.json", "tests/pan542/source-compatibility-fixture.mjs"]) entries.set(relative, null);
+for (const relative of ["src/pan542/source-compatibility-catalog-v1.json", "src/pan542/source-compatibility-catalog-v5.json", "src/pan542/source-compatibility-catalog-v6.json", "tests/pan542/source-compatibility-fixture.mjs"]) entries.set(relative, null);
 for (const relative of [...entries.keys()]) {
   if (!existsSync(path.join(root, relative))) entries.delete(relative);
 }

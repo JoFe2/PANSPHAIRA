@@ -33,7 +33,9 @@ function closed(value,keys,code){
     ||Object.values(ds).some(d=>!d.enumerable||!('value' in d)))fail(code);
 }
 function frozen(value){if(value&&typeof value==='object'){for(const v of Object.values(value))frozen(v);Object.freeze(value);}return value;}
-function sourceIdentity(){return sourcePathsV5.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex')}));}
+const voicePttV6={path:'src/pan548/native-voice-ptt.mjs',sha256:'0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91'};
+const sourcePathsV6=[...sourcePathsV5,voicePttV6.path,'src/pan542/source-compatibility-catalog-v6.json'];
+function sourceIdentity(){return sourcePathsV6.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex')}));}
 function sessionScope(binding){
   return {origin:binding.origin,audience:binding.audience,tenantId:binding.tenantId,instanceId:binding.instanceId,generation:binding.generation,identityDigest:binding.identityDigest};
 }
@@ -511,6 +513,103 @@ export function transitionNativeErvHumanSourceCompatibilityV5(options){
   });
 }
 
+// Closed Git-only V5 → reviewed local-voice source metadata successor.
+const sourceCatalogPathV6='src/pan542/source-compatibility-catalog-v6.json';
+const transitionIdV6='PAN542_LOCAL_VOICE_ADAPTER_COMPATIBILITY_V6';
+const predecessorPrimaryV6={provenance:'GIT_ONLY_NOT_RELEASE',commit:'33d1ff8afbbfa91565e1cb237c072277f343a55e',tree:'4476163deda562277737743b018cd8f9b4c098ea'};
+const predecessorSourceDigestV6='c0af1896eca55ac8ab73212d1a16354f0becac5197f50a69a306c67af0dad206';
+const predecessorCatalogSHA256V6='52e94361a215b194bcf329e87e20164bb08beb9df22af385b3afe3661245e29e';
+const voiceAdapterSHA256V6='fbb99068775d9aec52e4ebf7cc13e8978ff48a69d69ee4598de1e116a394d6b7';
+const compatibilityTableV6='pan542_source_compatibility_v6';
+const compatibilityDDLV6='CREATE TABLE pan542_source_compatibility_v6(id INTEGER PRIMARY KEY CHECK(id=1),record TEXT NOT NULL) STRICT';
+const compatibilityGuardsV6=[...['UPDATE','DELETE'].map(action=>({
+  name:`${compatibilityTableV6}_${action.toLowerCase()}_immutable`,
+  sql:`CREATE TRIGGER ${compatibilityTableV6}_${action.toLowerCase()}_immutable BEFORE ${action} ON ${compatibilityTableV6} BEGIN SELECT RAISE(ABORT,'ERV_HUMAN_SOURCE_HISTORY_IMMUTABLE_DENIED'); END`})),{
+  name:`${compatibilityTableV6}_insert_immutable`,
+  sql:`CREATE TRIGGER ${compatibilityTableV6}_insert_immutable BEFORE INSERT ON ${compatibilityTableV6} WHEN EXISTS(SELECT 1 FROM ${compatibilityTableV6}) BEGIN SELECT RAISE(ABORT,'ERV_HUMAN_SOURCE_HISTORY_IMMUTABLE_DENIED'); END`}];
+function sourceCatalogV6(current){
+  const bytes=readFileSync(new URL('../../'+sourceCatalogPathV6,import.meta.url));let catalog;
+  try{catalog=JSON.parse(bytes);}catch{fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');}
+  closed(catalog,['schemaVersion','transitionId','predecessorTransitionId','predecessorPrimary','predecessorSourceCatalogSHA256','predecessorSourceIdentity','targetFiles'],'ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  if(catalog.schemaVersion!=='pansphaira.erv-human/source-compatibility-catalog/v6'||catalog.transitionId!==transitionIdV6
+    ||catalog.predecessorTransitionId!==transitionIdV5||canonicalJson(catalog.predecessorPrimary)!==canonicalJson(predecessorPrimaryV6)
+    ||catalog.predecessorSourceCatalogSHA256!==predecessorCatalogSHA256V6||digest(catalog.predecessorSourceIdentity)!==predecessorSourceDigestV6
+    ||!Array.isArray(catalog.targetFiles)||catalog.targetFiles.length!==sourcePathsV6.length-1)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  const predecessorRelease=sourceCatalogV5(catalog.predecessorSourceIdentity);
+  if(predecessorRelease.catalogSHA256!==predecessorCatalogSHA256V6)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  // Regenerate the one canonical wire representation from the verified V5
+  // closure. Only the backend's self pin comes from the declaration; it must
+  // match the independently measured backend bytes in the final target check.
+  const predecessorSourceIdentity=[...predecessorRelease.catalog.targetFiles,{path:sourceCatalogPathV5,sha256:predecessorCatalogSHA256V6}];
+  const backendPin=catalog.targetFiles[0]?.sha256;
+  if(typeof backendPin!=='string'||!/^[a-f0-9]{64}$/.test(backendPin))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  const targetFiles=predecessorSourceIdentity.map(({path,sha256})=>({path,sha256:
+    path==='src/pan527/origin-session-adapter.mjs'?voiceAdapterSHA256V6:
+    path==='src/pan542/native-human-backend.mjs'?backendPin:sha256}));
+  targetFiles.push(voicePttV6);
+  const expected={schemaVersion:'pansphaira.erv-human/source-compatibility-catalog/v6',transitionId:transitionIdV6,
+    predecessorTransitionId:transitionIdV5,predecessorPrimary:predecessorPrimaryV6,predecessorSourceCatalogSHA256:predecessorCatalogSHA256V6,
+    predecessorSourceIdentity,targetFiles};
+  if(!bytes.equals(Buffer.from(JSON.stringify(expected,null,2)+'\n')))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  const catalogSHA256=createHash('sha256').update(bytes).digest('hex');
+  if(canonicalJson(current)!==canonicalJson([...catalog.targetFiles,{path:sourceCatalogPathV6,sha256:catalogSHA256}]))fail('ERV_HUMAN_SOURCE_TARGET_DENIED');
+  return {catalog,catalogSHA256};
+}
+function compatibilityStateV6(db){
+  const objects=db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name=? OR name LIKE ? ORDER BY name").all(compatibilityTableV6,compatibilityTableV6+'_%');
+  if(!objects.length)return false;
+  const table=objects.find(o=>o.type==='table'&&o.name===compatibilityTableV6);
+  if(!table||table.sql!==compatibilityDDLV6||objects.length!==compatibilityGuardsV6.length+1||!guardsMatch(db,compatibilityGuardsV6))fail('ERV_HUMAN_SOURCE_HISTORY_GUARDS_DENIED');
+  return true;
+}
+function transitionCoreV6(db,record,current){
+  const {catalog,catalogSHA256}=sourceCatalogV6(current);let predecessorTransitionDigest=null;
+  if(canonicalJson(record.sourceIdentity)===canonicalJson(catalog.predecessorSourceIdentity)){
+    if(compatibilityStateV5(db))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  }else{
+    predecessorTransitionDigest=sourceCompatibilityV5(db,record,catalog.predecessorSourceIdentity).transitionDigest;
+  }
+  return {schemaVersion:'pansphaira.erv-human/source-compatibility/v6',transitionId:transitionIdV6,
+    predecessorPrimary:predecessorPrimaryV6,predecessorTransitionId:transitionIdV5,predecessorTransitionDigest,
+    originalBindingDigest:record.bindingDigest,originalSourceIdentity:record.sourceIdentity,
+    predecessorSourceIdentity:catalog.predecessorSourceIdentity,effectiveSourceIdentity:current,
+    sourceCatalogSHA256:catalogSHA256,predecessorSourceCatalogSHA256:predecessorCatalogSHA256V6,
+    sessionBindingDigest:digest(record.sessionBinding),tradeBindingDigest:record.tradeBindingDigest,
+    roleMappingDigest:digest({version:record.roleMappingVersion,roles:record.roles,invoiceIds:record.invoiceIds}),
+    originalBindingAndHistoryUnchanged:true,predecessorReceiptUnchanged:true,sessionAndNativeRolesUnchanged:true,
+    bookingAuthorityGranted:false,paymentOrderAuthorized:false,productiveDispatchAuthorized:false,executionAuthorityGranted:false};
+}
+function sourceCompatibilityV6(db,record,current){
+  if(!compatibilityStateV6(db))fail('ERV_HUMAN_CONFIGURATION_BINDING_DENIED');
+  const rows=db.prepare('SELECT id,record FROM pan542_source_compatibility_v6 ORDER BY id LIMIT 2').all();
+  if(rows.length!==1||rows[0].id!==1)fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  let receipt;try{receipt=JSON.parse(rows[0].record);}catch{fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');}
+  const core=transitionCoreV6(db,record,current),expected={...core,transitionDigest:digest(core)};
+  if(canonicalJson(receipt)!==canonicalJson(expected))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  return frozen(receipt);
+}
+export function transitionNativeErvHumanSourceCompatibilityV6(options){
+  closed(options,['root','owner','sessions'],'ERV_HUMAN_SOURCE_OWNER_OPTIONS_DENIED');
+  if(options.owner!=='LOCAL_SYNTHETIC_OWNER')fail('ERV_HUMAN_SOURCE_LOCAL_OWNER_REQUIRED_DENIED');
+  const {root,sessions}=options;
+  if(!isProtectedSessionAdapterV1(sessions,sessions?.binding?.tenantId))fail('ERV_HUMAN_PROTECTED_SESSION_OWNER_REQUIRED_DENIED');
+  return sourceTransitionLocal(root,(db,tradeBinding,releaseNamespaceFence)=>{
+    const record=configuredBinding(db,tradeBinding),current=sourceIdentity();
+    sourceCatalogV6(current);
+    if(canonicalJson(record.sessionBinding)!==canonicalJson(sessionScope(sessions.binding)))fail('ERV_HUMAN_SESSION_BINDING_DENIED');
+    for(const invoiceId of invoiceIds)history(db,record,invoiceId,root);
+    if(canonicalJson(record.sourceIdentity)===canonicalJson(current)){
+      if(compatibilityStateV6(db))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+      return frozen({schemaVersion:'pansphaira.erv-human/source-compatibility-noop/v6',outcome:'ALREADY_SOURCE_BOUND',originalBindingDigest:record.bindingDigest,executionAuthorityGranted:false});
+    }
+    const core=transitionCoreV6(db,record,current);
+    if(compatibilityStateV6(db))return sourceCompatibilityV6(db,record,current);
+    releaseNamespaceFence();db.exec(compatibilityDDLV6);for(const guard of compatibilityGuardsV6)db.exec(guard.sql);
+    db.prepare('INSERT INTO pan542_source_compatibility_v6 VALUES(1,?)').run(canonicalJson({...core,transitionDigest:digest(core)}));
+    return sourceCompatibilityV6(db,record,current);
+  });
+}
+
 function configuredBinding(db,tradeBinding){
   if(!guardsMatch(db,guards))fail('ERV_HUMAN_HISTORY_GUARDS_DENIED');
   const row=db.prepare('SELECT record FROM pan542_binding WHERE id=1').get();if(!row)fail('ERV_HUMAN_CONFIGURATION_REQUIRED_DENIED');
@@ -523,8 +622,8 @@ function configuredBinding(db,tradeBinding){
 }
 function binding(db,tradeBinding){
   const record=configuredBinding(db,tradeBinding),current=sourceIdentity();
-  sourceCatalogV5(current);
-  if(canonicalJson(record.sourceIdentity)!==canonicalJson(current))sourceCompatibilityV5(db,record,current);
+  sourceCatalogV6(current);
+  if(canonicalJson(record.sourceIdentity)!==canonicalJson(current))sourceCompatibilityV6(db,record,current);
   // V1 decision readbacks retain the ORIGINAL configuration/source/event basis.
   // Effective source provenance is returned by the separate versioned owner API.
   return record;
@@ -604,7 +703,7 @@ export function initializeNativeErvHumanBackendV1(options){
   if(typeof scope.tenantId!=='string'||!/^tenant-[a-z0-9-]{1,48}$/.test(scope.tenantId)||typeof scope.instanceId!=='string'
     ||!Number.isSafeInteger(scope.generation)||scope.generation<1||typeof scope.identityDigest!=='string'||! /^[a-f0-9]{64}$/.test(scope.identityDigest))fail('ERV_HUMAN_SESSION_BINDING_DENIED');
   return local(options.root,true,(db,tradeBinding)=>{
-    const current=sourceIdentity();sourceCatalogV5(current);
+    const current=sourceIdentity();sourceCatalogV6(current);
     leading(db,tradeBinding,invoiceIds[0]);
     if(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('pan542_binding','pan542_events')").all().length)fail('ERV_HUMAN_EXISTING_STORE_ADOPTION_DENIED');
     const core={schemaVersion:'pansphaira.erv-human/native-configuration/v1',scenarioId:'PAN542_COMMON_TRADE_NATIVE_ERV_V1',
