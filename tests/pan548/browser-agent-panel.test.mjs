@@ -3500,7 +3500,9 @@ test('PUI07 RUN120 actual browser honest unavailable-reason for the freshness-fe
  }finally{await f.close();}
 });
 
-test('612 in-flight: two quick actions while the bound synthetic invoice response is outstanding; separate local checkpoint, NOT LLM',async()=>{
+test('612 in-flight: two quick actions while the bound synthetic invoice response is outstanding; separate local checkpoint, NOT LLM',()=>pendingInvoiceActions(false));
+test('548: quick invoice preview survives the delayed proposal; explicit save and undo do not revive the stale proposal, NOT LLM',()=>pendingInvoiceActions(true));
+async function pendingInvoiceActions(saveAfterReply){
  const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
  try{
   const a=f.page,readView=()=>a.waitForResponse(r=>r.url().endsWith('/workspace/module-view')&&r.request().method()==='GET'&&r.status()===200);
@@ -3610,6 +3612,33 @@ test('612 in-flight: two quick actions while the bound synthetic invoice respons
   assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
   await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
   const sends=events.filter(x=>x.op==='accept').length,acks=events.filter(x=>x.op==='ack');assert.equal(sends,1);assert.equal(acks.length,1);assert.equal(acks[0].id,cmd.commandId);
+  if(saveAfterReply){
+   // A passive tool proposal must not replace the visible quick action's confirmation.
+   const save=async(candidate,revision,expectedSize)=>{
+    const fresh=readView().catch(()=>null),[write]=await Promise.all([received('module-view/confirm'),editor.getByRole('button',{name:'Genau diese persönliche View bestätigen und speichern',exact:true}).click()]);
+    assert.equal(write.request().postDataJSON().candidateHandle===candidate.candidateHandle,true);
+    assert.ok(Date.now()<candidate.expiresAtMs);
+    assert.equal(write.status(),200,'The visible preview must still be confirmable after the agent reply');
+    const read=await fresh;assert.ok(read,'Missing independent profile read after confirmation');const value=await read.json();
+    assert.equal(value.independentNativeRead,true);assert.equal(value.confirmedCandidateDigest,candidate.candidateDigest);
+    assert.deepEqual([value.revision,size(value),value.viewDigest],[revision,expectedSize,candidate.afterDigest]);
+    await editor.locator('[data-instance="invoice-value"][data-size="'+expectedSize+'"]').waitFor();
+    await a.locator(view+'[data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"][data-revision="'+revision+'"]').waitFor();
+    return value;
+   };
+   assert.equal(result.proposal.expectedRevision,0);assert.equal(result.proposal.beforeDigest,original.viewDigest);
+   const saved=await save(quick.preview,1,'compact');assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+   const [undo]=await Promise.all([received('module-view/undo-preview'),press('Letzten gespeicherten Viewstand zurückholen')]);
+   const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,original.viewDigest);
+   await a.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();const restored=await save(previous,2,'regular');
+   assert.equal(restored.viewDigest,original.viewDigest);assert.notEqual(saved.viewDigest,restored.viewDigest);
+   // The original bytes returned, not the revision: the earlier proposal cannot be reapplied.
+   await showAgentTechnicalUI(a);assert.equal(await a.locator('#pan548-agent-task-operations').getAttribute('data-proposal-freshness'),'REVISION_MOVED');
+   assert.equal(await a.locator(root).getByRole('button',{name:'Diesen Vorschlag separat im Vieweditor prüfen',exact:true}).isDisabled(),true);
+   await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.equal(f.posts(),2);
+   assert.deepEqual(events.filter(x=>x.op==='ack').map(x=>x.id),[cmd.commandId]);assert.equal(events.filter(x=>x.op==='accept').length,1);assert.deepEqual(f.errors,[]);
+   return;
+  }
   // A deadline can invalidate the locator and the live frame without dismissing the draft.
   const {expiresAtMs}=await effect.json();assert.ok(Number.isSafeInteger(expiresAtMs));
   await invocations.locator('[id="invocation.read-id"]').evaluate((field,expires)=>{
@@ -3632,4 +3661,4 @@ test('612 in-flight: two quick actions while the bound synthetic invoice respons
   await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
   writeFileSync(join(evidence(),'inflight.json'),JSON.stringify({run:plan.runId,command:cmd.commandId,preview:invocationId,invoice:native.invoiceId,revision:native.revision,starts:count(f,'start'),posts:f.posts(),calls:calls.map(c=>c.function.name),turn:initialTurn.requestId,successor:checked.requestId,decision:checked.decision,checked:checked.independentlyChecked,model:false,display:sends,acks:acks.length}));
  }finally{await f.close();}
-});
+}

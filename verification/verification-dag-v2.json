@@ -10396,7 +10396,7 @@
         {
           "path": "src/pan546/native-view-owner.mjs",
           "role": "SECURITY",
-          "sha256": "5244f88d9c300177a2684297f133d67f2dc5632d6b3519d75002eb254f9100cb"
+          "sha256": "770c45d735ec81caf946aab92874bc2c268d12be157b79561e9be8ca059245d2"
         },
         {
           "path": "src/pan546/native-human-workspace.mjs",
@@ -11589,7 +11589,7 @@
         {
           "path": "src/pan548/native-agent-run.mjs",
           "role": "SECURITY",
-          "sha256": "dafebd507e66148b98898f5af5128e14629176a0799e5f199521ceaabb8c31dc"
+          "sha256": "147b82a168403dded8d2a48d791517e9aa922ba7b9f2ea0bdf923483502c13e2"
         },
         {
           "path": "tests/pan548/native-agent-run.test.mjs",
@@ -11604,7 +11604,7 @@
         {
           "path": "tests/pan548/browser-agent-panel.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ae11abc28d2cc7d08d55290ea6f0a04d4d54a25b9fdb75b3649f2d14dec02606"
+          "sha256": "92422157d2d039e2537ccbcc589d0f7eefd0d34a7cb1c2dacd51ad15663685d3"
         },
         {
           "path": "src/pan548/native-ui-task-projection-v2.mjs",
