@@ -11937,7 +11937,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.ts",
           "role": "SOURCE",
-          "sha256": "2e1f1daf824c5e2693b3e6f85f4c88d94c81c9c9cb62c64b98234a0ee627e2e9"
+          "sha256": "d8a3ddf99ffbd1480be5d4632435f85912184d83daaab4f7e2f0d5f85a0ec592"
         },
         {
           "path": "packages/browser-workspace/src/workspace-context-projection-v1.css",
@@ -11967,7 +11967,7 @@
         {
           "path": "tests/pan607/browser-context-projection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "a0b5eb2d7c8db812e466e2bfa8a66ed0e5b8cdf151ce1a5b02ebd836f51ca1f1"
+          "sha256": "f1dd11c1e38a750dfbfda6aa643e15248734d2bdd36dae9ea3fc1b2f49fb85ca"
         },
         {
           "path": "tests/pan607/registration.test.mjs",
