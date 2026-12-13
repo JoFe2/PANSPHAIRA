@@ -32,7 +32,8 @@ function closed(value,keys,code){
     ||Object.values(ds).some(d=>!d.enumerable||!('value' in d)))fail(code);
 }
 function frozen(value){if(value&&typeof value==='object'){for(const v of Object.values(value))frozen(v);Object.freeze(value);}return value;}
-function sourceIdentity(){return sourcePathsV4.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex')}));}
+const sourcePathsV5=[...sourcePathsV4,'src/pan542/source-compatibility-catalog-v5.json'];
+function sourceIdentity(){return sourcePathsV5.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex')}));}
 function sessionScope(binding){
   return {origin:binding.origin,audience:binding.audience,tenantId:binding.tenantId,instanceId:binding.instanceId,generation:binding.generation,identityDigest:binding.identityDigest};
 }
@@ -414,6 +415,98 @@ export function transitionNativeErvHumanSourceCompatibilityV4(options){
   });
 }
 
+// Closed Git-only V4 → reviewed local-voice source metadata successor.
+const sourceCatalogPathV5='src/pan542/source-compatibility-catalog-v5.json';
+const transitionIdV5='PAN542_LOCAL_VOICE_ADAPTER_COMPATIBILITY_V5';
+const predecessorPrimaryV5={provenance:'GIT_ONLY_NOT_RELEASE',commit:'4904e1e54a1046199b2423b0df4488cfa9afb8c4',tree:'c3e7ef08d6f04abda243a2c5a9ad58aff84259c6'};
+const predecessorSourceDigestV5='4a5a0cfc19d44301be9cefaf5dc1f9f3b5cb46af679d72b97904af5865879dd5';
+const predecessorCatalogSHA256V5='0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc';
+const voiceAdapterSHA256V5='6a23a66dde95866441412fa5de3420a0feada4a29a632006f6ce25ae4fc0ee14';
+const compatibilityTableV5='pan542_source_compatibility_v5';
+const compatibilityDDLV5='CREATE TABLE pan542_source_compatibility_v5(id INTEGER PRIMARY KEY CHECK(id=1),record TEXT NOT NULL) STRICT';
+const compatibilityGuardsV5=[...['UPDATE','DELETE'].map(action=>({
+  name:`${compatibilityTableV5}_${action.toLowerCase()}_immutable`,
+  sql:`CREATE TRIGGER ${compatibilityTableV5}_${action.toLowerCase()}_immutable BEFORE ${action} ON ${compatibilityTableV5} BEGIN SELECT RAISE(ABORT,'ERV_HUMAN_SOURCE_HISTORY_IMMUTABLE_DENIED'); END`})),{
+  name:`${compatibilityTableV5}_insert_immutable`,
+  sql:`CREATE TRIGGER ${compatibilityTableV5}_insert_immutable BEFORE INSERT ON ${compatibilityTableV5} WHEN EXISTS(SELECT 1 FROM ${compatibilityTableV5}) BEGIN SELECT RAISE(ABORT,'ERV_HUMAN_SOURCE_HISTORY_IMMUTABLE_DENIED'); END`}];
+function sourceCatalogV5(current){
+  const bytes=readFileSync(new URL('../../'+sourceCatalogPathV5,import.meta.url));let catalog;
+  try{catalog=JSON.parse(bytes);}catch{fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');}
+  closed(catalog,['schemaVersion','transitionId','predecessorTransitionId','predecessorPrimary','predecessorSourceCatalogSHA256','predecessorSourceIdentity','targetFiles'],'ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  if(catalog.schemaVersion!=='pansphaira.erv-human/source-compatibility-catalog/v5'||catalog.transitionId!==transitionIdV5
+    ||catalog.predecessorTransitionId!==transitionIdV4||canonicalJson(catalog.predecessorPrimary)!==canonicalJson(predecessorPrimaryV5)
+    ||catalog.predecessorSourceCatalogSHA256!==predecessorCatalogSHA256V5||digest(catalog.predecessorSourceIdentity)!==predecessorSourceDigestV5
+    ||!Array.isArray(catalog.targetFiles)||catalog.targetFiles.length!==sourcePathsV4.length)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  const predecessorRelease=sourceCatalogV4(catalog.predecessorSourceIdentity);
+  if(predecessorRelease.catalogSHA256!==predecessorCatalogSHA256V5)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  for(const[index,row]of catalog.targetFiles.entries()){
+    closed(row,['path','sha256'],'ERV_HUMAN_SOURCE_CATALOG_DENIED');
+    if(row.path!==sourcePathsV4[index]||typeof row.sha256!=='string'||!/^[a-f0-9]{64}$/.test(row.sha256))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+    if(row.path==='src/pan527/origin-session-adapter.mjs'){
+      if(row.sha256!==voiceAdapterSHA256V5)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+    }else if(row.path!=='src/pan542/native-human-backend.mjs'){
+      if(!/^[a-f0-9]{64}$/.test(row.sha256)||row.sha256!==catalog.predecessorSourceIdentity[index].sha256)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+    }
+  }
+  const catalogSHA256=createHash('sha256').update(bytes).digest('hex');
+  if(canonicalJson(current)!==canonicalJson([...catalog.targetFiles,{path:sourceCatalogPathV5,sha256:catalogSHA256}]))fail('ERV_HUMAN_SOURCE_TARGET_DENIED');
+  return {catalog,catalogSHA256};
+}
+function compatibilityStateV5(db){
+  const objects=db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name=? OR name LIKE ? ORDER BY name").all(compatibilityTableV5,compatibilityTableV5+'_%');
+  if(!objects.length)return false;
+  const table=objects.find(o=>o.type==='table'&&o.name===compatibilityTableV5);
+  if(!table||table.sql!==compatibilityDDLV5||objects.length!==compatibilityGuardsV5.length+1||!guardsMatch(db,compatibilityGuardsV5))fail('ERV_HUMAN_SOURCE_HISTORY_GUARDS_DENIED');
+  return true;
+}
+function transitionCoreV5(db,record,current){
+  const {catalog,catalogSHA256}=sourceCatalogV5(current);let predecessorTransitionDigest=null;
+  if(canonicalJson(record.sourceIdentity)===canonicalJson(catalog.predecessorSourceIdentity)){
+    if(compatibilityStateV4(db))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  }else{
+    predecessorTransitionDigest=sourceCompatibilityV4(db,record,catalog.predecessorSourceIdentity).transitionDigest;
+  }
+  return {schemaVersion:'pansphaira.erv-human/source-compatibility/v5',transitionId:transitionIdV5,
+    predecessorPrimary:predecessorPrimaryV5,predecessorTransitionId:transitionIdV4,predecessorTransitionDigest,
+    originalBindingDigest:record.bindingDigest,originalSourceIdentity:record.sourceIdentity,
+    predecessorSourceIdentity:catalog.predecessorSourceIdentity,effectiveSourceIdentity:current,
+    sourceCatalogSHA256:catalogSHA256,predecessorSourceCatalogSHA256:predecessorCatalogSHA256V5,
+    sessionBindingDigest:digest(record.sessionBinding),tradeBindingDigest:record.tradeBindingDigest,
+    roleMappingDigest:digest({version:record.roleMappingVersion,roles:record.roles,invoiceIds:record.invoiceIds}),
+    originalBindingAndHistoryUnchanged:true,predecessorReceiptUnchanged:true,sessionAndNativeRolesUnchanged:true,
+    bookingAuthorityGranted:false,paymentOrderAuthorized:false,productiveDispatchAuthorized:false,executionAuthorityGranted:false};
+}
+function sourceCompatibilityV5(db,record,current){
+  if(!compatibilityStateV5(db))fail('ERV_HUMAN_CONFIGURATION_BINDING_DENIED');
+  const rows=db.prepare('SELECT id,record FROM pan542_source_compatibility_v5 ORDER BY id LIMIT 2').all();
+  if(rows.length!==1||rows[0].id!==1)fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  let receipt;try{receipt=JSON.parse(rows[0].record);}catch{fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');}
+  const core=transitionCoreV5(db,record,current),expected={...core,transitionDigest:digest(core)};
+  if(canonicalJson(receipt)!==canonicalJson(expected))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+  return frozen(receipt);
+}
+export function transitionNativeErvHumanSourceCompatibilityV5(options){
+  closed(options,['root','owner','sessions'],'ERV_HUMAN_SOURCE_OWNER_OPTIONS_DENIED');
+  if(options.owner!=='LOCAL_SYNTHETIC_OWNER')fail('ERV_HUMAN_SOURCE_LOCAL_OWNER_REQUIRED_DENIED');
+  const {root,sessions}=options;
+  if(!isProtectedSessionAdapterV1(sessions,sessions?.binding?.tenantId))fail('ERV_HUMAN_PROTECTED_SESSION_OWNER_REQUIRED_DENIED');
+  return sourceTransitionLocal(root,(db,tradeBinding,releaseNamespaceFence)=>{
+    const record=configuredBinding(db,tradeBinding),current=sourceIdentity();
+    sourceCatalogV5(current);
+    if(canonicalJson(record.sessionBinding)!==canonicalJson(sessionScope(sessions.binding)))fail('ERV_HUMAN_SESSION_BINDING_DENIED');
+    for(const invoiceId of invoiceIds)history(db,record,invoiceId,root);
+    if(canonicalJson(record.sourceIdentity)===canonicalJson(current)){
+      if(compatibilityStateV5(db))fail('ERV_HUMAN_SOURCE_HISTORY_CONFLICT_DENIED');
+      return frozen({schemaVersion:'pansphaira.erv-human/source-compatibility-noop/v5',outcome:'ALREADY_SOURCE_BOUND',originalBindingDigest:record.bindingDigest,executionAuthorityGranted:false});
+    }
+    const core=transitionCoreV5(db,record,current);
+    if(compatibilityStateV5(db))return sourceCompatibilityV5(db,record,current);
+    releaseNamespaceFence();db.exec(compatibilityDDLV5);for(const guard of compatibilityGuardsV5)db.exec(guard.sql);
+    db.prepare('INSERT INTO pan542_source_compatibility_v5 VALUES(1,?)').run(canonicalJson({...core,transitionDigest:digest(core)}));
+    return sourceCompatibilityV5(db,record,current);
+  });
+}
+
 function configuredBinding(db,tradeBinding){
   if(!guardsMatch(db,guards))fail('ERV_HUMAN_HISTORY_GUARDS_DENIED');
   const row=db.prepare('SELECT record FROM pan542_binding WHERE id=1').get();if(!row)fail('ERV_HUMAN_CONFIGURATION_REQUIRED_DENIED');
@@ -426,8 +519,8 @@ function configuredBinding(db,tradeBinding){
 }
 function binding(db,tradeBinding){
   const record=configuredBinding(db,tradeBinding),current=sourceIdentity();
-  sourceCatalogV4(current);
-  if(canonicalJson(record.sourceIdentity)!==canonicalJson(current))sourceCompatibilityV4(db,record,current);
+  sourceCatalogV5(current);
+  if(canonicalJson(record.sourceIdentity)!==canonicalJson(current))sourceCompatibilityV5(db,record,current);
   // V1 decision readbacks retain the ORIGINAL configuration/source/event basis.
   // Effective source provenance is returned by the separate versioned owner API.
   return record;
@@ -507,7 +600,7 @@ export function initializeNativeErvHumanBackendV1(options){
   if(typeof scope.tenantId!=='string'||!/^tenant-[a-z0-9-]{1,48}$/.test(scope.tenantId)||typeof scope.instanceId!=='string'
     ||!Number.isSafeInteger(scope.generation)||scope.generation<1||typeof scope.identityDigest!=='string'||! /^[a-f0-9]{64}$/.test(scope.identityDigest))fail('ERV_HUMAN_SESSION_BINDING_DENIED');
   return local(options.root,true,(db,tradeBinding)=>{
-    const current=sourceIdentity();sourceCatalogV4(current);
+    const current=sourceIdentity();sourceCatalogV5(current);
     leading(db,tradeBinding,invoiceIds[0]);
     if(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('pan542_binding','pan542_events')").all().length)fail('ERV_HUMAN_EXISTING_STORE_ADOPTION_DENIED');
     const core={schemaVersion:'pansphaira.erv-human/native-configuration/v1',scenarioId:'PAN542_COMMON_TRADE_NATIVE_ERV_V1',

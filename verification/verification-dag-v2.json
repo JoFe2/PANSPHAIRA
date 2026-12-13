@@ -9248,7 +9248,7 @@
         {
           "path": "src/pan527/origin-session-adapter.mjs",
           "role": "SOURCE",
-          "sha256": "7ac3d4cff8336f29a8050e7b957bddc45dbe9a1665fb1e67d5b3fcd2ebc66a6d"
+          "sha256": "6a23a66dde95866441412fa5de3420a0feada4a29a632006f6ce25ae4fc0ee14"
         },
         {
           "path": "scripts/run-pan527-origin-session-tests.mjs",
@@ -10231,7 +10231,7 @@
         {
           "path": "src/pan541/workspace-browser.mjs",
           "role": "SOURCE",
-          "sha256": "118bbf48b07174701d97df076b3258d7e01b7e2644e713e9cf89f650c0c3adad"
+          "sha256": "0debcada89f6414e5021ca4aae673a0346ca38dea895ff42b3c2ca2f3ed95ac4"
         },
         {
           "path": "tests/pan541/browser-context-safety.test.mjs",
@@ -10521,7 +10521,7 @@
         {
           "path": "tests/pan546/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "86e7455399cf167daf1cf5ee6fa37303d6c70ad5909397f877d28253b2b02ca2"
+          "sha256": "c1f32b65ae601892c45b4cf3e7d032952cb9a3d1451775899ffeaff1e982d48f"
         },
         {
           "path": "tests/pan546/native-profile-reservation-probe.mjs",
@@ -11238,7 +11238,7 @@
         {
           "path": "src/pan542/native-human-backend.mjs",
           "role": "SECURITY",
-          "sha256": "6104f4cea4200a335f13c622099caccd0e6a1e8ae31fa8f7ecaf1c553cc1664f"
+          "sha256": "b5b152d72f5cdfee7cd823961ca09e868e5346da732e3d6c9e3aad1941e21a42"
         },
         {
           "path": "src/pan542/source-compatibility-catalog-v1.json",
@@ -11519,7 +11519,7 @@
         {
           "path": "packages/browser-workspace/src/context-selection-v1.ts",
           "role": "SOURCE",
-          "sha256": "c308ec82a08dac7fb5dedc2392324020c5c6a378a97c377fc2e007da0045f689"
+          "sha256": "995ac19d5f40ccda461bcc28663d5a2683b86fd64a135442a693483c61672d23"
         },
         {
           "path": "packages/contracts/src/workspace-context-selection-v1.ts",
@@ -11579,7 +11579,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "fbcebe672793f47d8a49a715b07db822f8c78508489dee89051f9c92f195f0d8"
+          "sha256": "ad76eb526f1f59f31c7689e58e77c7d276da806b53557158ebe5a9b15b2ba0a8"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",

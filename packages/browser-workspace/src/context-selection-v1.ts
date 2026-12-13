@@ -5,7 +5,7 @@ import { validateWorkspaceContextTabBootstrapV1, validateWorkspaceContextSnapsho
   type WorkspaceContextSnapshotV1, type WorkspaceContextReadbackV1, type WorkspaceContextSelectionEntryV1 } from "../../contracts/src/workspace-context-selection-v1.js";
 import { text } from "./api-v1.js";
 
-export type WorkspaceModuleViewRequestV1 = "READ" | "CATALOG" | "DATA" | "PREVIEW" | "UNDO_PREVIEW" | "CONFIRM" | "CANCEL" | "HUMAN_READ" | "HUMAN_DECIDE" | "HUMAN_RECONCILE" | "AGENT_PLAN" | "AGENT_START" | "AGENT_READ" | "NAV_SEARCH" | "NAV_REQUEST" | "NAV_READ" | "NAV_ACK" | "CONFIGURATION_READ" | "CONFIGURATION_APP_READ" | "CONFIGURATION_APP_COMMAND" | "ADMIN_APPROVAL_READ" | "ADMIN_APPROVAL_COMMAND" | "ADMIN_READ" | "ADMIN_COMMAND" | "KNOWLEDGE_READ" | "KNOWLEDGE_PREFLIGHT";
+export type WorkspaceModuleViewRequestV1 = "READ" | "CATALOG" | "DATA" | "PREVIEW" | "UNDO_PREVIEW" | "CONFIRM" | "CANCEL" | "HUMAN_READ" | "HUMAN_DECIDE" | "HUMAN_RECONCILE" | "AGENT_VOICE" | "AGENT_PLAN" | "AGENT_START" | "AGENT_READ" | "NAV_SEARCH" | "NAV_REQUEST" | "NAV_READ" | "NAV_ACK" | "CONFIGURATION_READ" | "CONFIGURATION_APP_READ" | "CONFIGURATION_APP_COMMAND" | "ADMIN_APPROVAL_READ" | "ADMIN_APPROVAL_COMMAND" | "ADMIN_READ" | "ADMIN_COMMAND" | "KNOWLEDGE_READ" | "KNOWLEDGE_PREFLIGHT";
 export type WorkspaceModuleViewResponseV1 =
   { readonly outcome: "CURRENT_MODULE_VIEW_RESPONSE"; readonly value: unknown; readonly context: WorkspaceContextReadbackV1 }
   | { readonly outcome: "STALE_MODULE_VIEW_RESPONSE" | "MODULE_VIEW_DENIED" | "MODULE_VIEW_WRITE_OUTCOME_UNKNOWN"; readonly error: string };
@@ -210,7 +210,7 @@ export function createWorkspaceContextSelectionV1(options: {
     // Trusted shell composition only: callers never receive the session/tab
     // proof, choose a free URL, replace context or create mutation authority.
     async moduleViewRequest(operation: WorkspaceModuleViewRequestV1, payload?: Readonly<Record<string, unknown>>, csrfProof?: string, requestTransportMs?: number): Promise<WorkspaceModuleViewResponseV1> {
-      const suffixes: Readonly<Record<WorkspaceModuleViewRequestV1, string>> = { READ: "", CATALOG: "/catalog", DATA: "/data", PREVIEW: "/preview", UNDO_PREVIEW: "/undo-preview", CONFIRM: "/confirm", CANCEL: "/cancel", HUMAN_READ: "/read", HUMAN_DECIDE: "/decide", HUMAN_RECONCILE: browserWorkspaceStringValuesV1[122] as string, AGENT_PLAN: "/plan", AGENT_START: "/start", AGENT_READ: "/read", NAV_SEARCH: "/search", NAV_REQUEST: "/request", NAV_READ: "/read", NAV_ACK: "/ack", CONFIGURATION_READ:"", CONFIGURATION_APP_READ:"", CONFIGURATION_APP_COMMAND:"", ADMIN_APPROVAL_READ:"/approval", ADMIN_APPROVAL_COMMAND:"/approval", ADMIN_READ:"/read", ADMIN_COMMAND:"/read", KNOWLEDGE_READ:"/read", KNOWLEDGE_PREFLIGHT:"/read" };
+      const suffixes: Readonly<Record<WorkspaceModuleViewRequestV1, string>> = { READ: "", CATALOG: "/catalog", DATA: "/data", PREVIEW: "/preview", UNDO_PREVIEW: "/undo-preview", CONFIRM: "/confirm", CANCEL: "/cancel", HUMAN_READ: "/read", HUMAN_DECIDE: "/decide", HUMAN_RECONCILE: browserWorkspaceStringValuesV1[122] as string, AGENT_VOICE: "/voice", AGENT_PLAN: "/plan", AGENT_START: "/start", AGENT_READ: "/read", NAV_SEARCH: "/search", NAV_REQUEST: "/request", NAV_READ: "/read", NAV_ACK: "/ack", CONFIGURATION_READ:"", CONFIGURATION_APP_READ:"", CONFIGURATION_APP_COMMAND:"", ADMIN_APPROVAL_READ:"/approval", ADMIN_APPROVAL_COMMAND:"/approval", ADMIN_READ:"/read", ADMIN_COMMAND:"/read", KNOWLEDGE_READ:"/read", KNOWLEDGE_PREFLIGHT:"/read" };
       if (!Object.hasOwn(suffixes, operation) || !current || !proof || !tabId || closed) return { outcome: browserWorkspaceStringValuesV1[47], error: "CURRENT_NATIVE_CONTEXT_REQUIRED" };
       if (payload && (Object.getPrototypeOf(payload) !== Object.prototype || Reflect.ownKeys(payload).some(k => typeof k !== "string" || k === browserWorkspaceStringValuesV1[64]) || Object.values(Object.getOwnPropertyDescriptors(payload)).some(d => !d.enumerable || !("value" in d)))) return { outcome: browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_PAYLOAD_DENIED" };
       const captured = current, capturedEpoch = epoch, capturedLifetime = lifetime;
@@ -238,7 +238,7 @@ export function createWorkspaceContextSelectionV1(options: {
       // window. No global timeout was raised or removed, no retry was added,
       // and a still-lost START reply keeps writeSent → UNKNOWN (no replay).
       const start = operation === "AGENT_START", configRead = operation === "CONFIGURATION_READ";
-      const transportMs = start && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
+      const transportMs = operation === "AGENT_VOICE" && payload?.action === "transcribe" ? 50000 : start && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
       const runOperation = async (): Promise<WorkspaceModuleViewResponseV1> => {
         let writeSent = false;
         const stale = (): WorkspaceModuleViewResponseV1 => ({ outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string });
@@ -269,7 +269,7 @@ export function createWorkspaceContextSelectionV1(options: {
           return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_RESPONSE_NOT_CONFIRMED" };
         } finally { if (start) pendingStart = null; }
       };
-      return operation === "AGENT_READ" || operation === "CATALOG" || (operation === "DATA" && pendingStart === captured)
+      return operation === "AGENT_VOICE" || operation === "AGENT_READ" || operation === "CATALOG" || (operation === "DATA" && pendingStart === captured)
         ? runOperation() : serialized(runOperation);
     },
     async refreshModuleViewContext(source?: WorkspaceContextReadbackV1): Promise<boolean> {
