@@ -1016,7 +1016,11 @@ test('565 AC03: the browser distinguishes rejected authentication from a missing
   f.server.setMode('OK');await probe(f,'Authentifizierung','AUTHENTICATION');
   f.server.setMode('MODEL_MISSING');const missing=await failed('Modellverfügbarkeit','MODEL_AVAILABILITY');
   assert.equal(missing.checks.AUTHENTICATION.state,'PASS');
-  await f.page.reload();await current(f);const reopened=await snapshot(f);
+  const fresh=f.page.waitForResponse(r=>r.request().method()==='GET' && new URL(r.url()).pathname==='/t/tenant-a/workspace/model-connection' && r.status()===200);
+  await f.page.reload();const reopened=await (await fresh).json();await current(f);
+  await f.page.locator(root).getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  assert.match(await f.page.locator('#pan565-phase-AUTHENTICATION').innerText(),/PASS/);
+  assert.match(await f.page.locator('#pan565-phase-MODEL_AVAILABILITY').innerText(),/FAILED/);
   assert.deepEqual(reopened.checks,missing.checks);assert.equal(reopened.checks.INFERENCE.state,'NOT_RUN');
   assert.equal(f.server.post(),0);assert.equal(posts(f,'consent').length,0);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
