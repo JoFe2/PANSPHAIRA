@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "f357ce2f117f06a05c1d593e4ab4a16950596f2e5a277aefef1db80b340d3cf1"
+        "sha256": "4ca89c5533f3eb1559307bb095d65d3da476982b7c6bf90f3941d835263837d4"
       }
     ]
   },
@@ -1051,6 +1051,14 @@
       "fromSha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
       "toSha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be",
       "reason": "Register the closed H02 native source successor without retargeting the V4 catalog or changing release payload membership."
+    },
+    {
+      "migrationId": "KS321-RECIPIENT-BINDING/INTEGRITY-GENERATOR/V119",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 119,
+      "fromSha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be",
+      "toSha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b",
+      "reason": "Bind receiver ownership, source confirmation and their verifier to the existing native context inventory."
     }
   ],
   "scanScope": {
@@ -1093,15 +1101,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1321,
+    "filesScanned": 1324,
     "declarationSites": 37,
     "declarationFiles": 37,
     "importSites": 356,
     "importFiles": 355,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2897,
-    "ledgerUniquePaths": 2897
+    "ledgerEntries": 2900,
+    "ledgerUniquePaths": 2900
   },
   "profiles": [
     {
@@ -1174,7 +1182,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be"
+      "sha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1990,7 +1998,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be",
+      "sha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b",
       "basis": "profile-version-migration"
     },
     {

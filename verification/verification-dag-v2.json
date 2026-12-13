@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "f357ce2f117f06a05c1d593e4ab4a16950596f2e5a277aefef1db80b340d3cf1"
+          "sha256": "4ca89c5533f3eb1559307bb095d65d3da476982b7c6bf90f3941d835263837d4"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "0c1c19a4fa92b04fef67b22720fb68c4e96447c3493aefb86dcf16e6f0d39e60"
+          "sha256": "bda8ff739539bcba18cb116348fb8770b069e31dfeb78ff6766f4f2cf15e1c0b"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
