@@ -3129,6 +3129,9 @@ const pan548Inputs = [
   ["packages/browser-workspace/src/workspace-agent-panel-v1.ts", "SOURCE"],
   ["packages/contracts/src/workspace-agent-run-v1.ts", "CONTRACT"],
   ["src/pan548/native-agent-run.mjs", "SECURITY"],
+  ["packages/browser-workspace/src/voice-draft-v1.ts", "SOURCE"],
+  ["src/pan548/native-voice-ptt.mjs", "SECURITY"],
+  ["tests/pan548-local-stt/browser-ptt.test.mjs", "VALIDATOR"],
   ["tests/pan548/native-agent-run.test.mjs", "VALIDATOR"],
   ["tests/pan548/agent-run-transport-contract.test.mjs", "VALIDATOR"],
   ["tests/pan548/browser-agent-panel.test.mjs", "VALIDATOR"]

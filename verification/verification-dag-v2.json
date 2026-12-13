@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "fab22ad6715d90e3afa1fd1199d0268e744b1786dee2f7da61a005458e9cd2d1"
+          "sha256": "c8cf6f571781e240dbb0aa89126061a95fb53e180e9709277f75b6770aba2a1a"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5240,7 +5240,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "7259cedf5703363125c98a86fb0a23a11c0b34f57e659bae3e64dbe3759933bb"
+          "sha256": "0b95197edef1ebae20fcf1f07a4eea754c652b48b6f51c7b539d82c7965cfdad"
         },
         {
           "path": "tests/release-governance.test.mjs",
@@ -11519,7 +11519,7 @@
         {
           "path": "packages/browser-workspace/src/context-selection-v1.ts",
           "role": "SOURCE",
-          "sha256": "995ac19d5f40ccda461bcc28663d5a2683b86fd64a135442a693483c61672d23"
+          "sha256": "8614fee6ad1d0f26936746f23d710bcc0c56a011f247bbd7df21525674a7ab06"
         },
         {
           "path": "packages/contracts/src/workspace-context-selection-v1.ts",
@@ -11564,7 +11564,7 @@
         {
           "path": "tests/pan548/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "8fde7551f885312ef745c110fb88151131c31e20d110f9c6fd08e54fcb3ab3d7"
+          "sha256": "baa65a772bf1d8efcbc98022d4dd3ca0b354a4ba04b35afa545ef69977881fa9"
         },
         {
           "path": "docs/architecture/workspace-agent-panel-v1.md",
@@ -11579,7 +11579,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "ad76eb526f1f59f31c7689e58e77c7d276da806b53557158ebe5a9b15b2ba0a8"
+          "sha256": "810c7c4a3227eb9807ef6579eec45e91e044a4fbb750e6a65863548d0fce0f53"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",
@@ -11590,6 +11590,21 @@
           "path": "src/pan548/native-agent-run.mjs",
           "role": "SECURITY",
           "sha256": "147b82a168403dded8d2a48d791517e9aa922ba7b9f2ea0bdf923483502c13e2"
+        },
+        {
+          "path": "packages/browser-workspace/src/voice-draft-v1.ts",
+          "role": "SOURCE",
+          "sha256": "51844d74e3156ad5400f58ffda70524634c583052dcfe4eb1861550d6e028162"
+        },
+        {
+          "path": "src/pan548/native-voice-ptt.mjs",
+          "role": "SECURITY",
+          "sha256": "0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91"
+        },
+        {
+          "path": "tests/pan548-local-stt/browser-ptt.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "24a46cd607ce9b80b8ef971b73547b561ad7ea679db9fc2c0ceff77f793b4760"
         },
         {
           "path": "tests/pan548/native-agent-run.test.mjs",

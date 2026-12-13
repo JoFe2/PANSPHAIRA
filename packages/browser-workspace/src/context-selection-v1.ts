@@ -209,12 +209,12 @@ export function createWorkspaceContextSelectionV1(options: {
     },
     // Trusted shell composition only: callers never receive the session/tab
     // proof, choose a free URL, replace context or create mutation authority.
-    async moduleViewRequest(operation: WorkspaceModuleViewRequestV1, payload?: Readonly<Record<string, unknown>>, csrfProof?: string, requestTransportMs?: number): Promise<WorkspaceModuleViewResponseV1> {
+    async moduleViewRequest(operation: WorkspaceModuleViewRequestV1, payload?: Readonly<Record<string, unknown>>, csrfProof?: string, requestTransportMs?: number, stillAdmitted?:()=>boolean): Promise<WorkspaceModuleViewResponseV1> {
       const suffixes: Readonly<Record<WorkspaceModuleViewRequestV1, string>> = { READ: "", CATALOG: "/catalog", DATA: "/data", PREVIEW: "/preview", UNDO_PREVIEW: "/undo-preview", CONFIRM: "/confirm", CANCEL: "/cancel", HUMAN_READ: "/read", HUMAN_DECIDE: "/decide", HUMAN_RECONCILE: browserWorkspaceStringValuesV1[122] as string, AGENT_VOICE: "/voice", AGENT_PLAN: "/plan", AGENT_START: "/start", AGENT_READ: "/read", NAV_SEARCH: "/search", NAV_REQUEST: "/request", NAV_READ: "/read", NAV_ACK: "/ack", CONFIGURATION_READ:"", CONFIGURATION_APP_READ:"", CONFIGURATION_APP_COMMAND:"", ADMIN_APPROVAL_READ:"/approval", ADMIN_APPROVAL_COMMAND:"/approval", ADMIN_READ:"/read", ADMIN_COMMAND:"/read", KNOWLEDGE_READ:"/read", KNOWLEDGE_PREFLIGHT:"/read" };
       if (!Object.hasOwn(suffixes, operation) || !current || !proof || !tabId || closed) return { outcome: browserWorkspaceStringValuesV1[47], error: "CURRENT_NATIVE_CONTEXT_REQUIRED" };
       if (payload && (Object.getPrototypeOf(payload) !== Object.prototype || Reflect.ownKeys(payload).some(k => typeof k !== "string" || k === browserWorkspaceStringValuesV1[64]) || Object.values(Object.getOwnPropertyDescriptors(payload)).some(d => !d.enumerable || !("value" in d)))) return { outcome: browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_PAYLOAD_DENIED" };
       const captured = current, capturedEpoch = epoch, capturedLifetime = lifetime;
-      const live = () => !closed && epoch === capturedEpoch && lifetime === capturedLifetime && current === captured && localLive(captured.context, capturedEpoch);
+      const live = () => (!stillAdmitted || stillAdmitted()) && !closed && epoch === capturedEpoch && lifetime === capturedLifetime && current === captured && localLive(captured.context, capturedEpoch);
       // RUN55: the actual same-shell read concurrency boundary. The manual
       // read-only AGENT_READ and the CATALOG readback its result validation
       // needs must reach the native server even while one admitted AGENT_START
