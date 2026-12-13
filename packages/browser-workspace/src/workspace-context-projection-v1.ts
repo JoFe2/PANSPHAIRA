@@ -64,6 +64,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  function clearSteps(){stepView.hidden=true;stepView.open=false;stepView.replaceChildren();}
  clearSteps();
  function resetReader(){cancelPlayback();fence.begin();pendingHistory=0;loading=false;scope='';sequences.replaceChildren();rows.replaceChildren();clearSteps();mode.textContent='Noch nicht geladen';readerFrame();}
+ const digestBytes=async(bytes:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
  const readerScope=(s:Record<string,unknown>)=>canonicalJson([s.source,s.principalDigest,s.privacyEpoch,s.providerEpoch]);
  async function readRecorder(history:boolean){
   if(load.disabled||history&&seek.disabled)return;
@@ -75,7 +76,7 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
    const s=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));
    let previewLine='';const compatible=s.projectorVersion==='PAN548_NATIVE_CONTEXT_V1';
    if(history){
-    const bytes=canonicalJson(s),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bytes))),b=>b.toString(16).padStart(2,'0')).join('');
+    const bytes=canonicalJson(s),digest=await digestBytes(bytes);
     if(bytes!==v.snapshotBytes||digest!==v.snapshotDigest||s.schemaVersion!=='pansphaira.workspace-context-projection/history-read/v1'||s.mode!=='HISTORY'||s.audience!==audience||s.ownerSeq!==ownerSeq||readerScope(s)!==scope||s.readerEffects!=='NONE'||s.executionAuthorityGranted!==false||s.targetRedispatched!==false||s.model!=='NOT_RUN'||!Array.isArray(s.steps)||!expected)throw Error('HISTORY_UNAVAILABLE');
     if(s.availability==='UNAVAILABLE'&&s.streamHead===null&&s.steps.length===0&&Array.isArray(s.taskStates)&&s.taskStates.length===0&&s.gap!==null){
      const gap=contextProjectionRecordV1(s.gap);
@@ -182,15 +183,60 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
  prepare.addEventListener('click',()=>{void act(async n=>{const current=await verifyNativeContextSnapshotV1(await project(n,'snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'}),'MAIN_CONTRACT');
   if(!matches(n))return;
   const confirmed=contextProjectionRecordV1(JSON.parse(String(current.snapshotBytes))).confirmedCursor;if(!Number.isSafeInteger(confirmed)||Number(confirmed)<0)throw Error('CONTEXT_UI_CONFIRMED_CURSOR_DENIED');cursor=Number(confirmed);const v=await verifyNativeContextPreparedV1(await project(n,'prepare',{schemaVersion:'pansphaira.workspace-context-projection/prepare/v1',audience:'MAIN_CONTRACT',context:verification(),boundary:previous===null?'TURN':'TOOL',previousRequestId:previous,cursor}),'MAIN_CONTRACT');if(!matches(n))return;adoptPrepared(v);say('PREPARED','Snapshot, Payload und Promptbytes fixiert. Noch nicht im lokalen Receiver und kein geprüftes Resultat.');});},{signal:o.signal});
- include.addEventListener('click',()=>{void act(async n=>{const p=prepared;if(!p)return;const v=verifyNativeContextCheckpointPhaseV1(await project(n,'request',p.promptBytes),p,'INCLUDED_IN_PROMPT');if(!matches(n)||prepared!==p)return;requestPhase='INCLUDED_IN_PROMPT';root.dataset.checkpointPhase=requestPhase;say(String(v.phase),'Tatsächliche fixierte Requestbytes im lokalen Vertragsreceiver angekommen. INCLUDED_IN_PROMPT ist hier Vertragsphase, kein Modellaufruf und kein Verständnisnachweis.');});},{signal:o.signal});
- check.addEventListener('click',()=>{void act(async n=>{const p=prepared;if(!p)return;const snapshot=contextProjectionRecordV1(JSON.parse(String(p.snapshotBytes))),tasks=(snapshot.tasks as unknown[]).map(contextProjectionRecordV1),decision=tasks.some(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state)))?'HOLD_UNKNOWN':'CONTINUE_LOCAL_NO_SEND';const v=verifyNativeContextCheckpointPhaseV1(await project(n,'result',{schemaVersion:'pansphaira.workspace-context-projection/check-result/v1',requestId:p.requestId,audience:p.audience,snapshotDigest:p.snapshotDigest,requestDigest:p.promptDigest,result:{schemaVersion:'pansphaira.workspace-context/local-result/v1',decision,taskRefs:tasks.map(t=>t.taskId)}}),p,'RESULT_CHECKED');if(!matches(n)||prepared!==p)return;const result=contextProjectionRecordV1(v.result);requestPhase='RESULT_CHECKED';root.dataset.checkpointPhase=requestPhase;cursor=Number(result.cursor);previous=String(p.requestId);say('RESULT_CHECKED','Resultat gegen fixierten Snapshot, aktuelle Ressourcengrenzen und unabhängige native Zielregister geprüft. Nur lokaler Vertrag; keine echte Main-Modellberücksichtigung behauptet.');});},{signal:o.signal});
+ type AcceptedPhase='INCLUDED_IN_PROMPT'|'RESULT_CHECKED';
+ function expectReply(phase:'REQUEST_UNCONFIRMED'|'RESULT_UNCONFIRMED'){
+  requestPhase=phase;root.dataset.checkpointPhase=phase;
+ }
+ function acceptPhase(raw:unknown,p:Record<string,unknown>,phase:AcceptedPhase){
+  const v=verifyNativeContextCheckpointPhaseV1(raw,p,phase);
+  if(v.schemaVersion!=='pansphaira.workspace-context-projection/checkpoint-readback/v1'||v.taskId!==p.taskId||v.audience!==p.audience||v.privacyEpoch!==p.privacyEpoch||v.providerEpoch!==p.providerEpoch||v.expiresAtMs!==p.expiresAtMs||Number(p.expiresAtMs)<=Date.now())throw Error('CONTEXT_UI_CHECKPOINT_DENIED');
+  if(phase==='RESULT_CHECKED'){
+   const result=contextProjectionRecordV1(v.result);
+   if(result.requestId!==p.requestId||result.model!=='NOT_RUN'||!Number.isSafeInteger(result.cursor)||result.cursor!==contextProjectionRecordV1(p.streamHead).seq)throw Error('CONTEXT_UI_RESULT_DENIED');
+   cursor=Number(result.cursor);previous=String(p.requestId);
+  }
+  requestPhase=phase;root.dataset.checkpointPhase=phase;
+ }
+ include.addEventListener('click',()=>{void act(async n=>{
+  const p=prepared;if(!p||requestPhase!=='PREPARED')return;
+  expectReply('REQUEST_UNCONFIRMED');
+  const v=await project(n,'request',p.promptBytes);if(!matches(n)||prepared!==p)return;
+  acceptPhase(v,p,'INCLUDED_IN_PROMPT');
+  say('INCLUDED_IN_PROMPT','Tatsächliche fixierte Requestbytes im lokalen Vertragsreceiver angekommen. INCLUDED_IN_PROMPT ist hier Vertragsphase, kein Modellaufruf und kein Verständnisnachweis.');
+ });},{signal:o.signal});
+ check.addEventListener('click',()=>{void act(async n=>{
+  const p=prepared;if(!p||requestPhase!=='INCLUDED_IN_PROMPT')return;
+  const snapshot=contextProjectionRecordV1(JSON.parse(String(p.snapshotBytes))),tasks=(snapshot.tasks as unknown[]).map(contextProjectionRecordV1),decision=tasks.some(t=>['OUTCOME_UNCONFIRMED','PRIVACY_REDACTED'].includes(String(t.state)))?'HOLD_UNKNOWN':'CONTINUE_LOCAL_NO_SEND';
+  expectReply('RESULT_UNCONFIRMED');
+  const v=await project(n,'result',{schemaVersion:'pansphaira.workspace-context-projection/check-result/v1',requestId:p.requestId,audience:p.audience,snapshotDigest:p.snapshotDigest,requestDigest:p.promptDigest,result:{schemaVersion:'pansphaira.workspace-context/local-result/v1',decision,taskRefs:tasks.map(t=>t.taskId)}});if(!matches(n)||prepared!==p)return;
+  acceptPhase(v,p,'RESULT_CHECKED');
+  say('RESULT_CHECKED','Resultat gegen fixierten Snapshot, aktuelle Ressourcengrenzen und unabhängige native Zielregister geprüft. Nur lokaler Vertrag; keine echte Main-Modellberücksichtigung behauptet.');
+ });},{signal:o.signal});
  small.addEventListener('click',()=>{void act(async n=>{const v=await verifyNativeContextSnapshotV1(await project(n,'snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'SPECIALIST_PREVIEW'}),'SPECIALIST_PREVIEW');if(!matches(n))return;lastSnapshot=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));summarize(v);say('SPECIALIST_MINIMIZED','Eigene minimierte Audience gelesen, keine vollständigen Mainressourcen. Bestehender fixierter Request unverändert.');});},{signal:o.signal});
  read.addEventListener('click',()=>{void act(async n=>{const r=contextProjectionRecordV1(await project(n,'reconcile',{schemaVersion:'pansphaira.workspace-context-projection/reconcile/v1'}));
   if(!matches(n))return;
-  if(r.targetRedispatched!==false||r.model!=='NOT_RUN')throw Error('CONTEXT_UI_RECONCILE_DENIED');const v=await verifyNativeContextSnapshotV1(await project(n,'snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'}),'MAIN_CONTRACT');if(!matches(n))return;lastSnapshot=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));summarize(v);say('INDEPENDENT_READBACK','Abschluss/Delta aus signiertem Ownerstream gelesen. Reparatur fehlender Projektion hat keine Zielwirkung erneut ausgeführt. Fixierter Request bleibt unverändert.');});},{signal:o.signal});
+  if(r.targetRedispatched!==false||r.model!=='NOT_RUN')throw Error('CONTEXT_UI_RECONCILE_DENIED');const v=await verifyNativeContextSnapshotV1(await project(n,'snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'}),'MAIN_CONTRACT');if(!matches(n))return;
+  const current=contextProjectionRecordV1(JSON.parse(String(v.snapshotBytes)));
+  const p=prepared,expected=!p?null:requestPhase==='REQUEST_UNCONFIRMED'?'INCLUDED_IN_PROMPT':requestPhase==='RESULT_UNCONFIRMED'?'RESULT_CHECKED':null;
+  if(p&&expected){
+   const original=contextProjectionRecordV1(await project(n,'read',{schemaVersion:'pansphaira.workspace-context-projection/checkpoint-read/v1',requestId:p.requestId}));
+   if(!matches(n)||prepared!==p)return;
+   if(expected==='RESULT_CHECKED'){
+    const rows=(current.tasks as unknown[]).map(contextProjectionRecordV1).filter(t=>t.taskId===p.taskId);
+    if(current.privacyEpoch!==p.privacyEpoch||current.providerEpoch!==p.providerEpoch||rows.length!==1||!rows[0]||rows[0].state!=='COMPLETED'||rows[0].resultPhase!=='RESULT_CHECKED')throw Error('CONTEXT_UI_OWNER_TASK_DENIED');
+    const digest=await digestBytes(canonicalJson(original.result));
+    if(!matches(n)||prepared!==p)return;
+    if(digest!==rows[0].resultDigest)throw Error('CONTEXT_UI_OWNER_RESULT_DENIED');
+   }
+   acceptPhase(original,p,expected);
+  }
+  lastSnapshot=current;summarize(v);
+  say('INDEPENDENT_READBACK',expected==='INCLUDED_IN_PROMPT'?'Empfang lokal bestätigt. Jetzt das Resultat prüfen. Kein erneuter Versand.':expected==='RESULT_CHECKED'?'Resultat lokal bestätigt. Der nächste Kontext kann fixiert werden. Keine Wiederholung.':'Abschluss/Delta aus signiertem Ownerstream gelesen. Reparatur fehlender Projektion hat keine Zielwirkung erneut ausgeführt. Fixierter Request bleibt unverändert.');
+ });},{signal:o.signal});
  proof.addEventListener('click',()=>{void act(async n=>{const tasks=(lastSnapshot?.tasks as unknown[]??[]).map(contextProjectionRecordV1),task=tasks.find(t=>t.proof);if(!task){if(matches(n))say('NO_TARGET_PROOF','Kein unabhängiger Zielbeleg vorhanden; keine Zielwirkung erfunden.');return;}const ref=contextProjectionRecordV1(task.proof),v=contextProjectionRecordV1(await project(n,'proof',{schemaVersion:'pansphaira.workspace-context-projection/resolve-proof/v1',taskId:task.taskId,proofRef:ref.proofRef}));if(v.independentOwnerRegisterVerified!==true||v.executionAuthorityGranted!==false||v.argumentDigest!==ref.argumentDigest)throw Error('CONTEXT_UI_TARGET_PROOF_DENIED');if(matches(n))say('TARGET_PROOF_RESOLVED','Getrenntes natives Zielregister bestätigt Intent-/Argumentbindung, Scope, Generation und Ergebnisrevision. PREVIEW_VALIDATED ist weder DOMrender noch Profilsave; DOMACK ist keine Pixelsichtung.');});},{signal:o.signal});
- correct.addEventListener('click',()=>{void act(async n=>{const c=o.context.current();if(!c?.primaryObject)return;const v=contextProjectionRecordV1(await project(n,'correction',{schemaVersion:'pansphaira.workspace-context-projection/resource-correction/v1',context:verification(),kind:'LOCATION',objectId:c.primaryObject.objectId,valueRef:location.value}));if(v.businessEffectProduced!==false||v.rightsGranted!==false)throw Error('CONTEXT_UI_CORRECTION_DENIED');if(!matches(n))return;prepared=null;previous=null;say('RESOURCE_INVALIDATED','Lokaler Standortconstraint aufgezeichnet, betroffene alte Pläne gesperrt. Keine ERP-/Rechteänderung und keine Livepromptmutation. Neuer Request nur am Turn-/Toolcheckpoint.');});},{signal:o.signal});
- function clearCached(){resetReader();if(retentionTimer!==null){clearTimeout(retentionTimer);retentionTimer=null;}requestPhase='READY';root.dataset.checkpointPhase=requestPhase;prepared=null;lastSnapshot=null;previous=null;root.dataset.snapshotDigest='';root.dataset.streamHead='';root.dataset.rulesProfile='';summary.textContent='Lokale Projektion-/Promptbytes verworfen. No-send bleibt aktiv.';}
+ correct.addEventListener('click',()=>{void act(async n=>{const c=o.context.current();if(!c?.primaryObject)return;const v=contextProjectionRecordV1(await project(n,'correction',{schemaVersion:'pansphaira.workspace-context-projection/resource-correction/v1',context:verification(),kind:'LOCATION',objectId:c.primaryObject.objectId,valueRef:location.value}));if(v.businessEffectProduced!==false||v.rightsGranted!==false)throw Error('CONTEXT_UI_CORRECTION_DENIED');if(!matches(n))return;clearCheckpoint();say('RESOURCE_INVALIDATED','Lokaler Standortconstraint aufgezeichnet, betroffene alte Pläne gesperrt. Keine ERP-/Rechteänderung und keine Livepromptmutation. Neuer Request nur am Turn-/Toolcheckpoint.');});},{signal:o.signal});
+ function clearCached(){resetReader();clearCheckpoint();}
+ function clearCheckpoint(){if(retentionTimer!==null){clearTimeout(retentionTimer);retentionTimer=null;}requestPhase='READY';root.dataset.checkpointPhase=requestPhase;prepared=null;lastSnapshot=null;previous=null;root.dataset.snapshotDigest='';root.dataset.streamHead='';root.dataset.rulesProfile='';summary.textContent='Lokale Projektion-/Promptbytes verworfen. No-send bleibt aktiv.';}
  stop.addEventListener('click',()=>{generation++;busy=false;clearCached();say('LOCAL_STOPPED','Lokaler Checkpoint angehalten, späte Antworten verworfen. Kein Remote-Rollback oder Modell-/Zieleffektstopp behauptet.');},{signal:o.signal});
  revoke.addEventListener('click',()=>{if(!live())return;generation++;busy=false;privacyRevoked=true;clearCached();root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke/v1',{bubbles:true}));say('REVOKE_PENDING','Lokale Caches entwertet; nativen Privacyepoch-Entzug bestätigen.');void o.context.contextProjectionTransportV1('revoke',{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'},live).then(value=>{const v=contextProjectionRecordV1(value);if(v.revoked!==true||v.cachedProjectionBytesRetained!==0||v.model!=='NOT_RUN')throw Error('CONTEXT_UI_PRIVACY_DENIED');const notice=new BroadcastChannel(channelName);try{notice.postMessage(null);}finally{notice.close();}if(live()){root.dispatchEvent(new CustomEvent('pan.workspace.native-privacy-revoke-confirmed/v1',{bubbles:true}));root.dataset.privacyEpoch=String(v.privacyEpoch);say('PRIVACY_REVOKED','Privacyepoch nativ entzogen. In-flight-Outputs und alte Projektionen bleiben ungültig; historischer Own-Audit ist eine getrennte Lesefähigkeit.');}}).catch(()=>{if(live())say('REVOKE_UNCONFIRMED','Lokale Caches gelöscht; nativer Entzug unbestätigt. Nicht weiterverwenden, kein automatisches Wiederbeleben.');});},{signal:o.signal});
  session.addEventListener('click',()=>{void act(async n=>{

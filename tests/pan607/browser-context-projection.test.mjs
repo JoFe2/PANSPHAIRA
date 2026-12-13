@@ -5,6 +5,97 @@ async function fixture(){const f=await nativeViewBrowserFixture546({surfaces:tru
 async function prepare(f,keyboard=false){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),keyboard?f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).press('Enter'):f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="PREPARED"]').waitFor();return response.json();}
 async function clickPhase(f,label,phase,suffix){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+suffix)),f.page.getByRole('button',{name:label,exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="'+phase+'"]').waitFor();return response.json();}
 async function capture(f,name,page=f.page){const dir=process.env.PAN607_BROWSER_EVIDENCE;assert.ok(dir);mkdirSync(dir,{recursive:true,mode:0o700});const file=join(dir,name+'.png');await page.screenshot({path:file,fullPage:true});const geometry=await page.evaluate(()=>({viewport:{width:innerWidth,height:innerHeight},documentWidth:document.documentElement.scrollWidth,cssZoom:getComputedStyle(document.body).zoom,phase:document.querySelector('.workspace-context-projection')?.getAttribute('data-state'),checkpointPhase:document.querySelector('.workspace-context-projection')?.getAttribute('data-checkpoint-phase'),snapshotDigest:document.querySelector('.workspace-context-projection')?.getAttribute('data-snapshot-digest'),contextBox:(()=>{const r=document.querySelector('.workspace-context-projection')?.getBoundingClientRect();return r?{x:r.x,y:r.y+scrollY,width:r.width,height:r.height}:null;})(),focused:document.activeElement?.id??null,controls:[...document.querySelectorAll('.workspace-context-projection button,.workspace-context-projection select')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {label:e.textContent,left:r.left,right:r.right,width:r.width,height:r.height};})}));assert.ok(geometry.documentWidth<=geometry.viewport.width,'607_ACTUAL_CONTEXT_UI_HORIZONTAL_OVERFLOW');assert.ok(geometry.controls.every(c=>c.left>=0&&c.right<=geometry.viewport.width&&c.height>0&&c.width>0),'607_ACTUAL_CONTEXT_UI_CONTROL_CLIPPING');const paths=['dist/browser-workspace/app.js','dist/browser-workspace/workspace-context-projection.js','dist/browser-workspace/workspace-invocations.js','packages/browser-workspace/src/workspace-context-projection-v1.css'],pins=Object.fromEntries(paths.map(p=>[p,hash(readFileSync(p))]));writeFileSync(file+'.json',JSON.stringify({file,sha256:hash(readFileSync(file)),pins,geometry,persistedRevision:f.readPersisted().revision,visualSighted:false,nativeBrowserZoomClaim:false,physicalDeviceClaim:false,realModelAcceptance:false},null,2)+'\n');}
+test('612 CONTEXT: recover lost local request and result replies from the original checkpoint without replay',async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),next=button('Main-Vertragssnapshot fixieren');
+  const calls=[],business=f.business();page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/t/tenant-a/workspace/context-projection/'))calls.push(path.split('/').pop());});
+  const p=await prepare(f);
+  for(const [operation,action,phase]of [['request',include,'INCLUDED_IN_PROMPT'],['result',check,'RESULT_CHECKED']]){
+   let accepted;
+   await page.route('**/workspace/context-projection/'+operation,async route=>{
+    const reply=await forward549(f,route);accepted={status:reply.status,secure:reply.tlsAuthorized,body:JSON.parse(reply.body)};await route.abort('connectionclosed');
+   },{times:1});
+   await action.click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+   assert.equal(accepted.status,200);assert.equal(accepted.secure,true);assert.equal(accepted.body.requestId,p.requestId);
+   assert.equal(accepted.body.phase,phase);assert.equal(accepted.body.observedRequestDigest,p.promptDigest);
+   const blocked=await action.isDisabled(),before=calls.length;
+   await button('Abschluss und Delta unabhängig lesen').click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),phase);assert.equal(blocked,true);
+   assert.deepEqual(calls.slice(before),['reconcile','snapshot','read']);assert.equal(await action.isDisabled(),true);
+   assert.equal(await check.isEnabled(),operation==='request');assert.equal(await next.isEnabled(),operation==='result');
+  }
+  const [following]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),next.click()]);
+  assert.equal(following.status(),200);const input=following.request().postDataJSON();assert.equal(input.previousRequestId,p.requestId);assert.equal(input.boundary,'TOOL');assert.equal(input.cursor,p.streamHead.seq);
+  const successor=await following.json();assert.notEqual(successor.requestId,p.requestId);assert.equal(successor.model,'NOT_RUN');assert.equal(successor.constraints.noSend,true);
+  assert.equal(calls.filter(s=>s==='request').length,1);assert.equal(calls.filter(s=>s==='result').length,1);
+  assert.equal(f.business(),business);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
+test('612 CONTEXT: wrong checkpoint and late owner read after local stop cannot revive a lost reply',async()=>{
+ const f=await fixture();let release;const gate=new Promise(r=>release=r);try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),read=button('Abschluss und Delta unabhängig lesen');
+  const p=await prepare(f);let requests=0,results=0;
+  page.on('request',r=>{if(r.url().endsWith('/context-projection/request'))requests++;if(r.url().endsWith('/context-projection/result'))results++;});
+  await page.route('**/workspace/context-projection/request',async route=>{
+   const response=await forward549(f,route);assert.equal(response.status,200);assert.equal(JSON.parse(response.body).requestId,p.requestId);await route.abort('connectionclosed');
+  },{times:1});
+  await include.click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  let received,reads=0;const observed=new Promise(r=>received=r);
+  await page.route('**/workspace/context-projection/read',async route=>{
+   const reply=await forward549(f,route),body=JSON.parse(reply.body);assert.equal(reply.status,200);assert.equal(body.requestId,p.requestId);assert.equal(body.phase,'INCLUDED_IN_PROMPT');
+   if(++reads===1){body.taskId='different-task';await route.fulfill({status:200,body:JSON.stringify(body),contentType:'application/json'});return;}
+   received();await gate;await route.fulfill({status:200,body:reply.body,contentType:'application/json'});
+  });
+  const altered=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));await read.click();await (await altered).finished();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.workspace-context-projection button')).find(e=>e.textContent==='Abschluss und Delta unabhängig lesen')?.disabled);
+  assert.equal(await root.getAttribute('data-state'),'OUTCOME_UNCONFIRMED');assert.equal(await check.isDisabled(),true);assert.equal(await include.isDisabled(),true);
+  await read.click();await observed;await button('Lokalen Checkpoint anhalten').click();
+  const returned=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));release();await (await returned).finished();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  assert.equal(await root.getAttribute('data-state'),'LOCAL_STOPPED');assert.equal(await root.getAttribute('data-checkpoint-phase'),'READY');assert.equal(await root.getAttribute('data-snapshot-digest'),'');
+  assert.equal(await check.isDisabled(),true);assert.equal(await include.isDisabled(),true);assert.deepEqual([requests,results,reads],[1,0,2]);
+ }finally{release();await f.close();}
+});
+for(const correction of [true,false])test('612 recovery: '+(correction?'location correction drops an unanswered checkpoint':'owner digest rejects changed decision and foreign result evidence'),async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const read=button('Abschluss und Delta unabhängig lesen'),next=button('Main-Vertragssnapshot fixieren');
+  const p=await prepare(f);let reads=0,results=0,native;
+  await clickPhase(f,'Fixierte Requestbytes lokal prüfen','INCLUDED_IN_PROMPT','request');
+  await page.route('**/workspace/context-projection/result',async route=>{
+   const response=await forward549(f,route);results++;native=JSON.parse(response.body);await route.abort('connectionclosed');
+  });
+  await button('Resultat unabhängig prüfen').click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  assert.equal(native.phase,'RESULT_CHECKED');assert.equal(native.requestId,p.requestId);
+  await page.route('**/workspace/context-projection/read',async route=>{
+   const reply=await forward549(f,route),body=JSON.parse(reply.body);reads++;
+   if(reads===1)body.result.decision='HOLD_UNKNOWN';
+   if(reads===2)body.result.independentlyChecked.push({taskId:'other-task',proofRef:'foreign',kind:'PAN597_DOCUMENT_RENDERED'});
+   await route.fulfill({status:reply.status,body:JSON.stringify(body),contentType:'application/json'});
+  });
+  if(correction){
+   await page.getByLabel('Lokaler Standortconstraint, keine ERP-Änderung',{exact:true}).selectOption('WAREHOUSE_B');
+   await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+   await read.click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(reads,0);assert.doesNotMatch(await root.innerText(),/Empfang lokal bestätigt|Resultat lokal bestätigt/);
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),'READY');
+  }else{
+   assert.equal(native.result.decision,'CONTINUE_LOCAL_NO_SEND');
+   for(let i=1;i<=2;i++){
+    const response=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));await read.click();await (await response).finished();
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.workspace-context-projection button')).some(e=>e.textContent==='Abschluss und Delta unabhängig lesen'&&!e.disabled));
+    assert.equal(reads,i);assert.equal(await root.getAttribute('data-state'),'OUTCOME_UNCONFIRMED');assert.equal(await next.isDisabled(),true);
+   }
+   await read.click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(reads,3);assert.equal(await root.getAttribute('data-checkpoint-phase'),'RESULT_CHECKED');
+  }
+  const [following]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),next.click()]);
+  const input=following.request().postDataJSON();assert.equal(following.status(),200);assert.equal(input.previousRequestId,correction?null:p.requestId);
+  assert.equal(input.boundary,correction?'TURN':'TOOL');assert.equal(results,1);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
 test('607 actual existing Browser keyboard/fixed Main contract survives unrelated native card preview, exact local request bytes/result check, source delta/proof and desktop390CSS200',async()=>{const f=await fixture();try{
  const business=f.business(),p=await prepare(f,true);assert.equal(p.phase,'PREPARED');assert.equal(p.realModelAcceptance,false);assert.equal(JSON.parse(p.snapshotBytes).constraints.noSend,true);await capture(f,'desktop607-fixed-native-contract-prepared');
  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();assert.equal(await f.page.locator(panel).getAttribute('data-checkpoint-phase'),'PREPARED');assert.equal(await f.page.locator(editor+' [data-instance="native-review"]').getAttribute('data-size'),'compact');
