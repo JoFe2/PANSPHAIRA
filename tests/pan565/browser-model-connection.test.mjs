@@ -999,3 +999,25 @@ test('565 reopened partial connection explains the missing prerequisite without 
   assert.equal(f.server.get(),1);assert.equal(f.server.post(),0);assert.equal(posts(f,'consent').length,0);
  }finally{await f.close();}
 });
+
+test('565 AC03: the browser distinguishes rejected authentication from a missing model on the same saved connection',async()=>{
+ const f=await fixture();try{
+  await open(f);await current(f);const selected=await choose(f);
+  await probe(f,'Erreichbarkeit','REACHABILITY');
+  async function failed(label,phase){
+   await f.page.locator(root).getByRole('button',{name:label+' separat prüfen',exact:true}).click();
+   await current(f);const r=await snapshot(f);
+   assert.match(await f.page.locator('#pan565-phase-'+phase).innerText(),/FAILED/);
+   assert.equal(r.checks[phase].state,'FAILED');assert.equal(r.checks[phase].identityDigest,r.identityDigest);
+   assert.ok(r.checks[phase].checkedAtMs);assert.equal(r.selectedConnectionId,selected.selectedConnectionId);return r;
+  }
+  f.server.setMode('AUTH_FAILED');const auth=await failed('Authentifizierung','AUTHENTICATION');
+  assert.equal(auth.checks.MODEL_AVAILABILITY.state,'NOT_RUN');
+  f.server.setMode('OK');await probe(f,'Authentifizierung','AUTHENTICATION');
+  f.server.setMode('MODEL_MISSING');const missing=await failed('Modellverfügbarkeit','MODEL_AVAILABILITY');
+  assert.equal(missing.checks.AUTHENTICATION.state,'PASS');
+  await f.page.reload();await current(f);const reopened=await snapshot(f);
+  assert.deepEqual(reopened.checks,missing.checks);assert.equal(reopened.checks.INFERENCE.state,'NOT_RUN');
+  assert.equal(f.server.post(),0);assert.equal(posts(f,'consent').length,0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
