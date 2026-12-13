@@ -1,11 +1,11 @@
 {
   "schemaVersion": "pansphaira.erv-human/source-compatibility-catalog/v5",
-  "transitionId": "PAN542_LOCAL_VOICE_ADAPTER_COMPATIBILITY_V5",
+  "transitionId": "PAN542_H02_RECEIVER_WITNESS_COMPATIBILITY_V5",
   "predecessorTransitionId": "PAN542_RESTRICTED_DISPLAY_ADAPTER_COMPATIBILITY_V4",
   "predecessorPrimary": {
     "provenance": "GIT_ONLY_NOT_RELEASE",
-    "commit": "4904e1e54a1046199b2423b0df4488cfa9afb8c4",
-    "tree": "c3e7ef08d6f04abda243a2c5a9ad58aff84259c6"
+    "commit": "8e8f152decfeb0e865df2efc4e2041409bc42fbe",
+    "tree": "2a4068a4c83f595991845695b0d9c492315c0a4c"
   },
   "predecessorSourceCatalogSHA256": "0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc",
   "predecessorSourceIdentity": [
@@ -69,11 +69,11 @@
   "targetFiles": [
     {
       "path": "src/pan542/native-human-backend.mjs",
-      "sha256": "5bd76b3957e1aeff038184f4de7df3caaa1aa13e65fc50459dd080f3b28552a7"
+      "sha256": "cf60c46ce00d3185094538064a9199c9be222535efa541e66f15ede16c003578"
     },
     {
       "path": "src/pan527/origin-session-adapter.mjs",
-      "sha256": "6a23a66dde95866441412fa5de3420a0feada4a29a632006f6ce25ae4fc0ee14"
+      "sha256": "0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f"
     },
     {
       "path": "src/pan472/draft-profile.mjs",
@@ -122,10 +122,6 @@
     {
       "path": "src/pan542/source-compatibility-catalog-v4.json",
       "sha256": "0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc"
-    },
-    {
-      "path": "src/pan548/native-voice-ptt.mjs",
-      "sha256": "0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91"
     }
   ]
 }

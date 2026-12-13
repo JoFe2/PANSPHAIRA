@@ -121,6 +121,14 @@ export function createWorkspaceContextProjectionV1(o:{base:string;container:HTML
       else throw Error('DETAIL_UNAVAILABLE');
      }catch{if(live())fence.render(n,()=>{proofReport.textContent='Schrittbeleg nicht verfügbar.';});}
     },{once:true});
+    if(document.body.dataset.ks321PairedPreview==='true' && selected.kind==='INTENT_COMPLETED'){
+     const button=text('button','KS-Empfängersitzung für diesen Beleg prüfen') as HTMLButtonElement, report=text('p','');button.type='button';report.setAttribute('role','status');stepView.append(button,report);
+     let shown: {invitationId:string,eventId:string}|null=null;
+     button.onclick=async()=>{if(!live()||!fence.current(n))return;button.disabled=true;const eventId=`pan697:${ownerSeq}:${expected}`;
+      try{if(!shown){const d=contextProjectionRecordV1(await transport('ks-invitation',{eventId}));if(!live()||!fence.current(n))return;if(d.eventId!==eventId||typeof d.invitationId!=='string')throw Error();shown={eventId,invitationId:d.invitationId};report.textContent=`Beleg ${eventId} · Empfängereinladung ${shown.invitationId}`;button.textContent='Genau diesen Beleg für diese KS-Sitzung bestätigen';button.disabled=false;}
+      else{const d=contextProjectionRecordV1(await transport('ks-confirm',shown));if(!live()||!fence.current(n))return;if(d.status!=='CONFIRMED'||d.eventId!==eventId)throw Error();report.textContent='Ausgewählten Beleg bestätigt.';}}
+      catch{if(live()&&fence.current(n))report.textContent='Keine bestätigte Übergabe. Beleg und Empfängereinladung neu prüfen.';}};
+    }
     const control=text('button','Aktuellen Pausenstand lesen') as HTMLButtonElement,controlReport=text('p','');control.type='button';controlReport.setAttribute('aria-live','polite');stepView.append(control,controlReport);
     control.addEventListener('click',async()=>{
      if(!fence.current(n)||!live())return;control.disabled=true;controlReport.textContent='';

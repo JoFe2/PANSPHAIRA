@@ -165,7 +165,7 @@ export function createWorkspaceContextSelectionV1(options: {
       const response=await fetch(base+'/workspace/readonly-events/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{...jsonTabHeaders()},body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error(response.status===401||response.status===403?'EVENT_UI_SCOPE_REVOKED':response.status===409?'EVENT_UI_RESYNC_REQUIRED':'EVENT_UI_SOURCE_DISCONNECTED');return response.json();
     },
     async contextProjectionTransportV1(operation:string,payload:unknown,active:()=>boolean,sessionRead?:unknown):Promise<unknown>{
-      if(!['snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');
+      if(!['ks-invitation','ks-confirm','snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');
       // A cold operation may need a snapshot first. Check the original action
       // both before each dispatch and before adopting any returned token.
       const requireActive=()=>{open();if(!active()||!sameSession())throw Error('CONTEXT_PROJECTION_BROWSER_SCOPE_DENIED');};
