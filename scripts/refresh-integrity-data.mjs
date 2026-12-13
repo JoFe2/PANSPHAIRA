@@ -2939,6 +2939,7 @@ const pan542Inputs = [
   ["src/pan542/source-compatibility-catalog-v3.json", "SECURITY"],
   ["docs/architecture/erv-human-source-compatibility-v3.md", "DERIVED_EVIDENCE"],
   ["src/pan542/source-compatibility-catalog-v4.json", "SECURITY"],
+  ["src/pan542/source-compatibility-catalog-v5.json", "SECURITY"],
   ["docs/architecture/erv-human-source-compatibility-v4.md", "DERIVED_EVIDENCE"],
   ["src/pan542/ks-price-variance-query.mjs", "SECURITY"],
   ["docs/architecture/erv-human-ks-price-variance-query-v1.md", "DERIVED_EVIDENCE"]
@@ -3863,6 +3864,7 @@ const pan607NativeInputs=[["src/pan548/native-context-journal-v1.mjs","SECURITY"
 const pan607Inputs=[["packages/contracts/src/workspace-context-projection-v1.ts","CONTRACT"],["packages/browser-workspace/src/workspace-context-projection-v1.ts","SOURCE"],["packages/browser-workspace/src/workspace-context-projection-v1.css","SOURCE"],["scripts/run-pan607-native-context-tests.mjs","VALIDATOR"],["tests/pan607/native-context-projection.test.mjs","VALIDATOR"],["tests/pan607/native-checkpoints.test.mjs","VALIDATOR"],["tests/pan607/native-process-restart.test.mjs","VALIDATOR"],["tests/pan607/browser-context-projection.test.mjs","VALIDATOR"],["tests/pan607/registration.test.mjs","VALIDATOR"],["tests/pan607/native-fixture.mjs","VALIDATOR"],["tests/pan607/native-process-probe.mjs","VALIDATOR"],["docs/architecture/native-context-checkpoint-projection-v1.md","DERIVED_EVIDENCE"]];
 // Keep the reviewed local-recipient inputs on the PAN607 owner after regeneration.
 pan607Inputs.push(
+  ["tests/pan607/ks321-receiver-bind.test.mjs", "VALIDATOR"],
   ["tests/pan607/ks321-local-preview.test.mjs", "VALIDATOR"],
   ["dependencies/ks321-local-recipient-v1/pair-lock.json", "CONTRACT"],
   ["dependencies/ks321-local-recipient-v1/canonical-json.js", "SOURCE"],
@@ -3870,7 +3872,7 @@ pan607Inputs.push(
   ["dependencies/ks321-local-recipient-v1/assistant-foundation/agent-process-inbox-v1.mjs", "SOURCE"],
   ["docs/architecture/ks321-local-preview-recipient.md", "DERIVED_EVIDENCE"],
 );
-pan607NativeInputs.push(["src/pan548/native-context-projection-v2.mjs","SOURCE"]);
+pan607NativeInputs.push(["src/pan548/native-context-projection-v2.mjs","SOURCE"],["src/pan548/ks321-receiver-owner-v1.mjs","SECURITY"],["src/pan548/ks321-source-confirmation-v1.mjs","SECURITY"]);
 pan607Inputs.push(["dependencies/ks321-local-recipient-v2/LICENSE", "DERIVED_EVIDENCE"],
   ["dependencies/ks321-local-recipient-v2/NOTICE", "DERIVED_EVIDENCE"],
   ["dependencies/ks321-local-recipient-v2/assistant-foundation/agent-process-inbox-v1.mjs", "SOURCE"],
@@ -4189,7 +4191,7 @@ for (const relative of [
 ]) entries.set(relative, null);
 // Deliberate bounded PAN542 source-compatibility additions; never infer an
 // admissible source transition or policy from the checksum refresh itself.
-for (const relative of ["src/pan542/source-compatibility-catalog-v1.json", "tests/pan542/source-compatibility-fixture.mjs"]) entries.set(relative, null);
+for (const relative of ["src/pan542/source-compatibility-catalog-v1.json", "src/pan542/source-compatibility-catalog-v5.json", "tests/pan542/source-compatibility-fixture.mjs"]) entries.set(relative, null);
 for (const relative of [...entries.keys()]) {
   if (!existsSync(path.join(root, relative))) entries.delete(relative);
 }

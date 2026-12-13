@@ -44,24 +44,24 @@ function commandFor(proposal,action,id){return {schemaVersion:'pansphaira.erv-hu
   expectedProposalRevision:proposal.proposalRevision,proposalDigest:proposal.proposalDigest,action};}
 
 // STATIC_SOURCE_BOUNDARY_BEGIN: executable without native store admission.
-test('PAN542 static current closure admits exact reviewed display bytes through a closed V4 successor',()=>{
-  const path='src/pan542/source-compatibility-catalog-v4.json';
-  const selected=existsSync(path)?path:'src/pan542/source-compatibility-catalog-v3.json';
+test('PAN542 static current closure admits exact reviewed H02 witness bytes through a closed V5 successor',()=>{
+  const path='src/pan542/source-compatibility-catalog-v5.json';
+  const selected=existsSync(path)?path:'src/pan542/source-compatibility-catalog-v4.json';
   const policy=JSON.parse(readFileSync(selected,'utf8'));
   for(const row of policy.targetFiles)assert.equal(createHash('sha256').update(readFileSync(row.path)).digest('hex'),row.sha256,'CURRENT_CLOSED_TARGET:'+row.path);
-  assert.equal(selected,path,'EXPLICIT_V4_SUCCESSOR_REQUIRED');
-  assert.deepEqual(policy.predecessorPrimary,{provenance:'GIT_ONLY_NOT_RELEASE',commit:'ba3447175ae767eb25d2592780fc0dbdc67345cd',tree:'3eb89615acb24857ab42208328016984fb40f7c3'});
-  assert.equal(policy.predecessorSourceIdentity.length,13);
-  const historical=JSON.parse(readFileSync('src/pan542/source-compatibility-catalog-v3.json','utf8'));
-  assert.deepEqual(policy.predecessorSourceIdentity,[...historical.targetFiles,{path:'src/pan542/source-compatibility-catalog-v3.json',sha256:createHash('sha256').update(readFileSync('src/pan542/source-compatibility-catalog-v3.json')).digest('hex')}]);
+  assert.equal(selected,path,'EXPLICIT_V5_SUCCESSOR_REQUIRED');
+  assert.deepEqual(policy.predecessorPrimary,{provenance:'GIT_ONLY_NOT_RELEASE',commit:'8e8f152decfeb0e865df2efc4e2041409bc42fbe',tree:'2a4068a4c83f595991845695b0d9c492315c0a4c'});
+  assert.equal(policy.predecessorSourceIdentity.length,14);
+  const historical=JSON.parse(readFileSync('src/pan542/source-compatibility-catalog-v4.json','utf8'));
+  assert.deepEqual(policy.predecessorSourceIdentity,[...historical.targetFiles,{path:'src/pan542/source-compatibility-catalog-v4.json',sha256:createHash('sha256').update(readFileSync('src/pan542/source-compatibility-catalog-v4.json')).digest('hex')}]);
   for(const row of policy.predecessorSourceIdentity){
     if(row.path.startsWith('dist/'))continue; // generated contract is verified by the normally compiled complete Git fixture.
     const blob=spawnSync('git',['show',policy.predecessorPrimary.commit+':'+row.path]);
     assert.equal(blob.status,0,blob.stderr.toString());
-    assert.equal(createHash('sha256').update(blob.stdout).digest('hex'),row.sha256,'GENUINE_GIT_V3_CLOSURE:'+row.path);
+    assert.equal(createHash('sha256').update(blob.stdout).digest('hex'),row.sha256,'GENUINE_GIT_V4_CLOSURE:'+row.path);
   }
   for(const [i,row]of policy.targetFiles.entries())if(!['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs'].includes(row.path))assert.deepEqual(row,policy.predecessorSourceIdentity[i]);
-  assert.equal(policy.targetFiles[1].sha256,'7ac3d4cff8336f29a8050e7b957bddc45dbe9a1665fb1e67d5b3fcd2ebc66a6d');
+  assert.equal(policy.targetFiles[1].sha256,'583f4b72faabdae6150354456f4784c1d1afb808e0305e0806e4490d753f4f41');
 });
 // STATIC_SOURCE_BOUNDARY_END
 
@@ -72,7 +72,7 @@ test('PUI-04-AC01 native configuration records actual current source bytes for e
     const required=['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs','src/pan472/draft-profile.mjs',
       'src/pan473/scope-profile.mjs','src/pan515/trade-state.mjs','src/procurement-434/bestellung-lifecycle.mjs',
       'src/procurement-434/bestellung-liability.mjs','dist/packages/contracts/src/incoming-invoice-erv.js',
-      'contracts/trade/pan516-invoice-cases-v1.json','demo/runtime/local-journal-owner.mjs','src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json'];
+      'contracts/trade/pan516-invoice-cases-v1.json','demo/runtime/local-journal-owner.mjs','src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan542/source-compatibility-catalog-v5.json'];
     assert.deepEqual(current.sourceIdentity.map(x=>x.path).sort(),required.sort(),'PAN542_DIRECT_NATIVE_SOURCE_IDENTITY_INCOMPLETE');
     for(const row of current.sourceIdentity)assert.equal(row.sha256,createHash('sha256').update(readFileSync(row.path)).digest('hex'),row.path);
     const nativeBinding=JSON.parse(nativeRows(f.root,'SELECT record FROM pan542_binding WHERE id=1')[0].record);
@@ -498,7 +498,7 @@ function sessionsWith(adapterModule,parent,name){const authRoot=join(parent,name
 const adapterModuleCurrent={createProtectedSessionAdapterV1};
 function currentSessionsV3(parent,name){return sessionsWith(adapterModuleCurrent,parent,name);}
 async function preservedV2FixtureForSuccessor(adapter=adapterModuleCurrent){const f=meteredV3(await fixtureModuleV2.compatibilityFixture());try{const v1Stage=sessionsWith(adapterModuleV1Prior,f.parent,'v1-stage-auth'),v1Receipt=backendV1Prior.transitionNativeErvHumanSourceCompatibilityV1({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:v1Stage.sessions}),v2Receipt=backendV2.transitionNativeErvHumanSourceCompatibilityV2({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:f.sessions}),v2Headers=issue(f.sessions,'synthetic:erv-reviewer'),priorApi=backendV2.createNativeErvHumanBackendV1({root:f.root,sessions:f.sessions}),proposal=priorApi.read(v2Headers,{invoiceId});priorApi.decide(v2Headers,commandFor(proposal,'REVIEW','preserved-v2-review'));const priorView=priorApi.read(v2Headers,{invoiceId}),priorSessions=f.sessions,cur=sessionsWith(adapter,f.parent,'v3-current-auth');return {...f,authRoot:cur.authRoot,sessions:cur.sessions,priorSessions,v1Receipt,v2Receipt,v2Headers,priorView};}catch(error){f.close();throw error;}}
-afterSourceV3(()=>{if(process.env.P0_ERV_OUT)writeFileSync(join(process.env.P0_ERV_OUT,'ACTUAL-REGISTERED-NATIVE-SOURCE-V3-RESULTS.json'),JSON.stringify({schemaVersion:1,sourceV3Results,runtimeRemovedNoRefundLogicalBytes:sourceV3RemovedBytes,historicalV2SourcePins:JSON.parse(historicalV2CatalogBytes),historicalV3SourcePins:JSON.parse(historicalV3CatalogBytes),actualCurrentSourcePins:JSON.parse(readFileSync(new URL('../../src/pan542/source-compatibility-catalog-v4.json',import.meta.url),'utf8')),noLANOriginalDataOrProductionAccess:true},null,2)+'\n',{mode:0o600});});
+afterSourceV3(()=>{if(process.env.P0_ERV_OUT)writeFileSync(join(process.env.P0_ERV_OUT,'ACTUAL-REGISTERED-NATIVE-SOURCE-V3-RESULTS.json'),JSON.stringify({schemaVersion:1,sourceV3Results,runtimeRemovedNoRefundLogicalBytes:sourceV3RemovedBytes,historicalV2SourcePins:JSON.parse(historicalV2CatalogBytes),historicalV3SourcePins:JSON.parse(historicalV3CatalogBytes),actualCurrentSourcePins:JSON.parse(readFileSync(new URL('../../src/pan542/source-compatibility-catalog-v5.json',import.meta.url),'utf8')),noLANOriginalDataOrProductionAccess:true},null,2)+'\n',{mode:0o600});});
 
 // Historical V2 assertions: the genuine complete released V2 source is the actor.
 test('PAN542 source compatibility v2 history genuine V1 preserved receipt and decision stay explicit GREEN, idempotent and guarded inside the released V2 source itself',async()=>{const f=meteredV3(await fixtureModuleV2.compatibilityFixture());try{const v1Stage=sessionsWith(adapterModuleV1Prior,f.parent,'v1-stage-auth'),v1Receipt=backendV1Prior.transitionNativeErvHumanSourceCompatibilityV1({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:v1Stage.sessions}),v1Api=backendV1Prior.createNativeErvHumanBackendV1({root:f.root,sessions:v1Stage.sessions}),v1Headers=issue(v1Stage.sessions,'synthetic:erv-reviewer'),v1Proposal=v1Api.read(v1Headers,{invoiceId});v1Api.decide(v1Headers,commandFor(v1Proposal,'REVIEW','preserved-v1-history-review'));const v1PriorView=v1Api.read(v1Headers,{invoiceId}),before=allNativeRowsV3(f.root);assert.ok(before.pan542_events.length>0,'the genuine V1 review decision must be retained in the native event history before the released V2 transition');const cur=currentSessionsV3(f.parent,'v3-history-denial-auth');
@@ -600,6 +600,15 @@ assert.equal(nativeRows(f.root,'SELECT count(*) AS n FROM pan542_source_compatib
 
 }
 
+import {v4GitSourceInput} from './source-compatibility-fixture.mjs';
+const backendCurrent=backend;
+const historyV4Root=v4GitSourceInput();
+const backendV4History=await import(pathToFileURL(join(historyV4Root,'src/pan542/native-human-backend.mjs')));
+const adapterV4History=await import(pathToFileURL(join(historyV4Root,'src/pan527/origin-session-adapter.mjs')));
+{
+const backend=backendV4History;
+const {createProtectedSessionAdapterV1}=adapterV4History;
+const currentSessionsV3=(parent,name)=>sessionsWith(adapterV4History,parent,name);
 // Current V4 owner; the genuine Git-only V3 actor creates the predecessor receipt.
 const transitionV4=f=>backend.transitionNativeErvHumanSourceCompatibilityV4({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:f.sessions});
 async function preservedV4Fixture(){
@@ -614,7 +623,8 @@ async function preservedV4Fixture(){
   }catch(e){f.close();throw e;}
 }
 const sourceV4Results=[];
-afterSourceV3(()=>{if(process.env.P0_ERV_OUT)writeFileSync(join(process.env.P0_ERV_OUT,'ACTUAL-REGISTERED-NATIVE-SOURCE-V4-RESULTS.json'),JSON.stringify({schemaVersion:1,sourceV4Results,historicalV3SourcePins:JSON.parse(historicalV3CatalogBytes),actualCurrentSourcePins:JSON.parse(readFileSync('src/pan542/source-compatibility-catalog-v4.json','utf8')),provenance:'GIT_ONLY_NOT_RELEASE',executionAuthorityGranted:false},null,2)+'\n',{mode:0o600});});
+const historicalV4CatalogBytes=readFileSync(join(historyV4Root,'src/pan542/source-compatibility-catalog-v4.json'));
+afterSourceV3(()=>{if(process.env.P0_ERV_OUT)writeFileSync(join(process.env.P0_ERV_OUT,'ACTUAL-REGISTERED-NATIVE-SOURCE-V4-RESULTS.json'),JSON.stringify({schemaVersion:1,sourceV4Results,historicalV3SourcePins:JSON.parse(historicalV3CatalogBytes),historicalV4SourcePins:JSON.parse(historicalV4CatalogBytes),actualCurrentSourcePins:JSON.parse(readFileSync('src/pan542/source-compatibility-catalog-v5.json','utf8')),provenance:'GIT_ONLY_NOT_RELEASE',executionAuthorityGranted:false},null,2)+'\n',{mode:0o600});});
 
 test('PAN542 source compatibility v4 real V3 receipt and decision survive explicit owner transition, all historical rows/tasks/readbacks and receipt meanings remain unchanged',async()=>{
   const f=await preservedV4Fixture();try{
@@ -660,7 +670,7 @@ test('PAN542 source compatibility v4 exact direct Git V3 binding needs no invent
 test('PAN542 source compatibility v4 fresh current init is strict-bound and explicit no-op adds no metadata; retired V1 V2 V3 entries deny even fresh current source',async()=>{
   const f=await financeFixture();try{
     const cur=currentSessionsV3(f.parent,'v4-fresh-auth'),record=backend.initializeNativeErvHumanBackendV1({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessionBinding:cur.sessions.binding});
-    const bytes=readFileSync('src/pan542/source-compatibility-catalog-v4.json'),catalog=JSON.parse(bytes);
+    const bytes=readFileSync(join(historyV4Root,'src/pan542/source-compatibility-catalog-v4.json')),catalog=JSON.parse(bytes);
     assert.deepEqual(record.sourceIdentity,[...catalog.targetFiles,{path:'src/pan542/source-compatibility-catalog-v4.json',sha256:createHash('sha256').update(bytes).digest('hex')}]);
     const before=allNativeRowsV3(f.root),options={root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:cur.sessions},noop=backend.transitionNativeErvHumanSourceCompatibilityV4(options);
     assert.equal(noop.schemaVersion,'pansphaira.erv-human/source-compatibility-noop/v4');assert.equal(noop.outcome,'ALREADY_SOURCE_BOUND');assert.equal(noop.originalBindingDigest,record.bindingDigest);assert.equal(noop.executionAuthorityGranted,false);
@@ -690,11 +700,11 @@ test('PAN542 source compatibility v4 denies wrong owner, facade, caller hashes, 
 });
 
 test('PAN542 source compatibility v4 missing genuine V3 predecessor remains denied with real V1 V2 receipts present',async()=>{
-  const f=await preservedV2FixtureForSuccessor();try{const before=allNativeRowsV3(f.root);assert.ok(before.pan542_source_compatibility_v2);assert.throws(()=>transitionV4(f),/ERV_HUMAN_CONFIGURATION_BINDING_DENIED/);preservedV3(f.root,before);}finally{f.close();}
+  const f=await preservedV2FixtureForSuccessor(adapterV4History);try{const before=allNativeRowsV3(f.root);assert.ok(before.pan542_source_compatibility_v2);assert.throws(()=>transitionV4(f),/ERV_HUMAN_CONFIGURATION_BINDING_DENIED/);preservedV3(f.root,before);}finally{f.close();}
 });
 
 test('PAN542 source compatibility v4 unbound native store is not initialized or adopted',async()=>{
-  const f=await compatibilityFixture({unbound:true});try{const before=allNativeRowsV3(f.root);assert.throws(()=>transitionV4(f),/ERV_HUMAN_(HISTORY_GUARDS|CONFIGURATION_REQUIRED)_DENIED/);preservedV3(f.root,before);}finally{f.close();}
+  const f=await compatibilityFixture({unbound:true});try{f.sessions=createProtectedSessionAdapterV1(compatibilitySessionOptions(f.authRoot));const before=allNativeRowsV3(f.root);assert.throws(()=>transitionV4(f),/ERV_HUMAN_(HISTORY_GUARDS|CONFIGURATION_REQUIRED)_DENIED/);preservedV3(f.root,before);}finally{f.close();}
 });
 
 test('PAN542 source compatibility v4 actual backend/adapter target drift and forged predecessor provenance/catalog are denied',async()=>{
@@ -702,7 +712,7 @@ test('PAN542 source compatibility v4 actual backend/adapter target drift and for
     const before=allNativeRowsV3(f.root);
     for(const kind of ['backend','adapter','provenance','predecessor','catalog-v3']){
       const parent=join(f.parent,'v4-untrusted-'+kind);mkdirSync(parent,{mode:0o700});
-      const root=sourceNegativeFixture(process.cwd(),parent),entry=join(root,'src/pan542/native-human-backend.mjs');let sessions=f.sessions;
+      const root=sourceNegativeFixture(historyV4Root,parent),entry=join(root,'src/pan542/native-human-backend.mjs');let sessions=f.sessions;
       if(kind==='backend')appendFileSync(entry,'\n// actual unadmitted backend drift\n');
       else if(kind==='adapter'){
         // Unlink only the isolated negative fixture symlink; never mutate its real source.
@@ -725,11 +735,11 @@ test('PAN542 source compatibility v4 interrupted real DDL rolls back and restart
   const f=await preservedV4Fixture();let child;try{
     const before=allNativeRowsV3(f.root),tasks=readLocalJournalTaskIdentity(join(f.root,'pan453-owned-v2')),opts=JSON.stringify(compatibilitySessionOptions(f.authRoot)),root=JSON.stringify(f.root);
     const script=`import {DatabaseSync} from 'node:sqlite';import {createProtectedSessionAdapterV1} from './src/pan527/origin-session-adapter.mjs';import {transitionNativeErvHumanSourceCompatibilityV4} from './src/pan542/native-human-backend.mjs';const original=DatabaseSync.prototype.exec;DatabaseSync.prototype.exec=function(sql){const result=original.call(this,sql);if(sql.startsWith('CREATE TABLE pan542_source_compatibility_v4(')){process.stdout.write('V4_ACTUAL_DDL_REACHED\\n');process.kill(process.pid,'SIGSTOP');}return result;};const sessions=createProtectedSessionAdapterV1(${opts});transitionNativeErvHumanSourceCompatibilityV4({root:${root},owner:'LOCAL_SYNTHETIC_OWNER',sessions});`;
-    child=spawn(process.execPath,['--input-type=module','-e',script],{cwd:process.cwd(),stdio:['ignore','pipe','pipe']});let stderr='';child.stderr.on('data',b=>{stderr+=b;});
+    child=spawn(process.execPath,['--input-type=module','-e',script],{cwd:historyV4Root,stdio:['ignore','pipe','pipe']});let stderr='';child.stderr.on('data',b=>{stderr+=b;});
     await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('V4_TRANSITION_DDL_NOT_REACHED:'+stderr)),10000);child.stdout.on('data',b=>{out+=b;if(out.includes('V4_ACTUAL_DDL_REACHED')){clearTimeout(timer);resolve();}});child.once('exit',code=>{clearTimeout(timer);reject(Error('V4_CHILD_PREMATURE_EXIT:'+code+':'+stderr));});});
     const ended=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));child.kill('SIGKILL');assert.equal((await ended).signal,'SIGKILL');
     preservedV3(f.root,before);assert.throws(()=>backend.createNativeErvHumanBackendV1({root:f.root,sessions:f.sessions}),/ERV_HUMAN_CONFIGURATION_BINDING_DENIED/);
-    const restart=spawnSync(process.execPath,['--input-type=module','-e',`import {createProtectedSessionAdapterV1} from './src/pan527/origin-session-adapter.mjs';import {transitionNativeErvHumanSourceCompatibilityV4,createNativeErvHumanBackendV1} from './src/pan542/native-human-backend.mjs';const sessions=createProtectedSessionAdapterV1(${opts});const receipt=transitionNativeErvHumanSourceCompatibilityV4({root:${root},owner:'LOCAL_SYNTHETIC_OWNER',sessions});createNativeErvHumanBackendV1({root:${root},sessions});console.log(receipt.transitionDigest);`],{cwd:process.cwd(),encoding:'utf8'});
+    const restart=spawnSync(process.execPath,['--input-type=module','-e',`import {createProtectedSessionAdapterV1} from './src/pan527/origin-session-adapter.mjs';import {transitionNativeErvHumanSourceCompatibilityV4,createNativeErvHumanBackendV1} from './src/pan542/native-human-backend.mjs';const sessions=createProtectedSessionAdapterV1(${opts});const receipt=transitionNativeErvHumanSourceCompatibilityV4({root:${root},owner:'LOCAL_SYNTHETIC_OWNER',sessions});createNativeErvHumanBackendV1({root:${root},sessions});console.log(receipt.transitionDigest);`],{cwd:historyV4Root,encoding:'utf8'});
     assert.equal(restart.status,0,restart.stderr);assert.equal(restart.stdout.trim(),transitionV4(f).transitionDigest);
     preservedV3(f.root,before,['pan542_source_compatibility_v4']);assert.equal(nativeRows(f.root,'SELECT count(*) AS n FROM pan542_source_compatibility_v4')[0].n,1);
     assert.deepEqual(readLocalJournalTaskIdentity(join(f.root,'pan453-owned-v2')),tasks);
@@ -763,7 +773,7 @@ test('PAN542 source compatibility v4 rejects empty forged replaced predecessor/s
 });
 
 test('PAN542 source compatibility v4 unknown actually measured predecessor source is not silently retargeted or adopted',async()=>{
-  const f=await compatibilityFixture({unbound:true});try{
+  const f=await compatibilityFixture({unbound:true});try{f.sessions=createProtectedSessionAdapterV1(compatibilitySessionOptions(f.authRoot));
     const negative=sourceNegativeFixture(historyV3Root,f.parent),entry=join(negative,'src/pan542/native-human-backend.mjs');
     appendFileSync(entry,'\n// unknown actual V3 predecessor closure\n');
     const untrusted=await import(pathToFileURL(entry));
@@ -772,3 +782,59 @@ test('PAN542 source compatibility v4 unknown actually measured predecessor sourc
     assert.throws(()=>transitionV4(f),/ERV_HUMAN_CONFIGURATION_BINDING_DENIED/);preservedV3(f.root,before);
   }finally{f.close();}
 });
+
+const options5=f=>({root:f.root,owner:'LOCAL_SYNTHETIC_OWNER',sessions:f.sessions});
+async function preservedV5Fixture(){
+  const f=await preservedV4Fixture();
+  try{
+    const v4Receipt=transitionV4(f), v4Api=backend.createNativeErvHumanBackendV1(optionsForRead(f));
+    const sessions=adapterModuleCurrent.createProtectedSessionAdapterV1(compatibilitySessionOptions(f.authRoot));
+    return {...f,sessions,v4Api,v4Receipt};
+  }catch(e){f.close();throw e;}
+}
+function optionsForRead(f){return {root:f.root,sessions:f.sessions};}
+const transitionV5=f=>backendCurrent.transitionNativeErvHumanSourceCompatibilityV5(options5(f));
+test('PAN542 V5 genuine V4 receipt, decision, and rollback read survive an explicit immutable transition',async()=>{
+  const f=await preservedV5Fixture();try{
+    const before=allNativeRowsV3(f.root);
+    assert.throws(()=>backendCurrent.createNativeErvHumanBackendV1(optionsForRead(f)),/CONFIGURATION_BINDING_DENIED/);
+    for(const override of [{sourceIdentity:[]},{owner:'HTTP_USER'},{sessions:{...f.sessions}}])
+      assert.throws(()=>backendCurrent.transitionNativeErvHumanSourceCompatibilityV5({...options5(f),...override}),/DENIED/);
+    preservedV3(f.root,before);
+    const receipt=transitionV5(f);assert.equal(receipt.predecessorTransitionDigest,f.v4Receipt.transitionDigest);
+    assert.deepEqual(transitionV5(f),receipt);preservedV3(f.root,before,['pan542_source_compatibility_v5']);
+    assert.deepEqual(backendCurrent.createNativeErvHumanBackendV1(optionsForRead(f)).read(f.v3Headers,{invoiceId}),f.v3View);
+    assert.deepEqual(f.v4Api.read(f.v3Headers,{invoiceId}),f.v3View);
+    const db=new DatabaseSync(join(f.root,'target.sqlite'));
+    try{for(const sql of ['DELETE FROM pan542_source_compatibility_v5',"UPDATE pan542_source_compatibility_v5 SET record='{}'","INSERT OR REPLACE INTO pan542_source_compatibility_v5 VALUES(1,'{}')"])assert.throws(()=>db.exec(sql),/HISTORY_IMMUTABLE_DENIED/);}finally{db.close();}
+  }finally{f.close();}
+});
+test('PAN542 V5 direct V4 binding admits no invented receipt; tampered V5 catalog cannot be adopted',async()=>{
+  const f=await compatibilityFixture({legacyOverride:join(historyV4Root,'src/pan542/native-human-backend.mjs')});try{
+    const before=allNativeRowsV3(f.root),isolated=sourceNegativeFixture(process.cwd(),f.parent);
+    const catalogPath=join(isolated,'src/pan542/source-compatibility-catalog-v5.json'),policy=JSON.parse(readFileSync(catalogPath));
+    const altered=await import(pathToFileURL(join(isolated,'src/pan542/native-human-backend.mjs')));
+    const wrongAdapter=structuredClone(policy);wrongAdapter.targetFiles[1].sha256=policy.predecessorSourceIdentity[1].sha256;
+    for(const tampered of [wrongAdapter,Object.fromEntries(Object.entries(policy).reverse())]){
+      writeFileSync(catalogPath,JSON.stringify(tampered,null,2)+'\n');
+      assert.throws(()=>altered.transitionNativeErvHumanSourceCompatibilityV5(options5(f)),/ERV_HUMAN_SOURCE_CATALOG_DENIED/);
+    }
+    preservedV3(f.root,before);const receipt=transitionV5(f);assert.equal(receipt.predecessorTransitionDigest,null);
+    preservedV3(f.root,before,['pan542_source_compatibility_v5']);
+  }finally{f.close();}
+});
+test('PAN542 source compatibility v5 interrupted real DDL rolls back and restart commits exactly once without orphan fence',async()=>{
+  const f=await preservedV5Fixture();let child;try{
+    const before=allNativeRowsV3(f.root),tasks=readLocalJournalTaskIdentity(join(f.root,'pan453-owned-v2')),opts=JSON.stringify(compatibilitySessionOptions(f.authRoot)),root=JSON.stringify(f.root);
+    const script=`import {DatabaseSync} from 'node:sqlite';import {createProtectedSessionAdapterV1} from './src/pan527/origin-session-adapter.mjs';import {transitionNativeErvHumanSourceCompatibilityV5} from './src/pan542/native-human-backend.mjs';const original=DatabaseSync.prototype.exec;DatabaseSync.prototype.exec=function(sql){const result=original.call(this,sql);if(sql.startsWith('CREATE TABLE pan542_source_compatibility_v5(')){process.stdout.write('V5_ACTUAL_DDL_REACHED\\n');process.kill(process.pid,'SIGSTOP');}return result;};const sessions=createProtectedSessionAdapterV1(${opts});transitionNativeErvHumanSourceCompatibilityV5({root:${root},owner:'LOCAL_SYNTHETIC_OWNER',sessions});`;
+    child=spawn(process.execPath,['--input-type=module','-e',script],{cwd:process.cwd(),stdio:['ignore','pipe','pipe']});let stderr='';child.stderr.on('data',b=>{stderr+=b;});
+    await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('V5_TRANSITION_DDL_NOT_REACHED:'+stderr)),10000);child.stdout.on('data',b=>{out+=b;if(out.includes('V5_ACTUAL_DDL_REACHED')){clearTimeout(timer);resolve();}});child.once('exit',code=>{clearTimeout(timer);reject(Error('V5_CHILD_PREMATURE_EXIT:'+code+':'+stderr));});});
+    const ended=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));child.kill('SIGKILL');assert.equal((await ended).signal,'SIGKILL');
+    preservedV3(f.root,before);assert.throws(()=>backendCurrent.createNativeErvHumanBackendV1({root:f.root,sessions:f.sessions}),/ERV_HUMAN_CONFIGURATION_BINDING_DENIED/);
+    const restart=spawnSync(process.execPath,['--input-type=module','-e',`import {createProtectedSessionAdapterV1} from './src/pan527/origin-session-adapter.mjs';import {transitionNativeErvHumanSourceCompatibilityV5,createNativeErvHumanBackendV1} from './src/pan542/native-human-backend.mjs';const sessions=createProtectedSessionAdapterV1(${opts});const receipt=transitionNativeErvHumanSourceCompatibilityV5({root:${root},owner:'LOCAL_SYNTHETIC_OWNER',sessions});createNativeErvHumanBackendV1({root:${root},sessions});console.log(receipt.transitionDigest);`],{cwd:process.cwd(),encoding:'utf8'});
+    assert.equal(restart.status,0,restart.stderr);assert.equal(restart.stdout.trim(),transitionV5(f).transitionDigest);
+    preservedV3(f.root,before,['pan542_source_compatibility_v5']);assert.equal(nativeRows(f.root,'SELECT count(*) AS n FROM pan542_source_compatibility_v5')[0].n,1);
+    assert.deepEqual(readLocalJournalTaskIdentity(join(f.root,'pan453-owned-v2')),tasks);
+  }finally{if(child?.exitCode===null)child.kill('SIGKILL');f.close();}
+});
+}

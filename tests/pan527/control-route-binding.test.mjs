@@ -21,6 +21,34 @@ function controlBinding() {
   };
 }
 
+test('protected receiver witness identifies one current H02 session, not its shared principal', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ks321-receiver-'));
+  try {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const options = { optIn: true, origin: 'https://127.0.0.1:4443', routeBinding: controlBinding(), stateRoot: root };
+    const receiver = sessions.createProtectedRouteSessionAdapterV1(options);
+    const login = ttl => {
+      const { cookieHeader, csrf } = receiver.issueOwnerSession({ subjectId: 'same-reader', role: 'reader', expiresAtMs: Date.now() + ttl });
+      return { cookie: cookieHeader, origin: options.origin, 'x-pan527-csrf': csrf };
+    };
+    const a = login(1000), b = login(60000);
+    assert.deepEqual(receiver.authenticate(a), receiver.authenticate(b));
+    assert.equal(typeof receiver.attestReceiverSession, 'function');
+    const proof = receiver.attestReceiverSession(a);
+    assert.deepEqual(Reflect.ownKeys(proof), []);
+    assert.deepEqual(receiver.verifyReceiverSession(a, proof), receiver.authenticate(a));
+    assert.throws(() => receiver.verifyReceiverSession(b, proof), /HOSTED_RECEIVER_SESSION_DENIED/);
+    assert.throws(() => receiver.verifyReceiverSession(a, structuredClone(proof)), /HOSTED_RECEIVER_SESSION_DENIED/);
+    assert.throws(() => sessions.createProtectedRouteSessionAdapterV1(options).verifyReceiverSession(a, proof), /HOSTED_RECEIVER_SESSION_DENIED/);
+    const mixed = { ...a, 'x-pan527-csrf': b['x-pan527-csrf'] };
+    assert.throws(() => receiver.attestReceiverSession(mixed), /HOSTED_CSRF_DENIED/);
+    assert.throws(() => receiver.verifyReceiverSession(mixed, proof), /HOSTED_CSRF_DENIED/);
+    t.mock.timers.tick(1000);
+    assert.throws(() => receiver.verifyReceiverSession(a, proof), /HOSTED_SESSION_DENIED/);
+    assert.deepEqual(receiver.verifyReceiverSession(b, receiver.attestReceiverSession(b)), receiver.authenticate(b));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("KS293 explicit protected control-route session does not relabel agent RuntimeIdentity or grant effects", () => {
   assert.equal(typeof sessions.createProtectedRouteSessionAdapterV1, "function",
     "a distinct actual control route needs an explicit common binding, not the agent component relabelled");
