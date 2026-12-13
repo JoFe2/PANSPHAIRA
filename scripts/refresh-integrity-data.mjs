@@ -2939,6 +2939,7 @@ const pan542Inputs = [
   ["src/pan542/source-compatibility-catalog-v3.json", "SECURITY"],
   ["docs/architecture/erv-human-source-compatibility-v3.md", "DERIVED_EVIDENCE"],
   ["src/pan542/source-compatibility-catalog-v4.json", "SECURITY"],
+  ["src/pan542/source-compatibility-catalog-v5.json", "SECURITY"],
   ["docs/architecture/erv-human-source-compatibility-v4.md", "DERIVED_EVIDENCE"],
   ["src/pan542/ks-price-variance-query.mjs", "SECURITY"],
   ["docs/architecture/erv-human-ks-price-variance-query-v1.md", "DERIVED_EVIDENCE"]

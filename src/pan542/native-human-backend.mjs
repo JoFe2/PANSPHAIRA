@@ -439,15 +439,19 @@ function sourceCatalogV5(current){
     ||!Array.isArray(catalog.targetFiles)||catalog.targetFiles.length!==sourcePathsV4.length)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
   const predecessorRelease=sourceCatalogV4(catalog.predecessorSourceIdentity);
   if(predecessorRelease.catalogSHA256!==predecessorCatalogSHA256V5)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
-  for(const[index,row]of catalog.targetFiles.entries()){
-    closed(row,['path','sha256'],'ERV_HUMAN_SOURCE_CATALOG_DENIED');
-    if(row.path!==sourcePathsV4[index]||typeof row.sha256!=='string'||!/^[a-f0-9]{64}$/.test(row.sha256))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
-    if(row.path==='src/pan527/origin-session-adapter.mjs'){
-      if(row.sha256!==voiceAdapterSHA256V5)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
-    }else if(row.path!=='src/pan542/native-human-backend.mjs'){
-      if(!/^[a-f0-9]{64}$/.test(row.sha256)||row.sha256!==catalog.predecessorSourceIdentity[index].sha256)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
-    }
-  }
+  // Regenerate the one canonical wire representation from the verified V4
+  // closure. Only the backend's self pin comes from the declaration; it must
+  // match the independently measured backend bytes in the final target check.
+  const predecessorSourceIdentity=[...predecessorRelease.catalog.targetFiles,{path:sourceCatalogPathV4,sha256:predecessorCatalogSHA256V5}];
+  const backendPin=catalog.targetFiles[0]?.sha256;
+  if(typeof backendPin!=='string'||!/^[a-f0-9]{64}$/.test(backendPin))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+  const targetFiles=predecessorSourceIdentity.map(({path,sha256})=>({path,sha256:
+    path==='src/pan527/origin-session-adapter.mjs'?voiceAdapterSHA256V5:
+    path==='src/pan542/native-human-backend.mjs'?backendPin:sha256}));
+  const expected={schemaVersion:'pansphaira.erv-human/source-compatibility-catalog/v5',transitionId:transitionIdV5,
+    predecessorTransitionId:transitionIdV4,predecessorPrimary:predecessorPrimaryV5,predecessorSourceCatalogSHA256:predecessorCatalogSHA256V5,
+    predecessorSourceIdentity,targetFiles};
+  if(!bytes.equals(Buffer.from(JSON.stringify(expected,null,2)+'\n')))fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
   const catalogSHA256=createHash('sha256').update(bytes).digest('hex');
   if(canonicalJson(current)!==canonicalJson([...catalog.targetFiles,{path:sourceCatalogPathV5,sha256:catalogSHA256}]))fail('ERV_HUMAN_SOURCE_TARGET_DENIED');
   return {catalog,catalogSHA256};

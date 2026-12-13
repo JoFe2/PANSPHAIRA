@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "1a2d59d998c7a1f0bfed279f45777d51307cb4e3c8be04fcaa67eccf70cac938"
+          "sha256": "574b1191af1c20dacee3d8fe52d4655c5b9d53953bb6113d12f8358d5f472d0c"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "e6c3ca237f98aa9506a7d650e622ed2642b249ec8339cd93bfdf1e1eb08d0bba"
+          "sha256": "3e17bb8a4bef6fdafe5cb05e773db76b702c68b6ce1c60f491644e123b22a0f2"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -11238,7 +11238,7 @@
         {
           "path": "src/pan542/native-human-backend.mjs",
           "role": "SECURITY",
-          "sha256": "b5b152d72f5cdfee7cd823961ca09e868e5346da732e3d6c9e3aad1941e21a42"
+          "sha256": "01b4f1f391b5234ce8dbc5a0fbe7a59d4d911203758739bf818d60b620cc2fb0"
         },
         {
           "path": "src/pan542/source-compatibility-catalog-v1.json",
@@ -11248,12 +11248,12 @@
         {
           "path": "tests/pan542/source-compatibility-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "150ccb31164a4d34e20cc198df0c1f3fc926e8152bc20d42ead02213a95f22a0"
+          "sha256": "196e263363d7d9464de85589993cc60644050d1554baee43b8b99df4556c26e0"
         },
         {
           "path": "tests/pan542/native-human-backend.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2e44d4f40327144f8fc49a2f7637ee7bf2649c4c0ba447627c289604c9f66dee"
+          "sha256": "c91a44eafda104f70dbf7349179f0d6cba2b6d3ad9318e5667b827e7f6229b3f"
         },
         {
           "path": "tests/pan542/ks-price-variance-query.test.mjs",
@@ -11263,7 +11263,7 @@
         {
           "path": "tests/pan542/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3122def80340b401bddaac4f13f5da7a005be156f9fe541f35e83e9e835f402e"
+          "sha256": "7f982464ddb73963c70470a335e6e8dec8dbf9e64599964ca5313eec3b782ab6"
         },
         {
           "path": "tests/pan542/restart-reader.mjs",
@@ -11294,6 +11294,11 @@
           "path": "src/pan542/source-compatibility-catalog-v4.json",
           "role": "SECURITY",
           "sha256": "0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc"
+        },
+        {
+          "path": "src/pan542/source-compatibility-catalog-v5.json",
+          "role": "SECURITY",
+          "sha256": "d929ad44b4c501d55e0ca64fba01fe924e885d2d9230a458371da1a28df1bbbd"
         },
         {
           "path": "docs/architecture/erv-human-source-compatibility-v4.md",

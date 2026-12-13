@@ -129,6 +129,38 @@ export function v3GitSourceInput(){
   return v3GitCached;
 }
 
+let v4GitCached=null,v4GitTemporary=null;
+after(()=>{if(v4GitTemporary)rmSync(v4GitTemporary,{recursive:true,force:true});});
+export function v4GitSourceInput(){
+  if(v4GitCached)return v4GitCached;
+  const policy=JSON.parse(readFileSync(new URL('../../src/pan542/source-compatibility-catalog-v5.json',import.meta.url),'utf8'));
+  assert.equal(policy.predecessorPrimary.provenance,'GIT_ONLY_NOT_RELEASE');
+  assert.equal('releaseId' in policy.predecessorPrimary,false);
+  if(process.env.PAN542_V4_GIT_SOURCE_INPUT){
+    v4GitCached=realpathSync(process.env.PAN542_V4_GIT_SOURCE_INPUT);
+    assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:v4GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.commit);
+    assert.equal(execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:v4GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    assert.equal(execFileSync('git',['status','--porcelain'],{cwd:v4GitCached,encoding:'utf8'}),'');
+  }else{
+    assert.equal(execFileSync('git',['rev-parse',policy.predecessorPrimary.commit+'^{tree}'],{cwd:repo,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    v4GitTemporary=mkdtempSync(join(tmpdir(),'pan542-v4-git-only-input-'));v4GitCached=v4GitTemporary;
+    const archive=execFileSync('git',['archive','--format=tar',policy.predecessorPrimary.commit],{cwd:repo,maxBuffer:256*1024*1024});
+    execFileSync('tar',['-x','-C',v4GitCached],{input:archive,maxBuffer:1024*1024});
+    // Preserve the literal primary Git identity for the unchanged nested historical fixtures.
+    // Only Git metadata is attached; archive payload and source catalogs stay exact.
+    const common=execFileSync('git',['rev-parse','--git-common-dir'],{cwd:repo,encoding:'utf8'}).trim();
+    execFileSync('git',['init','--quiet',v4GitCached],{cwd:repo,maxBuffer:1024*1024});
+    writeFileSync(join(v4GitCached,'.git/objects/info/alternates'),resolve(repo,common,'objects')+'\n',{mode:0o600});
+    writeFileSync(join(v4GitCached,'.git/HEAD'),policy.predecessorPrimary.commit+'\n',{mode:0o600});
+    writeFileSync(join(v4GitCached,'.git/info/exclude'),'/node_modules\n',{mode:0o600});
+    execFileSync('git',['read-tree',policy.predecessorPrimary.commit],{cwd:v4GitCached,maxBuffer:1024*1024});
+    symlinkSync(join(repo,'node_modules'),join(v4GitCached,'node_modules'),'dir');
+    execFileSync(process.execPath,[join(repo,'node_modules/typescript/bin/tsc'),'-p',join(v4GitCached,'tsconfig.json')],{cwd:v4GitCached,maxBuffer:4*1024*1024});
+  }
+  for(const row of policy.predecessorSourceIdentity)assert.equal(hash(join(v4GitCached,row.path)),row.sha256,'GENUINE_COMPLETE_V4_GIT_SOURCE_INPUT_REQUIRED:'+row.path);
+  return v4GitCached;
+}
+
 export const compatibilityOrigin='https://pan542-compatibility.test:4443';
 export function sessionOptions(stateRoot,overrides={}){return {optIn:true,origin:compatibilityOrigin,identity:shapeIdentity527('tenant-a'),stateRoot,...overrides};}
 export async function compatibilityFixture({unbound=false,legacyOverride=null}={}){
@@ -149,9 +181,9 @@ export function sourceNegativeFixture(input,parent){
   // Exact-byte local copies/symlinks solely for isolated DENIAL tests. They are
   // never admitted as a deployment, source archive or preserved-data GREEN.
   const root=join(parent,'untrusted-source-negative');mkdirSync(root,{mode:0o700});
-  const paths=[...catalog.originalSourceIdentity.map(r=>r.path),'src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json'];
+  const paths=[...catalog.originalSourceIdentity.map(r=>r.path),'src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan542/source-compatibility-catalog-v5.json'];
   for(const path of paths){const src=join(input,path),dst=join(root,path);mkdirSync(dirname(dst),{recursive:true,mode:0o700});
-    if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[1234]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
+    if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[12345]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
     else symlinkSync(src,dst);
   }
   // Fill only absent dependencies with read-only-by-convention symlinks, so an

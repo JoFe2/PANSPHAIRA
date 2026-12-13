@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "9bf9dd9c88daaa293da232804066e5488dd2c848ebe344c23486d439ba060bcf"
+        "sha256": "574b1191af1c20dacee3d8fe52d4655c5b9d53953bb6113d12f8358d5f472d0c"
       }
     ]
   },
@@ -1043,6 +1043,14 @@
       "fromSha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea",
       "toSha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35",
       "reason": "Bind the exact reviewed local offer approval, scope and readback routing bytes; ordinary operations do not resolve the optional offer contract."
+    },
+    {
+      "migrationId": "PAN548-VOICE-PTT/INTEGRITY-GENERATOR/V118",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 118,
+      "fromSha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+      "toSha256": "6c00140d4d14a5abbe525684ff58beb6b448bf0bc1744e5f2f7699b7799b981b",
+      "reason": "Register the closed voice PTT V5 source catalog and local voice inputs without changing historical catalogs or release payload membership."
     }
   ],
   "scanScope": {
@@ -1085,15 +1093,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1321,
+    "filesScanned": 1324,
     "declarationSites": 37,
     "declarationFiles": 37,
     "importSites": 356,
     "importFiles": 355,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2896,
-    "ledgerUniquePaths": 2896
+    "ledgerEntries": 2900,
+    "ledgerUniquePaths": 2900
   },
   "profiles": [
     {
@@ -1166,7 +1174,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f"
+      "sha256": "6c00140d4d14a5abbe525684ff58beb6b448bf0bc1744e5f2f7699b7799b981b"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1982,7 +1990,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+      "sha256": "6c00140d4d14a5abbe525684ff58beb6b448bf0bc1744e5f2f7699b7799b981b",
       "basis": "profile-version-migration"
     },
     {
