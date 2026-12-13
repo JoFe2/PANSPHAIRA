@@ -60,7 +60,9 @@ test('PAN542 static current closure admits exact reviewed voice PTT bytes throug
     assert.equal(blob.status,0,blob.stderr.toString());
     assert.equal(createHash('sha256').update(blob.stdout).digest('hex'),row.sha256,'GENUINE_GIT_V4_CLOSURE:'+row.path);
   }
-  for(const [i,row]of policy.targetFiles.entries())if(!['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs'].includes(row.path))assert.deepEqual(row,policy.predecessorSourceIdentity[i]);
+  for(const [i,row]of policy.targetFiles.slice(0,-1).entries())if(!['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs'].includes(row.path))assert.deepEqual(row,policy.predecessorSourceIdentity[i]);
+  assert.deepEqual(policy.targetFiles.at(-1),{path:'src/pan548/native-voice-ptt.mjs',sha256:'0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91'});
+  assert.equal(policy.targetFiles.length,policy.predecessorSourceIdentity.length+1);
   assert.equal(policy.targetFiles[1].sha256,'6a23a66dde95866441412fa5de3420a0feada4a29a632006f6ce25ae4fc0ee14');
 });
 // STATIC_SOURCE_BOUNDARY_END
@@ -72,7 +74,7 @@ test('PUI-04-AC01 native configuration records actual current source bytes for e
     const required=['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs','src/pan472/draft-profile.mjs',
       'src/pan473/scope-profile.mjs','src/pan515/trade-state.mjs','src/procurement-434/bestellung-lifecycle.mjs',
       'src/procurement-434/bestellung-liability.mjs','dist/packages/contracts/src/incoming-invoice-erv.js',
-      'contracts/trade/pan516-invoice-cases-v1.json','demo/runtime/local-journal-owner.mjs','src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan542/source-compatibility-catalog-v5.json'];
+      'contracts/trade/pan516-invoice-cases-v1.json','demo/runtime/local-journal-owner.mjs','src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan548/native-voice-ptt.mjs','src/pan542/source-compatibility-catalog-v5.json'];
     assert.deepEqual(current.sourceIdentity.map(x=>x.path).sort(),required.sort(),'PAN542_DIRECT_NATIVE_SOURCE_IDENTITY_INCOMPLETE');
     for(const row of current.sourceIdentity)assert.equal(row.sha256,createHash('sha256').update(readFileSync(row.path)).digest('hex'),row.path);
     const nativeBinding=JSON.parse(nativeRows(f.root,'SELECT record FROM pan542_binding WHERE id=1')[0].record);
@@ -794,6 +796,19 @@ async function preservedV5Fixture(){
 }
 function optionsForRead(f){return {root:f.root,sessions:f.sessions};}
 const transitionV5=f=>backendCurrent.transitionNativeErvHumanSourceCompatibilityV5(options5(f));
+test('PAN542 V5 refuses a changed loaded PTT module on native read and admission',async()=>{
+  const f=await humanFixture();try{
+    const before=allNativeRowsV3(f.root),isolated=sourceNegativeFixture(process.cwd(),f.parent,{copyVoice:true});
+    const voice=join(isolated,'src/pan548/native-voice-ptt.mjs');
+    writeFileSync(voice,Buffer.concat([readFileSync(voice),Buffer.from('\n// isolated byte drift\n')]));
+    const adapter=await import(pathToFileURL(join(isolated,'src/pan527/origin-session-adapter.mjs')));
+    const sessions=adapter.createProtectedSessionAdapterV1(sessionOptions(f.authRoot));
+    const copy=await import(pathToFileURL(join(isolated,'src/pan542/native-human-backend.mjs')));
+    assert.throws(()=>copy.createNativeErvHumanBackendV1({root:f.root,sessions}).read(f.reviewer,{invoiceId}),/ERV_HUMAN_SOURCE_TARGET_DENIED/);
+    assert.throws(()=>copy.transitionNativeErvHumanSourceCompatibilityV5({root:f.root,sessions,owner:'LOCAL_SYNTHETIC_OWNER'}),/ERV_HUMAN_SOURCE_TARGET_DENIED/);
+    preservedV3(f.root,before);
+  }finally{f.close();}
+});
 test('PAN542 V5 genuine V4 receipt, decision, and rollback read survive an explicit immutable transition',async()=>{
   const f=await preservedV5Fixture();try{
     const before=allNativeRowsV3(f.root);
@@ -817,7 +832,8 @@ test('PAN542 V5 direct V4 binding admits no invented receipt; tampered V5 catalo
     const catalogPath=join(isolated,'src/pan542/source-compatibility-catalog-v5.json'),policy=JSON.parse(readFileSync(catalogPath));
     const altered=await import(pathToFileURL(join(isolated,'src/pan542/native-human-backend.mjs')));
     const wrongAdapter=structuredClone(policy);wrongAdapter.targetFiles[1].sha256=policy.predecessorSourceIdentity[1].sha256;
-    for(const tampered of [wrongAdapter,Object.fromEntries(Object.entries(policy).reverse())]){
+    const wrongPtt=structuredClone(policy);wrongPtt.targetFiles.at(-1).sha256=wrongAdapter.targetFiles[1].sha256;
+    for(const tampered of [wrongAdapter,wrongPtt,Object.fromEntries(Object.entries(policy).reverse())]){
       writeFileSync(catalogPath,JSON.stringify(tampered,null,2)+'\n');
       assert.throws(()=>altered.transitionNativeErvHumanSourceCompatibilityV5(options5(f)),/ERV_HUMAN_SOURCE_CATALOG_DENIED/);
     }

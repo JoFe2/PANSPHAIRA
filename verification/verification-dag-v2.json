@@ -11238,7 +11238,7 @@
         {
           "path": "src/pan542/native-human-backend.mjs",
           "role": "SECURITY",
-          "sha256": "01b4f1f391b5234ce8dbc5a0fbe7a59d4d911203758739bf818d60b620cc2fb0"
+          "sha256": "5bd76b3957e1aeff038184f4de7df3caaa1aa13e65fc50459dd080f3b28552a7"
         },
         {
           "path": "src/pan542/source-compatibility-catalog-v1.json",
@@ -11248,12 +11248,12 @@
         {
           "path": "tests/pan542/source-compatibility-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "196e263363d7d9464de85589993cc60644050d1554baee43b8b99df4556c26e0"
+          "sha256": "6e89e14a9c562b6805ddeda4db9760736de2868dc63f0e4aafc62cc462586ce0"
         },
         {
           "path": "tests/pan542/native-human-backend.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c91a44eafda104f70dbf7349179f0d6cba2b6d3ad9318e5667b827e7f6229b3f"
+          "sha256": "977d72df58bbff31dd28fde10602362d5f086db0bae2e3b47910b4864cacf445"
         },
         {
           "path": "tests/pan542/ks-price-variance-query.test.mjs",
@@ -11298,7 +11298,7 @@
         {
           "path": "src/pan542/source-compatibility-catalog-v5.json",
           "role": "SECURITY",
-          "sha256": "d929ad44b4c501d55e0ca64fba01fe924e885d2d9230a458371da1a28df1bbbd"
+          "sha256": "524781682b95d7341b20b636f2ba12eac347e50ace8ba15b6d736381e840bb37"
         },
         {
           "path": "docs/architecture/erv-human-source-compatibility-v4.md",

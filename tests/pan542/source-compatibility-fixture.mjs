@@ -177,13 +177,15 @@ export function originalRows(root){
   const db=new DatabaseSync(join(root,'target.sqlite'),{readOnly:true});
   try{return Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='pan542_source_compatibility_v1' ORDER BY name").all().map(({name})=>[name,JSON.parse(JSON.stringify(db.prepare('SELECT * FROM "'+name.replaceAll('"','""')+'" ORDER BY rowid').all()))]));}finally{db.close();}
 }
-export function sourceNegativeFixture(input,parent){
+export function sourceNegativeFixture(input,parent,{copyVoice=false}={}){
   // Exact-byte local copies/symlinks solely for isolated DENIAL tests. They are
   // never admitted as a deployment, source archive or preserved-data GREEN.
   const root=join(parent,'untrusted-source-negative');mkdirSync(root,{mode:0o700});
   const paths=[...catalog.originalSourceIdentity.map(r=>r.path),'src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan542/source-compatibility-catalog-v5.json'];
+  if(copyVoice)paths.push('src/pan548/native-voice-ptt.mjs');
   for(const path of paths){const src=join(input,path),dst=join(root,path);mkdirSync(dirname(dst),{recursive:true,mode:0o700});
-    if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[12345]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
+    if(copyVoice&&['src/pan527/origin-session-adapter.mjs','src/pan548/native-voice-ptt.mjs'].includes(path))copyFileSync(src,dst);
+    else if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[12345]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
     else symlinkSync(src,dst);
   }
   // Fill only absent dependencies with read-only-by-convention symlinks, so an

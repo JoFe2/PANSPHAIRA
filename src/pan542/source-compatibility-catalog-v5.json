@@ -69,7 +69,7 @@
   "targetFiles": [
     {
       "path": "src/pan542/native-human-backend.mjs",
-      "sha256": "01b4f1f391b5234ce8dbc5a0fbe7a59d4d911203758739bf818d60b620cc2fb0"
+      "sha256": "5bd76b3957e1aeff038184f4de7df3caaa1aa13e65fc50459dd080f3b28552a7"
     },
     {
       "path": "src/pan527/origin-session-adapter.mjs",
@@ -122,6 +122,10 @@
     {
       "path": "src/pan542/source-compatibility-catalog-v4.json",
       "sha256": "0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc"
+    },
+    {
+      "path": "src/pan548/native-voice-ptt.mjs",
+      "sha256": "0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91"
     }
   ]
 }

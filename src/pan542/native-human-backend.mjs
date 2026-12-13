@@ -32,7 +32,8 @@ function closed(value,keys,code){
     ||Object.values(ds).some(d=>!d.enumerable||!('value' in d)))fail(code);
 }
 function frozen(value){if(value&&typeof value==='object'){for(const v of Object.values(value))frozen(v);Object.freeze(value);}return value;}
-const sourcePathsV5=[...sourcePathsV4,'src/pan542/source-compatibility-catalog-v5.json'];
+const voicePttV5={path:'src/pan548/native-voice-ptt.mjs',sha256:'0701599d0569cb27a0c144ce80e3591fe01751cc6d5b80f091dec880e1069a91'};
+const sourcePathsV5=[...sourcePathsV4,voicePttV5.path,'src/pan542/source-compatibility-catalog-v5.json'];
 function sourceIdentity(){return sourcePathsV5.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../../'+path,import.meta.url))).digest('hex')}));}
 function sessionScope(binding){
   return {origin:binding.origin,audience:binding.audience,tenantId:binding.tenantId,instanceId:binding.instanceId,generation:binding.generation,identityDigest:binding.identityDigest};
@@ -436,7 +437,7 @@ function sourceCatalogV5(current){
   if(catalog.schemaVersion!=='pansphaira.erv-human/source-compatibility-catalog/v5'||catalog.transitionId!==transitionIdV5
     ||catalog.predecessorTransitionId!==transitionIdV4||canonicalJson(catalog.predecessorPrimary)!==canonicalJson(predecessorPrimaryV5)
     ||catalog.predecessorSourceCatalogSHA256!==predecessorCatalogSHA256V5||digest(catalog.predecessorSourceIdentity)!==predecessorSourceDigestV5
-    ||!Array.isArray(catalog.targetFiles)||catalog.targetFiles.length!==sourcePathsV4.length)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
+    ||!Array.isArray(catalog.targetFiles)||catalog.targetFiles.length!==sourcePathsV5.length-1)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
   const predecessorRelease=sourceCatalogV4(catalog.predecessorSourceIdentity);
   if(predecessorRelease.catalogSHA256!==predecessorCatalogSHA256V5)fail('ERV_HUMAN_SOURCE_CATALOG_DENIED');
   // Regenerate the one canonical wire representation from the verified V4
@@ -448,6 +449,7 @@ function sourceCatalogV5(current){
   const targetFiles=predecessorSourceIdentity.map(({path,sha256})=>({path,sha256:
     path==='src/pan527/origin-session-adapter.mjs'?voiceAdapterSHA256V5:
     path==='src/pan542/native-human-backend.mjs'?backendPin:sha256}));
+  targetFiles.push(voicePttV5);
   const expected={schemaVersion:'pansphaira.erv-human/source-compatibility-catalog/v5',transitionId:transitionIdV5,
     predecessorTransitionId:transitionIdV4,predecessorPrimary:predecessorPrimaryV5,predecessorSourceCatalogSHA256:predecessorCatalogSHA256V5,
     predecessorSourceIdentity,targetFiles};
