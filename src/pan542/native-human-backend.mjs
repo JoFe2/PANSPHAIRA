@@ -421,7 +421,7 @@ const transitionIdV5='PAN542_H02_RECEIVER_WITNESS_COMPATIBILITY_V5';
 const predecessorPrimaryV5={provenance:'GIT_ONLY_NOT_RELEASE',commit:'8e8f152decfeb0e865df2efc4e2041409bc42fbe',tree:'2a4068a4c83f595991845695b0d9c492315c0a4c'};
 const predecessorSourceDigestV5='4a5a0cfc19d44301be9cefaf5dc1f9f3b5cb46af679d72b97904af5865879dd5';
 const predecessorCatalogSHA256V5='0b96925c4824090777a55e11e492f38e37579f7b913a7674d591c2dc0750c9dc';
-const witnessAdapterSHA256V5='583f4b72faabdae6150354456f4784c1d1afb808e0305e0806e4490d753f4f41';
+const witnessAdapterSHA256V5='0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f';
 const compatibilityTableV5='pan542_source_compatibility_v5';
 const compatibilityDDLV5='CREATE TABLE pan542_source_compatibility_v5(id INTEGER PRIMARY KEY CHECK(id=1),record TEXT NOT NULL) STRICT';
 const compatibilityGuardsV5=[...['UPDATE','DELETE'].map(action=>({

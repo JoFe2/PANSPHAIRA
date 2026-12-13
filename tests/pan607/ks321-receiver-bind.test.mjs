@@ -44,3 +44,8 @@ test('original tab confirms one imported receipt for one current H02 session',as
   assert.throws(()=>handle.read(a),/SESSION_DENIED/);
  } finally {rmSync(root,{recursive:true,force:true});await x.close();}
 });
+
+test('Foreign confirmation closures and forged offers are never admitted to receive request headers',async()=>{
+ const {isSourceChannel,isSourceOffer}=await import('../../src/pan548/ks321-source-confirmation-v1.mjs');let called=false;const foreign=()=>{called=true;};
+ for(const val of [foreign,{get:foreign,describe:foreign,confirm:foreign}]){assert.equal(isSourceChannel(val,{},{},{}),false);assert.equal(isSourceOffer(val,{},{},{}),false);}assert.equal(called,false);
+});

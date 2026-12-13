@@ -9248,7 +9248,7 @@
         {
           "path": "src/pan527/origin-session-adapter.mjs",
           "role": "SOURCE",
-          "sha256": "583f4b72faabdae6150354456f4784c1d1afb808e0305e0806e4490d753f4f41"
+          "sha256": "0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f"
         },
         {
           "path": "scripts/run-pan527-origin-session-tests.mjs",
@@ -10231,7 +10231,7 @@
         {
           "path": "src/pan541/workspace-browser.mjs",
           "role": "SOURCE",
-          "sha256": "5e7f85a60034a41ef2a72966330e57dc9ea236dc45a4353ad1358fc68c34e26e"
+          "sha256": "928e38ee5270474b40f7f939792ad1a5052e848fc8bd31cf0098003dddf939f3"
         },
         {
           "path": "tests/pan541/browser-context-safety.test.mjs",
@@ -11238,7 +11238,7 @@
         {
           "path": "src/pan542/native-human-backend.mjs",
           "role": "SECURITY",
-          "sha256": "78f3df2bfdad613914af3aedc9753e4004f21dc3a16f19ed1493c99b1b288ff5"
+          "sha256": "cf60c46ce00d3185094538064a9199c9be222535efa541e66f15ede16c003578"
         },
         {
           "path": "src/pan542/source-compatibility-catalog-v1.json",
@@ -11253,7 +11253,7 @@
         {
           "path": "tests/pan542/native-human-backend.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3259d626c523507e89e9656c78d6bd43dde18dc4498231f99495ec9a3249f778"
+          "sha256": "053d535559ad1eb80647b761395db2881136ec9f7b1156fc728fbdcbd6256bec"
         },
         {
           "path": "tests/pan542/ks-price-variance-query.test.mjs",
@@ -11298,7 +11298,7 @@
         {
           "path": "src/pan542/source-compatibility-catalog-v5.json",
           "role": "SECURITY",
-          "sha256": "0a018f46a9579404b20e23ac7856705b3ea0c35b2efe4fe734efb52e4cf37094"
+          "sha256": "52e94361a215b194bcf329e87e20164bb08beb9df22af385b3afe3661245e29e"
         },
         {
           "path": "docs/architecture/erv-human-source-compatibility-v4.md",
@@ -11659,12 +11659,12 @@
         {
           "path": "src/pan548/ks321-receiver-owner-v1.mjs",
           "role": "SECURITY",
-          "sha256": "0821261045b852a12ce3959dc5569f1ea3eb5e813028923291c32f93941ba3ae"
+          "sha256": "7a65e3fc1e8f3f28d004d04eb657e09b4b6815b6d05b0c7edd095c7d30e5c7f2"
         },
         {
           "path": "src/pan548/ks321-source-confirmation-v1.mjs",
           "role": "SECURITY",
-          "sha256": "472998ea5eff46e0c19214ad8e0b3e930fd86545d7c5e1687f8930a9ecc5e3cb"
+          "sha256": "f7c0ab003bfa5cb633388bb95cf4f9d2ac4d4f41c4d3b0957e81f8ada73fec1f"
         },
         {
           "path": "src/pan548/native-readonly-event-projection-v1.mjs",
@@ -12007,7 +12007,7 @@
         {
           "path": "tests/pan607/ks321-receiver-bind.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1c099aaa8ce4742d87839df61aa7ab95ff3514f965d665ba0cd173d72e48e3c2"
+          "sha256": "78dddeea2441cd40cc392b190d3258164dd5bc8c3f00bae17abacb9df4de05a0"
         },
         {
           "path": "tests/pan607/ks321-local-preview.test.mjs",

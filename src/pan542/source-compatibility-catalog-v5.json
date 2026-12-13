@@ -69,11 +69,11 @@
   "targetFiles": [
     {
       "path": "src/pan542/native-human-backend.mjs",
-      "sha256": "78f3df2bfdad613914af3aedc9753e4004f21dc3a16f19ed1493c99b1b288ff5"
+      "sha256": "cf60c46ce00d3185094538064a9199c9be222535efa541e66f15ede16c003578"
     },
     {
       "path": "src/pan527/origin-session-adapter.mjs",
-      "sha256": "583f4b72faabdae6150354456f4784c1d1afb808e0305e0806e4490d753f4f41"
+      "sha256": "0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f"
     },
     {
       "path": "src/pan472/draft-profile.mjs",

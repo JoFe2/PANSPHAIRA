@@ -61,7 +61,7 @@ test('PAN542 static current closure admits exact reviewed H02 witness bytes thro
     assert.equal(createHash('sha256').update(blob.stdout).digest('hex'),row.sha256,'GENUINE_GIT_V4_CLOSURE:'+row.path);
   }
   for(const [i,row]of policy.targetFiles.entries())if(!['src/pan542/native-human-backend.mjs','src/pan527/origin-session-adapter.mjs'].includes(row.path))assert.deepEqual(row,policy.predecessorSourceIdentity[i]);
-  assert.equal(policy.targetFiles[1].sha256,'583f4b72faabdae6150354456f4784c1d1afb808e0305e0806e4490d753f4f41');
+  assert.equal(policy.targetFiles[1].sha256,'0f2f27e6a1467813051e6f67a963be333fc1b0ba9a0d7b5afb7d2584738ca62f');
 });
 // STATIC_SOURCE_BOUNDARY_END
 

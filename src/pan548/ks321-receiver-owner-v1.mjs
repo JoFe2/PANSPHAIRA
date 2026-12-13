@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 // Local composition only. The H02 host uses this owner's genuine sessions for
 // its requests. No method accepts an injected verifier, source callback or DTO.
 import {isProxy} from 'node:util/types';
@@ -27,6 +28,8 @@ function boundRead(inbox,source,eventId,receiver,witness){
  return Object.freeze({read:headers=>use('read',headers),metrics:headers=>use('metrics',headers)});
 }
 const invitations=new WeakMap();
+const labels=new WeakMap();
+export function receiptInvitationId(invitation){const get=labels.get(invitation);if(!get)throw Error('KS321_INVITATION_DENIED');return get();}
 export async function confirmKs321SourceInvitationV1(invitation,options,headers){
  const confirm=invitations.get(invitation);if(!confirm)throw Error('KS321_INVITATION_DENIED');
  return confirm(options,headers);
@@ -59,7 +62,8 @@ export function createKs321ReceiverOwnerV1(options){
  let slot;
  function invite(issued){
   const witness=sessions.attestReceiverSession({origin:options.origin,cookie:issued.cookieHeader,'x-pan527-csrf':issued.csrf});
-  const current=slot={witness};const invitation=Object.freeze(Object.create(null));
+  const current=slot={witness,id:randomUUID()};const invitation=Object.freeze(Object.create(null));
+  labels.set(invitation,()=>{if(slot!==current||!current.claim)throw Error('KS321_RECEIVER_NOT_READY');return current.id;});
   invitations.set(invitation,async(selection,source)=>{
    if(slot!==current||!current.claim)throw Error('KS321_RECEIVER_NOT_READY');
    const claim=current.claim;delete current.claim;current.binding=true;
@@ -71,7 +75,7 @@ export function createKs321ReceiverOwnerV1(options){
   if(!slot)throw Error('KS321_READ_DENIED');sessions.verifyReceiverSession(headers,slot.witness);
   if(slot.handle)return {status:200,value:slot.handle.metrics(headers)};
   if(!slot.claim&&!slot.binding)slot.claim=prepare(headers,slot.witness);
-  return {status:202,value:{status:'AWAITING_SOURCE_CONFIRMATION'}};
+  return {status:202,value:{status:'AWAITING_SOURCE_CONFIRMATION',invitationId:slot.id}};
  }
  return Object.freeze({sessions,prepare,bind,invite,readInvited});
 }
