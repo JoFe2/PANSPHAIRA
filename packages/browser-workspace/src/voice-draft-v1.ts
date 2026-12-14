@@ -7,7 +7,10 @@ export function mountVoiceDraftV1(host:HTMLElement,input:HTMLTextAreaElement,sig
  function release(){clearTimeout(timer);const end=finish;finish=null;end?.();stream?.getTracks().forEach(t=>t.stop());stream=null;if(ctx){void ctx.close().catch(()=>{});ctx=null;}}
  function render(){start.disabled=active||!current()||!consent.checked;stop.hidden=!finish;}
  function reset(){epoch++;active=false;release();consent.checked=false;note.textContent='';render();}
- consent.onchange=()=>{if(!consent.checked)reset();else render();};stop.onclick=()=>{finish?.();};
+ consent.onchange=()=>{if(!consent.checked)reset();else render();};stop.onclick=()=>{
+  if(!navigator.onLine){reset();note.textContent='Aufnahme offline beendet. Entwurf unverändert.';consent.focus();return;}
+  finish?.();
+ };
  input.addEventListener('input',reset,{signal});signal.addEventListener('abort',reset,{once:true});window.addEventListener('pagehide',reset,{signal});
  start.onclick=async()=>{if(active||!consent.checked||!current())return;const n=++epoch,original=input.value,live=()=>n===epoch&&!signal.aborted&&current()&&consent.checked&&input.value===original;
   active=true;render();let message='Aufnahme verworfen. Entwurf unverändert.';
