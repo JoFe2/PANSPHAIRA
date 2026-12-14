@@ -10706,7 +10706,7 @@
         {
           "path": "tests/pan550/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "0fd35334857ebcda4489c9a244ad157b9e313142d74418eeb923f25c8ee3090d"
+          "sha256": "3bc345f9acae288b4a36bdfafbc970b8b3133087f37a113fe29b294e394db87d"
         },
         {
           "path": "tests/pan550/browser-administration.test.mjs",
@@ -11604,7 +11604,7 @@
         {
           "path": "packages/browser-workspace/src/voice-draft-v1.ts",
           "role": "SOURCE",
-          "sha256": "51844d74e3156ad5400f58ffda70524634c583052dcfe4eb1861550d6e028162"
+          "sha256": "3eaa7e3ee147bca4afa06cb6dd8f229b79774e9fc9cfa62d12f44cb06332ed1f"
         },
         {
           "path": "src/pan548/native-voice-ptt.mjs",
@@ -12294,7 +12294,7 @@
         {
           "path": "tests/pan612/browser-rules-vertical.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "34607057713b2b32214d483e06860c22f777981b1a703de365fcaba1ea8e90d5"
+          "sha256": "9cfe6d473e123f496fd0486c7b81dfd6b315add6439d0dd1b54c2ac04ae7b418"
         },
         {
           "path": "tests/pan612/native-rules-vertical.test.mjs",

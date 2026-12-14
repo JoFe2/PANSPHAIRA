@@ -7,6 +7,38 @@ import {nativeViewBrowserFixture546} from '../pan546/browser-fixture.mjs';
 import {forward549} from '../pan549/browser-fixture.mjs';
 const panel='.workspace-context-projection',editor='[id="shell.module-view"]',rulesLabel='Beide Kurzaktionen im lokalen Kontext fixieren',hash=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(enabled=true){const f=await nativeViewBrowserFixture546({surfaces:true,rulesVertical:enabled,subjectId:'synthetic:erv-reviewer'});try{await f.page.goto(f.tls.origin+'/t/tenant-a/workspace');await f.page.locator(panel).waitFor();await f.page.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();await f.page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();return f;}catch(e){await f.close();throw e;}}
+test('612: Aufnahme im Rechnungsarbeitsplatz offline lokal beenden',async()=>{
+ const config={schemaVersion:'chimpmaera.voice/config/v1',enabled:true,retention:'EPHEMERAL',whisperBinary:'/disabled/stt',whisperModel:'/disabled/stt-model',ttsBinary:'/disabled/tts',ttsModel:'/disabled/tts-model',whisperBinaryDigest:'0'.repeat(64),whisperModelDigest:'0'.repeat(64),ttsBinaryDigest:'0'.repeat(64),ttsModelDigest:'0'.repeat(64),whisperAdapterRevision:'disabled',ttsAdapterRevision:'disabled',timeoutMs:1000,maxAudioBytes:320044,maxDurationMs:10000,maxTextBytes:1024,maxOutputBytes:4096,maxProcessOutputBytes:65536};
+ const f=await nativeViewBrowserFixture546({agentRuns:true,voicePtt:{config,authorize:(p,c)=>p.subjectId==='synthetic:erv-reader'&&c.moduleId==='pan.erv'}});
+ try{
+  const p=f.page;
+  await p.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+   const ac=new AudioContext(),osc=ac.createOscillator(),dest=ac.createMediaStreamDestination();osc.connect(dest);osc.start();await ac.resume();window.__captureTrack=dest.stream.getAudioTracks()[0];return dest.stream;
+  }});});
+  await p.goto(f.tls.origin+'/t/tenant-a/workspace');await p.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+  await p.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"]').waitFor({state:'attached'});
+  const draft=p.locator('#pan548-agent-intent'),consent=p.getByLabel('Diese Aufnahme lokal transkribieren'),stop=p.getByRole('button',{name:'Aufnahme beenden',exact:true});
+  await draft.fill('Entwurf behalten.');await consent.check();await p.getByRole('button',{name:'Aufnahme starten',exact:true}).click();await stop.waitFor();
+  assert.equal(await p.evaluate(()=>window.__captureTrack.readyState),'live');await f.context.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
+  await p.waitForTimeout(300); // allow several live Web Audio frames before stopping
+  const boundary=f.requests.length;await stop.focus();await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>window.__captureTrack.readyState==='ended');await p.waitForFunction(el=>!el.checked,await consent.elementHandle());
+  assert.deepEqual(f.requests.slice(boundary).filter(r=>r.path.endsWith('/context-selection/verify')||r.path.includes('/agent-run/')).map(r=>r.path),[],'offline stop must not attempt a request');
+  await p.getByText('Aufnahme offline beendet. Entwurf unverändert.',{exact:true}).waitFor();
+  assert.ok(await consent.evaluate(el=>el===document.activeElement));assert.equal(await consent.isChecked(),false);assert.equal(await draft.inputValue(),'Entwurf behalten.');
+  await f.context.setOffline(false);await p.waitForFunction(()=>navigator.onLine);await f.flushResponses();
+  assert.deepEqual(f.requests.slice(boundary).filter(r=>r.path.endsWith('/context-selection/verify')||r.path.includes('/agent-run/')),[]);
+  assert.deepEqual(f.requests.filter(r=>r.path.endsWith('/agent-run/voice')).map(r=>r.body.action),['begin']);
+  const controls=consent.locator('xpath=ancestor::fieldset[1]');
+  for(const [width,zoom] of [[1280,1],[390,1],[1280,2]]){
+   await p.setViewportSize({width,height:900});await p.evaluate(z=>{document.body.style.zoom=String(z);},zoom);
+   if(width===390)await p.getByRole('button',{name:'Assistent',exact:true}).click();
+   const box=await controls.boundingBox();assert.ok(box.width>0&&box.x>=0&&box.x+box.width<=width);
+   await controls.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+   await p.screenshot({path:join(process.env.PAN546_BROWSER_EVIDENCE,`pan612-offline-stop-${width}-${zoom}.png`)});
+  }
+ }finally{await f.close();}
+});
 async function actions(f){
  const popup=f.context.waitForEvent('page');await f.page.getByRole('button',{name:'Zweite Browserfläche öffnen',exact:true}).click();const target=await popup;target.setDefaultTimeout(10000);await target.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();const surfaceId=await target.locator('.workspace-surfaces').getAttribute('data-surface-id');
  await f.page.getByRole('button',{name:'Native Zielflächen lesen',exact:true}).click();await f.page.getByLabel('Zielfläche für Dokument',{exact:true}).selectOption(surfaceId);await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Zeige das ausgewählte Dokument rechts');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();
