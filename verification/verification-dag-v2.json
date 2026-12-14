@@ -10706,7 +10706,7 @@
         {
           "path": "tests/pan550/browser-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "0fd35334857ebcda4489c9a244ad157b9e313142d74418eeb923f25c8ee3090d"
+          "sha256": "3bc345f9acae288b4a36bdfafbc970b8b3133087f37a113fe29b294e394db87d"
         },
         {
           "path": "tests/pan550/browser-administration.test.mjs",
