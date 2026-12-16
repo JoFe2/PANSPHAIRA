@@ -5240,7 +5240,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "afaa283a96db37bf5ae29195365cdf97d23952afc64937b1325ef34fd53ae472"
+          "sha256": "e8dd28b44ec88f2de26cfd248b751a4f3f2835ccc61ad53a6f06ce7ba67c9dbc"
         },
         {
           "path": "tests/release-governance.test.mjs",
@@ -10386,7 +10386,7 @@
         {
           "path": "packages/browser-workspace/src/erv-human-v1.ts",
           "role": "SOURCE",
-          "sha256": "c7668a567a5a4727f04518dfb1c27baa01630884fecfe9808e415c564c1c0b28"
+          "sha256": "a76ffd9e283c92129253d5993a0123d761740076e7f788cd9bffea7838a375bf"
         },
         {
           "path": "src/pan546/native-data-catalog.mjs",
@@ -10501,12 +10501,12 @@
         {
           "path": "tests/pan546/browser-human.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "0c7cd1e960a0ea4c48b31e50d5ccc62936deba7af108d8cd3b8109873f8df016"
+          "sha256": "3d66c9dff1bb22f2954776587845f8d7b7bf006991f609d93ae53a47fd487dfb"
         },
         {
           "path": "tests/pan546/browser-human-combined.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3b58ad3c613f51320bb2f19069f2bc9513383c5983e0bd4c21cd63b44edf20dd"
+          "sha256": "17d41c8ce3a167f8f4167055beeaf2b6d27f503c90a32ab162fb5cf771d76563"
         },
         {
           "path": "tests/pan546/registration.test.mjs",
