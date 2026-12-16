@@ -5240,7 +5240,7 @@
         {
           "path": "tests/public-product-spelling.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "afaa283a96db37bf5ae29195365cdf97d23952afc64937b1325ef34fd53ae472"
+          "sha256": "e8dd28b44ec88f2de26cfd248b751a4f3f2835ccc61ad53a6f06ce7ba67c9dbc"
         },
         {
           "path": "tests/release-governance.test.mjs",
