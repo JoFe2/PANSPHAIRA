@@ -10416,7 +10416,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-invoice-navigation-v1.ts",
           "role": "SOURCE",
-          "sha256": "4e0d7a18a36968d7bf93da86b1513f4e8517f3a980ce0b251163ba7a34d965e9"
+          "sha256": "db0e979c71587cfee17524fc16c824e8253d3c5907ca3474f2a375757746950b"
         },
         {
           "path": "packages/browser-workspace/src/workspace-invoice-navigation-v1.css",
@@ -10771,7 +10771,7 @@
         {
           "path": "tests/pan562/browser-bootstrap.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c6930af53e50f85e9d2607a9018b33688ef764475955462eb3e6d0933dc41734"
+          "sha256": "5b0a3c192a7cf0f52f4d4bed532411754dc10c31b95bd400e10fcaab004162b0"
         },
         {
           "path": "tests/pan562/browser-process-fixture.mjs",
