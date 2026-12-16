@@ -69,7 +69,7 @@ export function enableWorkspaceBrowserV1(options) {
   if (Object.hasOwn(descriptors, "moduleViews")) {
     const value = options.moduleViews, fields = value && Object.getPrototypeOf(value) === Object.prototype ? Object.getOwnPropertyDescriptors(value) : null;
     if (fields?.schemaVersion?.value === "pansphaira.workspace-native-module-views/local-invoice-v1") {
-      if (Reflect.ownKeys(fields).length !== 1 || !fields.schemaVersion.enumerable || !isLocalInvoiceViewReaderV1(nativeReader) || options.contextSelection !== true || options.humanDecisions || options.invoiceNavigation || options.agentRuns || options.rulesVertical) throw new Error("WORKSPACE_MODULE_VIEWS_OWNER_DENIED");
+      if (Reflect.ownKeys(fields).length !== 1 || !fields.schemaVersion.enumerable || !isLocalInvoiceViewReaderV1(nativeReader) || options.contextSelection !== true || options.humanDecisions || options.agentRuns || options.rulesVertical) throw new Error("WORKSPACE_MODULE_VIEWS_OWNER_DENIED");
       invoiceOnly = true;
     } else if (!fields || Reflect.ownKeys(fields).length !== 2 || ["schemaVersion", "humanRoot"].some(k => !Object.hasOwn(fields, k)) || Object.values(fields).some(d => !d.enumerable || !("value" in d)) || value.schemaVersion !== "pansphaira.workspace-native-module-views/owner-v1" || typeof value.humanRoot !== "string" || options.contextSelection !== true) throw new Error("WORKSPACE_MODULE_VIEWS_OWNER_DENIED");
   }

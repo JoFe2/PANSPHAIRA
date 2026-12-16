@@ -28,6 +28,8 @@ test('605 demo invoice needs a private matching binding and the actual authentic
    const boot=await f.request(workspace+'/context-selection/tab',headers,'POST',{});assert.equal(boot.status,200);
    const {tabProof,snapshot:{context:c}}=JSON.parse(boot.body),tabId=c.binding.tabId;
    const tab={...headers,'x-pan548-tab':tabProof,'x-pan548-tab-id':tabId};
+   const search=await f.request(workspace+'/invoice-navigation/search',tab,'POST',{schemaVersion:'pansphaira.workspace-invoice-search/v1',context:{schemaVersion:'pansphaira.workspace-context/verify/v1',tabId,contextHandle:c.contextHandle},query:native.invoiceId});
+   assert.equal(search.status,allowed?200:403);if(allowed)assert.deepEqual(JSON.parse(search.body).candidates.map(x=>x.objectId),[native.invoiceId]);else assert.ok(!search.body.includes(native.invoiceId));
    const claim=await f.request(workspace+'/context-selection',tab,'POST',{schemaVersion:'pansphaira.workspace-context/claim/v1',tabId,moduleId:'pan.erv',viewId:'pan.erv.view',primaryObjectId:native.invoiceId,selection:null,expected:{...c.revisions,domainRevision:native.revision,epoch:c.binding.epoch}});
    assert.equal(claim.status,allowed?200:403);
    if(!allowed)assert.equal(JSON.parse(claim.body).error,'HOSTED_ROLE_DENIED');

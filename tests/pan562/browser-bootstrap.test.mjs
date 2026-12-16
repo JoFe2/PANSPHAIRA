@@ -849,6 +849,28 @@ test('595 regular confirmed invoice and reversible personal card share the same 
    verified:checked.independentlyChecked.map(p=>({task:p.taskId,kind:p.kind})),displayAccepts:count(),executions:requests('invocations/execute'),profile,geometry
   },null,2)+'\n');
  },{width:390,height:844}));
+test('540 regular setup opens the selected bound native invoice through the search owner',async()=>{
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');let expected;
+ const f=await processBrowserFixture562({async prepareInstance(options){const demo=await prepareDemoInvoice562(options);expected=demo.native;writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});}});
+ try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await p.locator('[data-backend="configuration"]').waitFor();
+  const search=p.getByRole('searchbox',{name:'Native Vorgangs-ID suchen',exact:true});await search.fill(expected.invoiceId);await p.getByRole('button',{name:'Native Rechnungen suchen',exact:true}).click();
+  const response=op=>p.waitForResponse(r=>r.url().endsWith('/workspace/invoice-navigation/'+op)&&r.request().method()==='POST');
+  const [read,ack]=await Promise.all([response('read'),response('ack'),p.locator('.invoice-navigation-candidates').getByRole('button',{name:new RegExp(expected.invoiceId)}).click()]);
+  assert.equal(read.status(),200);assert.equal(ack.status(),200);const receipt=await read.json(),acknowledged=await ack.json();assert.deepEqual(receipt.invoice,expected);assert.equal(acknowledged.requestHandle,receipt.requestHandle);
+  await p.locator('[id="shell.invoice-navigation"][data-state="BROWSER_RENDERED_AND_ACK_REPORTED"]').waitFor();assert.match(await p.locator('[id="shell.main"]').innerText(),new RegExp(expected.invoiceId));
+  const details=p.locator('[id="workspace.module-editor-details"]');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();
+  const editor=p.locator('[id="shell.module-view"]'),button=name=>editor.getByRole('button',{name,exact:true});await button('View bearbeiten').click();await p.locator('#pan546-instance-size').selectOption('compact');
+  const received=(op,method)=>p.waitForResponse(r=>r.url().endsWith('/workspace/module-view'+op)&&r.request().method()===method);
+  const [preview]=await Promise.all([received('/preview','POST'),button('Vorher/Nachher prüfen').click()]);const proposed=await preview.json();assert.equal(proposed.persistenceProduced,false);
+  const [written,fresh]=await Promise.all([received('/confirm','POST'),received('','GET'),button('Genau diese persönliche View bestätigen und speichern').click()]);assert.equal(written.status(),200);const saved=await fresh.json();assert.equal(saved.revision,1);assert.equal(saved.confirmedCandidateDigest,proposed.candidateDigest);assert.equal(saved.viewDigest,proposed.afterDigest);assert.equal(saved.independentNativeRead,true);
+  const other='AP-PAN516-PARTIAL-01';assert.notEqual(expected.invoiceId,other);await search.fill(other);await p.getByRole('button',{name:'Native Rechnungen suchen',exact:true}).click();
+  const [next,nextAck]=await Promise.all([response('read'),response('ack'),p.locator('.invoice-navigation-candidates').getByRole('button',{name:new RegExp(other)}).click()]);const invoice=(await next.json()).invoice,render=(await nextAck.json()).rendered;
+  assert.equal(invoice.invoiceId,other);assert.equal(render.objectId,other);assert.equal(render.dataRevision,invoice.revision);const main=p.locator('[id="shell.main"]');await main.getByRole('heading',{name:'Eingangsrechnungsprüfung',exact:true}).waitFor();await main.locator('.erv-workspace-subtitle:visible').getByText('Aktuelle Eingangsrechnung · '+other,{exact:true}).waitFor();
+  const back=p.getByRole('button',{name:'Zurück zur persönlichen Rechnungsansicht',exact:true});await back.waitFor({state:'visible'});
+  const [backRead,backAck,view]=await Promise.all([response('read'),response('ack'),received('','GET'),back.click()]);assert.deepEqual((await backRead.json()).invoice,expected);assert.equal((await backAck.json()).rendered.objectId,expected.invoiceId);const restored=await view.json();assert.equal(restored.viewDigest,saved.viewDigest);assert.equal(restored.revision,saved.revision);await main.locator('.erv-workspace-subtitle:visible').getByText('Aktuelle Eingangsrechnung · '+expected.invoiceId,{exact:true}).waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/module-view/confirm')).length,1);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
 test('605 regular owner pairs one explicitly bound demo invoice, renders only approved fields and revokes access',async()=>{
  const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
  let native;
