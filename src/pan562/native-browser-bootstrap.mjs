@@ -33,7 +33,7 @@ function localInvoice(instanceRoot,identity,subjectId){
     map.instanceId!==instanceId||map.generation!==generation||subjectId!=='owner:local-demo'||
     map.subjectId!==subjectId||!identity.effectiveRights.includes('demo.status.read')||
     typeof map.bindingDigest!=='string'||!/^[a-f0-9]{64}$/.test(map.bindingDigest))throw Error('BROWSER_BOOTSTRAP_ERV_OWNER_DENIED');
- return createLocalInvoiceViewSourceV1({tenantId,root:root(join(instanceRoot,'pan472-owned-v1'))},map.bindingDigest);
+ return {...createLocalInvoiceViewSourceV1({tenantId,root:root(join(instanceRoot,'pan472-owned-v1'))},map.bindingDigest),invoiceNavigation:true};
 }
 function localStock(instanceRoot,identity,sessions){
  const config=join(instanceRoot,'workspace-stock-owner-v1.json');

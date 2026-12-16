@@ -88,14 +88,14 @@ function nativeReader(options, localOwnerOnly) {
         executionAuthorityGranted: false, bookingAuthorityGranted: false, paymentOrderAuthorized: false,
       });
     },
-    search(request) {
+    search(request, principal) {
       exact(request, ["tenantId", "query"], "ERV_SEARCH_REQUEST_DENIED");
       if (request.tenantId !== tenantId) throw new Error("ERV_TENANT_BINDING_DENIED");
       if (typeof request.query !== "string" || !/^[A-Z0-9][A-Z0-9-]{0,63}$/.test(request.query)) throw new Error("ERV_SEARCH_QUERY_DENIED");
       // Enumerate only the existing code-owned authorized native invoice IDs,
       // on the SAME reader/leading state. Search introduces no SQL/filter/URL,
       // source-right, supplier metadata, second database or fabricated result.
-      const invoices = [...invoiceIds].map(objectId => reader.read({ tenantId, objectId, expectedRevision: null }));
+      const invoices = [...invoiceIds].map(objectId => reader.read({ tenantId, objectId, expectedRevision: null }, principal));
       if (new Set(invoices.map(value => value.revision)).size !== 1) throw new Error("ERV_OBJECT_REVISION_STALE");
       return Object.freeze(invoices.filter(value => value.invoiceId.includes(request.query)));
     },
