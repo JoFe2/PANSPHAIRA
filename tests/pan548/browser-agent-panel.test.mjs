@@ -485,6 +485,23 @@ test('DUI09 internal connected browser native565 dynamic selection -> exact unch
   await preview(f);assert.equal(f.readPersisted().revision,0);await connectedCapture(f,'desktop-native-owner-separate546-before-after');
   const size=v=>v.instances.find(i=>i.instanceId==='invoice-value').size;
   const original=f.readPersisted();assert.equal(size(original.view),'regular');
+  const editor=f.page.locator(view),card=editor.locator('[data-instance="invoice-value"]'),save=editor.getByRole('button',{name:'Genau diese persönliche View bestätigen und speichern',exact:true});
+  async function compareCards(oldSize,newSize,revision){
+   const toggle=editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true});
+   assert.equal(await toggle.count(),1,'Die beiden Stände müssen auf der tatsächlichen Rechnungskarte vergleichbar sein');
+   assert.match(await editor.locator('.module-view-before-after').innerText(),/Rechnungswert[^\n]*Kartengröße: (Kompakt|Normal)/);
+   const height=()=>card.evaluate(e=>e.getBoundingClientRect().height);
+   const previewHeight=await height();assert.ok(previewHeight>0);await toggle.scrollIntoViewIfNeeded();
+   await f.page.screenshot({path:join(evidence(),`personal-card-compare-${revision}-after.png`)});
+   assert.equal(await card.getAttribute('data-size'),newSize);await toggle.focus();await f.page.keyboard.press('Enter');
+   assert.equal(await card.getAttribute('data-size'),oldSize);assert.equal(await save.isDisabled(),true);
+   const savedHeight=await height();assert.ok(oldSize==='regular'?savedHeight>previewHeight:savedHeight<previewHeight);
+   await f.page.screenshot({path:join(evidence(),`personal-card-compare-${revision}-before.png`)});
+   assert.equal(f.readPersisted().revision,revision);await f.page.keyboard.press('Enter');
+   assert.equal(await card.getAttribute('data-size'),newSize);assert.equal(await save.isEnabled(),true);
+   assert.equal(f.readPersisted().revision,revision);
+  }
+  await compareCards('regular','compact',0);
   await confirm(f);assert.equal(f.readPersisted().revision,1);assert.equal(f.business(),before);
   const readView=()=>f.page.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/module-view'&&r.request().method()==='GET'&&r.status()===200);
   const [savedResponse]=await Promise.all([readView(),f.page.reload()]);const saved=await savedResponse.json();
@@ -493,8 +510,21 @@ test('DUI09 internal connected browser native565 dynamic selection -> exact unch
   await showCurrentViewDetailsUI(f.page);await f.page.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await f.flushResponses();
   const undo=f.responses.filter(r=>r.path.endsWith('/module-view/undo-preview')&&r.status===200).at(-1).value;
   assert.deepEqual([undo.kind,undo.expectedRevision,undo.beforeDigest,undo.afterDigest,undo.persistenceProduced,f.readPersisted().revision],['UNDO',1,saved.viewDigest,original.viewDigest,false,1]);
+  await f.page.setViewportSize({width:390,height:844});await f.page.locator('[id="workspace.mode-task"]').click();
+  await compareCards('compact','regular',1);await f.page.setViewportSize({width:1280,height:900});
+  assert.equal(await editor.getByRole('button',{name:'View bearbeiten',exact:true}).isDisabled(),true,'An undo preview is not an editable draft');
+  const undoButton=editor.getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true});
+  await editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true}).click();
+  await f.context.setOffline(true);await undoButton.click();await f.page.locator(view+'[data-state="UNDO_PREVIEW_DENIED"]').waitFor();
+  await f.context.setOffline(false);assert.equal(await save.isVisible(),false);assert.equal(f.readPersisted().revision,1);
+  await undoButton.click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();
+  await editor.getByRole('button',{name:'Neu lesen — Entwurf behalten',exact:true}).click();await f.page.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  assert.equal(await save.isVisible(),false);assert.equal(await card.getAttribute('data-size'),'compact');
+  await undoButton.click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await f.flushResponses();
+  const finalUndo=f.responses.filter(r=>r.path.endsWith('/module-view/undo-preview')&&r.status===200).at(-1).value;
+  assert.equal(finalUndo.afterDigest,original.viewDigest);
   const [restoredResponse]=await Promise.all([readView(),confirm(f)]);const restored=await restoredResponse.json();
-  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored.view),restored.viewDigest,restored.confirmedCandidateDigest],[true,2,'regular',original.viewDigest,undo.candidateDigest]);
+  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored.view),restored.viewDigest,restored.confirmedCandidateDigest],[true,2,'regular',original.viewDigest,finalUndo.candidateDigest]);
   writeFileSync(join(evidence(),'k1-reload-before-undo.json'),JSON.stringify({runId:fresh.runId,saved:{revision:saved.revision,size:size(saved.view),digest:saved.viewDigest},undo:{expectedRevision:undo.expectedRevision,wrote:undo.persistenceProduced},restored:{revision:restored.revision,size:size(restored.view),digest:restored.viewDigest},originalDigest:original.viewDigest},null,2));
   await f.page.locator(view+'[data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"]').waitFor();assert.equal(f.readPersisted().revision,2);
   await f.page.reload();await showCurrentContextDetailsUI(f.page);await f.page.locator('[id="shell.context-selection"][data-module="pan.erv"][data-state="CURRENT_CONTEXT"]').waitFor();await state(f,'RESULT_READY');
@@ -3066,7 +3096,8 @@ test('PUI07 RUN109 actual connected synthetic secret rotation deactivates depend
   await f.page.locator(view+'[data-state=\"CURRENT_NATIVE_VIEW\"]').waitFor();await f.flushResponses();
   assert.equal(await f.page.locator(view).getAttribute('data-revision'),'1','PAN548_RUN114 the explicit re-read did not surface the winner revision');
   assert.equal(await f.page.locator(view).getAttribute('data-editing'),'true','PAN548_RUN114 the explicit re-read silently dropped the local draft');
-  await f.page.locator(view).getByRole('button',{name:'Vorschau abbrechen — nichts speichern',exact:true}).click();
+  assert.equal(await conflictConfirmV114.isVisible(),false,'The refreshed draft must no longer expose the obsolete preview');
+  await f.page.locator(view).getByRole('button',{name:'Entwurf verwerfen',exact:true}).click();
   await f.page.locator(view+'[data-state=\"LOCAL_DRAFT_DISCARDED\"]').waitFor();
   assert.equal(await f.page.locator(view+' [data-instance=\"invoice-value\"]').getAttribute('data-size'),'compact','PAN548_RUN114 after draft discard the first tab does not render the persisted winner');
   // The late proposal is honestly inactionable forever: the panel re-fences it against the CURRENT frame (expectedRevision 0 vs frame revision 1), so the SAME unsaved proposal never gets a second preview or resave on this mount.
