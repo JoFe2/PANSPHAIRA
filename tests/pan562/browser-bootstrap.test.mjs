@@ -822,7 +822,8 @@ test('595 regular confirmed invoice and reversible personal card share the same 
    assert.equal(await invoice.getAttribute('data-size'),size);assert.equal(requests('module-view/confirm'),revision);
    profile.push({kind:receipt.kind,revision:fresh.revision,digest:fresh.viewDigest,size:await invoice.getAttribute('data-size')});
   }
-  await save(result.preview,1,'compact');
+  const compare=async(saved,proposed)=>{await editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true}).click();assert.equal(await invoice.getAttribute('data-size'),saved);assert.ok(await editor.getByRole('button',{name:confirm,exact:true}).isDisabled());await editor.getByRole('button',{name:'Zur Vorschau wechseln',exact:true}).click();assert.equal(await invoice.getAttribute('data-size'),proposed);};
+  await compare('regular','compact');await save(result.preview,1,'compact');
   assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
   assert.match(await invocations.innerText(),/Vorschau beendet/);
   assert.doesNotMatch(await invocations.innerText(),/Kartenvorschau tatsächlich gerendert/);
@@ -833,7 +834,16 @@ test('595 regular confirmed invoice and reversible personal card share the same 
   const [undo]=await Promise.all([received('module-view/undo-preview'),press('Letzten gespeicherten Viewstand zurückholen')]);
   const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,result.preview.beforeDigest);
   await a.locator('[id="shell.module-view"][data-state="PREVIEW_ONLY"]').waitFor();assert.equal(requests('module-view/confirm'),1);
-  await save(previous,2,'regular');assert.equal(await editor.getAttribute('data-effect-phase'),'RESTORED');
+  await compare('compact','regular');
+  // Withhold the recipient's revoke before it reaches the owner. Its displayed
+  // document must disappear now, independently of the sender's pending undo.
+  let entered,release;const held=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  await target.route('**/workspace/surfaces/revoke',async route=>{entered();await gate;await route.continue();},{times:1});
+  const revoke=target.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/revoke'));
+  try{await target.getByRole('button',{name:'Diese Fläche widerrufen',exact:true}).click();await held;assert.equal(await target.locator('[data-readable-native="DOCUMENT"],.surface-content').count(),0);assert.equal(await target.locator('[id="shell.main"]').getAttribute('data-surface-object-id'),null);await save(previous,2,'regular');}finally{release();}
+  assert.equal((await revoke).status(),200);await target.locator('.workspace-surfaces[data-state="SURFACE_REVOKED"]').waitFor();
+  const [history]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);const former=await history.json();assert.deepEqual(former.originalCommand,original);assert.deepEqual(former.render,display.render);assert.equal(await target.locator('[data-readable-native="DOCUMENT"]').count(),0);
+  assert.equal(await editor.getAttribute('data-effect-phase'),'RESTORED');
   assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
   await measureCard('undo');
   for(const {width,zoom,before,preview,undo} of geometry){
