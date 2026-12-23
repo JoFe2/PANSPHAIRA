@@ -1,6 +1,6 @@
 # PAN518 (P04) — Ausgangsrechnung / Gutschrift (lokaler, synthetischer Umfang)
 
-Status: lokal implementiert und getestet. Keine Freigabe, kein Release,
+Status: lokal implementiert und getestet. Kein Versand,
 keine Rechts-/XRechnung-Konformitätsaussage, keine produktive Buchung.
 
 ## Produktpfad
@@ -27,60 +27,56 @@ keine Rechts-/XRechnung-Konformitätsaussage, keine produktive Buchung.
   Positions-ID, Rechnungs-Digest]` und dürfen die Originalmenge nicht
   überschreiten.
 
-## XRechnung-Bundle (AC3, offen extern)
+## XRechnung 3.0 – lokale Ausführung
 
-- Das Bundle pinnt exakt `XRECHNUNG-3.0` sowie Validator-ID/Version/Digest
-  (`PAN518_PINNED_VALIDATOR`) und Laufzeit-Digest
-  (`PAN518_PINNED_RUNTIME_DIGEST`) — exakte Gleichheit, nicht nur
-  Feldform und Selbstkonsistenz. Ein selbst-digested Bundle mit fremdem
-  Validator (`attacker:fake`/`9.9.9`/fremder Digest) oder fremder Runtime
-  wird mit `PAN518_VALIDATOR_PIN_MISMATCH_DENIED` bzw.
-  `PAN518_RUNTIME_PIN_MISMATCH_DENIED` abgelehnt, auch in der
-  Initialisierung. Steuerkonfiguration (mit eigenem Digest) und
-  Bundle-Digest werden weiterhin neu berechnet; ein anderes Profil
-  (z. B. 2.0) wird abgelehnt. Diese Pins sind lokale synthetische
-  Test-Pins, keine offizielle XRechnung-Freigabe.
-- Die aktuelle offizielle Freigabe konnte nicht gegen die
-  Herausgeberquelle geprüft werden: Netzwerk ist in dieser Umgebung
-  untersagt und kein XRechnung-Validator ist lokal installiert.
-  `recordPan518ValidatorConfirmation` akzeptiert daher nur eine an das
-  Bundle gebundene externe PASS-Bestätigung; sie wird jetzt in der
-  immutable Tabelle `pan518_validator` (Lease + Transaktion, wie das
-  Archiv) persistiert und über `readPan518Outgoing` mit
-  `validatorStatus=VALIDATED_LOCAL_EVIDENCE` und
-  `validatorConfirmations` zurückgelesen. Gleiche Wiederholung wird
-  `RECONCILED_NO_DUPLICATE` zurückgegeben, eine abweichende zweite
-  Bestätigung für denselben Beleg abgelehnt. Die Rückgabe behauptet
-  `externalValidatorConfirmed:false` (nur `localEvidenceConfirmed:true`).
-  Das ersetzt keine Validator-Ausführung und keine Freigabe.
-- Das generierte UBL-XML trägt jetzt `AccountingSupplierParty` /
-  `AccountingCustomerParty` (nur Identifikatoren aus dem gepinnten
-  Common-Trade-Vertrag, keine erfundenen Namen/Adressen/Steuernummern),
-  `TaxTotal`/`TaxSubtotal`, `PaymentMeans`, `Delivery` und für
-  Gutschriften `CreditNoteLine`/`CreditedQuantity`. Die strukturelle
-  Prüfung vergleicht bei vorhandener Dokumentvorlage zusätzlich die
-  Beträge und den Steuersatz im XML mit den nachgerechneten Werten.
-  Das ist eine strukturelle Vorprüfung, keine
-  Konformitätsbescheinigung. Externe Ressourcenauflösung wird darüber
-  hinaus abgelehnt: `schemaLocation` / `noNamespaceSchemaLocation`
-  (Attribut oder Element, jedes Präfix), `import`/`include`-Elemente,
-  `xml:base` und jedes `href`, das kein reiner Fragment-Bezug ist
-  (inkl. Stylesheet-PIs, XInclude, protokollrelativen und `ftp:`/`file:`-
-  URIs) — auch nach Neu-Digestung. `xmlns`-URIs sind bloße Bezeichner
-  und bleiben erlaubt; ein Fragment-`href="#…"` wird nicht als extern
-  gewertet.
+Für einen neuen synthetischen Handelsbestand ist KoSIT die Vorgabe. Alte
+Testbestände mit explizitem synthetischem Bundle bleiben getrennt. Das
+Kommando verweigert diese Bestände. Keine Migration bereits erstellter Belege.
+
+Voraussetzungen: Node gemäß Projekt, Abhängigkeiten installiert, TypeScript
+gebaut, Linux x64, `/usr/bin/unzip` und `/usr/bin/python3`. `PAN518_KOSIT_HOME`
+bezeichnet ein vertrauenswürdiges lokales Werkzeugverzeichnis. Darin:
+
+- `bundle.zip`: KoSIT XRechnung 3.0.2 vom 31.08.2026
+  (SHA-256 `5f5426741a03e0b9abc7de83acd97309c09498241d132fc035f9c830be7203de`).
+  Genutzt werden die separat geprüften Originalbytes des Standalone-Validators
+  1.6.3 und der zugehörigen Konfiguration, nicht ein vorliegendes PASS.
+- `runtime/usr/lib/jvm/java-21-openjdk-amd64`: funktionsfähige Ubuntu
+  OpenJDK-Installation 21.0.13+2 mit Konfiguration. Der Code prüft die
+  SHA-256-Werte von Java-Launcher, VM und Modulen. Andere Builds werden abgewiesen.
+
+`ROOT` bezeichnet den bereits eingerichteten lokalen COMMON-TRADE-01-Bestand
+mit bestätigtem Versand SH-01. `ARCHIV` ist ein eigenes beschreibbares
+Verzeichnis. Die Initialisierung erfolgt einmal. Beispiel im Projektverzeichnis:
+
+```sh
+beleg=src/pan518/outgoing-invoice.mjs
+node "$beleg" init "$ROOT"
+node "$beleg" invoice "$ROOT" SH-01 8 2026-07-01
+node "$beleg" credit "$ROOT" RE-2026-0001 1 2026-07-05 Testkorrektur
+node "$beleg" list "$ROOT"
+# KEY = businessKey des gewünschten Belegs aus der Ausgabe
+node "$beleg" archive "$ROOT" "$KEY" "$ARCHIV"
+```
+
+KoSIT prüft die erzeugten Originalbytes vor dem Speichern. Der Bericht muss
+zum SHA-256 und zum Invoice- oder CreditNote-Szenario passen. Ohne Annahme
+kein neuer Beleg. Prüfstatus `VALIDATED_KOSIT` und Archivstatus sind getrennt.
+UBL 381 enthält positive Beträge; intern bleibt die Gutschrift negativ.
+Testadressen, Zahlungsart und Steuerdaten gelten nur für das synthetische
+Beispiel. Der Versandzeitpunkt ist kein nachgewiesenes Lieferdatum.
 
 ## Archiv (AC4)
 
-- Ein Archiv-Acknowledgement allein genügt nicht. `confirmPan518Archive`
-  liest die Originalbytes über die übergebene `retrieve`-Funktion
-  zurück und vergleicht sie mit Acknowledgement-Hash und
-  Beleg-XML-Hash, bevor die Bestätigung persistiert wird.
+- `archivePan518Original` schreibt das validierte Original einmalig unter
+  seinem SHA-256 und liest es vor der Bestätigung aus der Datei zurück.
+  Ein vom Aufrufer gelieferter Lese-Callback ist für KoSIT-Belege gesperrt.
+  Altbestände erlauben keine neuen Rechnungen oder Gutschriften.
 
 ## Tests
 
 - `TMPDIR="$(mktemp -d)" npm run pan518:test`
-  (9 Tests: AC1–AC4, Negativfälle fehlende Leistungsbasis,
+  (10 Tests: AC1–AC4, Negativfälle fehlende Leistungsbasis,
   Überfakturierung, doppelte Gutschrift, externe XML-Ressourcen
   (schemaLocation/noNamespaceSchemaLocation, import/include, xml:base,
   Stylesheet-/XInclude-/protokollrelative/`ftp:`/`file:`-href),
@@ -89,10 +85,7 @@ keine Rechts-/XRechnung-Konformitätsaussage, keine produktive Buchung.
   re-digested Bundle-Fälschungen mit fremdem Validator/Runtime-Pin.)
 - Regression: `TMPDIR="$(mktemp -d)" node --test tests/pan517/*.test.mjs` (17 Tests).
 
-## Offene externe Pflichten (separat, nicht vorgetäuscht)
-
-1. Offizielle XRechnung-3.0-Freigabe gegen die Herausgeberquelle prüfen
-   und einen realen, gepinnten Validator ausführen.
-2. Echtes Archivziel und steuerliche Fallkonfiguration bestätigen.
-3. Unabhängiger Review, CI, Merge, Release und anonymer Readback des
-   exakten Commits — außerhalb dieser lokalen Arbeit.
+Mit gesetztem `PAN518_KOSIT_HOME` führt die Testsuite zusätzlich die echte
+Validierung für beide Belegarten und den lokalen Archiv-Rücklesetest aus.
+Ohne diese Variable sind nur die synthetischen Regressionstests aktiv.
+Ein externes Archiv und produktive Steuerkonfiguration sind nicht angebunden.

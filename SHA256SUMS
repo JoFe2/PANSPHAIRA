@@ -434,7 +434,7 @@ faad3bc18f6ec941597278f022f4d2abbdd952805231e9bfcc9ba87e3365c309  ./docs/archite
 539f7e832f2c67ba0abb54273c491186df97004b8b463d9977999e74e91b2264  ./docs/architecture/pan515-native-trade-state-v1.md
 2c8b0840b7b8160047723628cc1049c261b647a19d09c9289f7256160d2fd892  ./docs/architecture/pan516-native-procurement-v1.md
 b7e5a2dcedd4dc42049e779dde72dd31d66b9ea90ebee119530ad5483e2021b9  ./docs/architecture/pan517-native-fulfilment-v1.md
-913677b89106c4a359833cf7acab90977e57b0d1ab117abdd331aff6e4eab1d4  ./docs/architecture/pan518-outgoing-invoice-v1.md
+02aae2565e82dd169e59e85a909b4422d71ef33a17410a720a83ad811276863b  ./docs/architecture/pan518-outgoing-invoice-v1.md
 d7a894e85e3425c57f579d53a0cb852845ca3e2476afb2e1c84c09b261d94b78  ./docs/architecture/pan520-native-projections-v1.md
 7654a644b11983e073785bb9fbf5bbaff2e76709868408992a77a27fe613859d  ./docs/architecture/pan521-connected-native-stage-v1.md
 2a4f267246f12ee9a1022d6c369dda0d730bca1560dea211803305f8a9e19011  ./docs/architecture/pan522-material-plan-v1.md
@@ -1490,7 +1490,7 @@ d6290fa2b19c68598bb70f8429a9c41547a04197b04663946843942a61546cd2  ./src/pan473/w
 dd5d004b5d4be2068223f1629313f352620018e1d97f5e3def18f87b65e9cbbf  ./src/pan515/trade-state.mjs
 3f37aaab3489c62151746ae72cb5018e91e09f89f6324f76b66fc1ed90611f96  ./src/pan517/delivery-milestones.mjs
 45720400d7a959b57dec496263046d9a69a1da62eaaedbe83e653d04701a4648  ./src/pan517/fulfilment-state.mjs
-a645734e2d12688a70f9090a8cc72536537e240ee9e70d0f9e2a858cd3b28a59  ./src/pan518/outgoing-invoice.mjs
+4b237571b0a35f0413b2bb0e50fc3fd258a7e86747779877507164c3e6b588f6  ./src/pan518/outgoing-invoice.mjs
 35cad57ebe2160be4111898ebfbec98cbf625892593c9164ddf2b83e05a84556  ./src/pan519/contract-transport.mjs
 97df641a9d918d462ea96540d7d8edf05d98e7b19ea44d339bddd982e7af2711  ./src/pan519/finance-handoff.mjs
 229de4c8fa1e2f6938cae56f8fdf5fb8046af30963a5e1b9ef3e9a855d589146  ./src/pan520/native-projection.mjs
@@ -2389,7 +2389,7 @@ a23c7cc9612960f02661870b2a8fdee4598fc350139e4d2dc369a5c61fa5499b  ./tests/pan515
 e46c7bd6de659d579c25b6f92e1e2c51027d24b4ddcc1f7bc42d87e353a76d52  ./tests/pan517/calendar-integrity.test.mjs
 e02dcb3e8c89737e48c96193d2ecfb28237c3442f5ef4f4dee8d61587b2b167a  ./tests/pan517/native-fulfilment.test.mjs
 509ed849f2aed2181fc8f29c61a70f8aa8bfeefc50c0f894443d58bd6c3b7df9  ./tests/pan517/registration.test.mjs
-3ebd461c4768e756a43c0c0b2002b708d4181a8d65c599c5fe1ac4658dad026e  ./tests/pan518/outgoing-invoice.test.mjs
+c1ecbdb8fd3bf96348851948bdb9b1d173ebb2987c2d6eb720fc02f1086c8ae8  ./tests/pan518/outgoing-invoice.test.mjs
 58daf7aac3d592e8596a44f82bb560a78f7aa5ec25d151490d189a0bc791f29e  ./tests/pan519/contract-transport.test.mjs
 5c724d95a74576f8c898fc882eac2b1530607bb3ed28cc585bca12924be9030b  ./tests/pan519/finance-negatives.test.mjs
 4e6c3c1b9779600d0431a20665752c8141afdfeb9a7f08a0e7dda4c3857ce905  ./tests/pan519/native-finance.test.mjs
@@ -2954,5 +2954,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-cc4d1449c7ad07eb98b9fc884175cb1949b2192699b2b6a0562a3c97044fa62e  ./verification/verification-dag-v2.json
+ae0a43b6a818d0b1b58a01d3d77496338c1ecf1c6dfa919e71d730d12fbb39fb  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
