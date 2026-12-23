@@ -100,7 +100,7 @@ test("PAN464 retains native ownership and its mandatory separate exact-head Dock
 test("LIFE-06 adds only a bounded owner and separately required native module-use gate", () => {
   const manifest = graph();
   const nodes = manifest.nodes.filter(({ id }) => id === "pan466-qualified-module-generations-v1");
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(nodes.length, 1);
   const node = nodes[0]!;
   assert.deepEqual(node.dependsOn, ["pan468-impact-selection-v1", "pan464-retained-pair-v1"]);
@@ -176,7 +176,7 @@ test("#377 current-head Docker E2E is a focused repository-integrity obligation"
   const manifest = graph();
   const node = manifest.nodes.find(({ id }) => id === "repository-integrity");
   assert.ok(node);
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts: Record<string, string>;
   };
@@ -211,7 +211,7 @@ test("PAN-EVO-03 registers one finite repository-only evidence owner without iso
   const nodes=manifest.nodes.filter(({id})=>id==="pan454-journey-mediation-evidence-v1");
   assert.equal(nodes.length,1);
   const node=nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(node.globalInvalidation,false);
   assert.deepEqual(node.dependsOn,["pan442-bound-task-handles-v1"]);
   assert.deepEqual(node.ownedTests,["npm run pan454:test"]);
@@ -247,7 +247,7 @@ test("PAN-EVO-05 registers exactly one bounded executable tooling owner without 
   const nodes=manifest.nodes.filter(({id})=>id==="pan456-policy-backend-evaluation-v1");
   assert.equal(nodes.length,1);
   const node=nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(node.globalInvalidation,false);
   assert.deepEqual(node.dependsOn,[]);
   assert.deepEqual(node.ownedTests,["npm run pan456:test"]);
@@ -280,7 +280,7 @@ test("LIFE-07 registers one bounded attributed correction owner and both actual 
   const nodes = manifest.nodes.filter(({ id }) => id === "pan467-attributed-business-correction-v1");
   assert.equal(nodes.length, 1);
   const node = nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(node.globalInvalidation, false);
   assert.deepEqual(node.dependsOn, ["pan473-writer-scope-cutover-v1", "pan462-native-backup-restore-v1"]);
   assert.deepEqual(node.ownedTests, ["npm run pan467:test"]);
@@ -312,7 +312,7 @@ test("MIG-03 registers the original scope, mandatory native process tests and un
   const nodes = manifest.nodes.filter(({ id }) => id === "pan473-writer-scope-cutover-v1");
   assert.equal(nodes.length, 1);
   const node = nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(node.globalInvalidation, false);
   assert.deepEqual(node.dependsOn, ["pan472-persistent-draft-transfer-v1", "pan462-native-backup-restore-v1"]);
   assert.deepEqual(node.ownedTests, ["npm run pan473:test"]);
@@ -344,7 +344,7 @@ test("MIG-02 registers only the bounded persistent native entry and preserves ma
   const nodes = manifest.nodes.filter(({ id }) => id === "pan472-persistent-draft-transfer-v1");
   assert.equal(nodes.length, 1);
   const node = nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.equal(node.globalInvalidation, false);
   assert.deepEqual(node.dependsOn, ["pan442-bound-task-handles-v1", "pan471-capability-inventory-v1"]);
   assert.deepEqual(node.ownedTests, ["npm run pan472:test"]);
@@ -375,7 +375,7 @@ test("SEM-HOLDOUT-01 registers only the explicit semantic successor without impl
   const nodes = manifest.nodes.filter(({ id }) => id === "pan487-product-purpose-semantic-successor-v1");
   assert.equal(nodes.length, 1);
   const node = nodes[0]!;
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   assert.deepEqual(node.dependsOn, ["cscl-11-idempiere-serial-holdout-gate-v1"]);
   assert.deepEqual(node.ownedTests, ["npm run pan487:test"]);
   assert.equal(node.globalInvalidation, false);
@@ -657,7 +657,7 @@ test("FND-PS-02 edge-evidence focused family is canonical and selects its owner 
 
 test("CSCL-11 serial holdout gate is a registered DAG node bound to the frozen reconciled pilot", () => {
   const manifest = graph();
-  assert.equal(manifest.graphVersion,104);
+  assert.equal(manifest.graphVersion,105);
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts: Record<string, string>;
   };

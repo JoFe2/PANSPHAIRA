@@ -38,7 +38,8 @@ test("AC1/2 actual verified TLS requests reach distinct existing per-tenant pers
   const root = mkdtempSync(join(tmpdir(), "pan527-native-tls-")); let gateway;
   try {
     const keyPath = join(root, "tls.key"); const certPath = join(root, "tls.crt");
-    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath, "-days", "1", "-subj", "/CN=pan527-isolated-test", "-addext", "subjectAltName=IP:127.0.0.1,DNS:pan527.test"], { stdio: "ignore" });
+    // Same -config /dev/null rationale as tests/pan527/helpers.mjs.
+    execFileSync("openssl", ["req", "-config", "/dev/null", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath, "-days", "1", "-subj", "/CN=pan527-isolated-test", "-addext", "subjectAltName=IP:127.0.0.1,DNS:pan527.test"], { stdio: "ignore" });
     chmodSync(keyPath, 0o600); chmodSync(certPath, 0o600);
     const port = await freePort(); const origin = "https://127.0.0.1:" + port;
     const tenants = ["tenant-a", "tenant-b"].map((tenantId) => {

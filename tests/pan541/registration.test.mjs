@@ -8,7 +8,7 @@ const sha = p => createHash("sha256").update(readFileSync(p)).digest("hex");
 test("PAN541 shared browser/typed shell has exactly one additive owner, native dependencies and every original hard gate", () => {
   const graph = load("verification/verification-dag-v2.json"); const owners = graph.nodes.filter(n => n.id === "pan541-shared-browser-shell-v1");
   assert.equal(owners.length, 1, "PAN541_AUTHORITATIVE_SOURCE_OWNER_NOT_REGISTERED");
-  assert.equal(graph.graphVersion,104); const owner = owners[0];
+  assert.equal(graph.graphVersion,105); const owner = owners[0];
   assert.deepEqual(owner.dependsOn, ["pan516-native-procurement-v1", "pan527-origin-session-v1"]);
   assert.deepEqual(owner.ownedTests, ["npm run pan541:test", "npm run pan543:test", "npm run pan546:test", "npm run pan565:test", "npm run pan547:test", "npm run pan550:test", "npm run pan562:test", "npm run pan566:test", "npm run pan569:test", "npm run pan568:test", "npm run pan607:test", "npm run pan604:test", "npm run pan602:test", "npm run pan612:test"]); assert.equal(owner.riskClass, "HIGH"); assert.equal(owner.globalInvalidation, false);
   assert.deepEqual(graph.hardGates, ["npm run lint", "npm run release-governance:verify", "npm run supply-chain:verify", "sha256sum -c SHA256SUMS", "./scripts/build-public-release.sh --output <isolated-absolute-path>"]);

@@ -35,7 +35,7 @@ test('E1 exact hashes source-only membership and original bounded DAG/legacy aut
  const sums=new Map(readFileSync('SHA256SUMS','utf8').trim().split('\n').map(line=>{const m=/^([a-f0-9]{64})  \.\/(.+)$/.exec(line);assert.ok(m);return [m[2],m[1]];}));
  const builder=readFileSync('scripts/build-public-release.sh','utf8');
  const legacy=new Set(readFileSync('release/public-files.manifest','utf8').split('\n').filter(x=>x&&!x.startsWith('#')).map(x=>x.split('\t')[0]));
- assert.equal(graph.graphVersion,104);assert.equal(graph.nodes.length,109);assert.equal(legacy.size,1792);
+ assert.equal(graph.graphVersion,105);assert.equal(graph.nodes.length,122);assert.equal(legacy.size,1792);
  assert.ok(graph.nodes.every(n=>n.inputs.length<=128&&n.ownedTests.length<=64));
  for(const [path,role] of inputs){
   const owners=graph.nodes.filter(n=>n.inputs.some(i=>i.path===path));assert.deepEqual(owners.map(n=>n.id),['pan563-configuration-draft-v1'],path);

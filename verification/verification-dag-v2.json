@@ -1,7 +1,7 @@
 {
   "schemaVersion": "chimpmaera.verification/evidence-dag/v2",
   "graphId": "verification-fabric-shadow",
-  "graphVersion": 104,
+  "graphVersion": 105,
   "environment": {
     "node": "24.14.1",
     "os": "linux",
@@ -688,7 +688,7 @@
         {
           "path": "tests/contribution-intake-ledger.test.ts",
           "role": "VALIDATOR",
-          "sha256": "a37aef1a541a23ec042b9269776298f70f46e9d3b0f32fe0d8e5c1212d030815"
+          "sha256": "6b44176769d09782842fc7afa601293830d311a35ca3d6bf5afa6ba56db19cf9"
         },
         {
           "path": "docs/development/ccp-m1-intake-ledger-slice-pdca.md",
@@ -3721,7 +3721,7 @@
         {
           "path": "tests/pan594/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ccae6e116066d63a641171bebd1fff5c8044cfc80acaa502e1bedd242cddb5f1"
+          "sha256": "7b45d348988bfabd291c64e53c8c06f6b862b6dab7a39d8cbac776564bf1ccad"
         },
         {
           "path": "docs/architecture/pan594-native-dev-readback-comparison-v1.md",
@@ -3953,7 +3953,7 @@
         {
           "path": "tools/video-production-reference/SHA256SUMS",
           "role": "CONTRACT",
-          "sha256": "faf0a60446ba175339dfdd149ad4c8198ab1334d59ff07af9a36554a4c3e2bdc"
+          "sha256": "c6b65a678074214971f3e8e01cc0eabea58cc8519fd81aa3acb2621a73c06229"
         },
         {
           "path": "tools/video-production-reference/assets/synthetic/frame-s01.png",
@@ -4128,7 +4128,7 @@
         {
           "path": "tools/video-production-reference/tests/slice.test.mjs",
           "role": "SECURITY",
-          "sha256": "bdfcc0e63f57f09af2e0ca71f2e42b754b7e09b9bae4633b19d166e197ecde29"
+          "sha256": "626ecc8d75201b135a1994c3aa2cfa925e61c3efc196c4c53063e1f060698e34"
         }
       ],
       "ownedTests": [
@@ -5060,7 +5060,7 @@
         {
           "path": "scripts/build-public-release.sh",
           "role": "SECURITY",
-          "sha256": "b3ea23e0195eb06b0020ad65158c5915372f5242cf2a0c6d7b56676179299b8c"
+          "sha256": "2e8d4ad724337cf397ab016cadd34b10a571b9ba3f01b8baf4e18319c07472fe"
         },
         {
           "path": "scripts/demo-current-head-e2e.mjs",
@@ -5125,7 +5125,7 @@
         {
           "path": "tests/canonical-json-profile-inventory.test.ts",
           "role": "VALIDATOR",
-          "sha256": "6e4eb461b1137fb69e9c78fba2d41c8449ff1d52b968804e5ff258d06cf03a64"
+          "sha256": "245a54468dfd7400a8e3eddf39c964e7f683f967c06418e07a8255ffc37d6df7"
         },
         {
           "path": "tests/demo-current-head-e2e-entry.test.mjs",
@@ -5235,7 +5235,7 @@
         {
           "path": "tests/pan471/composition-execution.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2332f00e6d1c326fbcd09ffe874284f679130c579db8bedcd92ebb3820192364"
+          "sha256": "2f3fb6962eada529d184bb3dc1a5b0d6996a98c337e53c7fdfcd419acbbb77e1"
         },
         {
           "path": "tests/public-product-spelling.test.mjs",
@@ -5255,7 +5255,7 @@
         {
           "path": "verification/canonical-json-profile-inventory-v1.json",
           "role": "CONTRACT",
-          "sha256": "c36377195cf1ed1f067374b21de7e882a49366ce0fb287f1b7afbc5db51ff39c"
+          "sha256": "7afe4dc760dc2a54cd494387c92af11882bcda4b121714d51ab0ef55bc3d6ae3"
         },
         {
           "path": "verification/demo-current-head-e2e/contract-v1.json",
@@ -5917,7 +5917,7 @@
         {
           "path": "package.json",
           "role": "TOOLCHAIN",
-          "sha256": "d0ae29c0f8dacc40c75c534a8428c870dc366c18b59c21189970acfcf9958f18"
+          "sha256": "477f3cd06f1183cfe5f9f474f80f7cf2b528256eaf4069cf936fe4961864f6d3"
         },
         {
           "path": "package-lock.json",
@@ -6297,7 +6297,7 @@
         {
           "path": "tests/verification-fabric-v2.test.ts",
           "role": "VALIDATOR",
-          "sha256": "c89f10ada81f38d1fe906146330be02d10d1dc0dcc8bf90f57459884cba71715"
+          "sha256": "27a9e6c984c9af694265b76b566170c44e8340e33c9fd7f45ab1aa583ccee4ea"
         },
         {
           "path": "docs/VERIFICATION-FABRIC-SHADOW.md",
@@ -8249,7 +8249,7 @@
         {
           "path": "tests/pan360/original-registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "96239961fa6d0c2dd1e80ad03e9a0cf9003cf624c465efcc6d25c05ecaaae79a"
+          "sha256": "745c0afe3166f0eb942b55c3e5d27333c5530556d840f9aa26a26e0a901df1b8"
         },
         {
           "path": "tests/fixtures/pan360/original-erv-profile-v1.json",
@@ -8331,7 +8331,7 @@
         {
           "path": "tests/pan378/spent-pilot-registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "588c3c72ef4b3783e86b7b0c414caeb28b5749b8cb6f13520ef55342c19bfd86"
+          "sha256": "e4c8c90efd2888a7761ea3b372d905e42ddda5efe8eb267e6129aa162a76a65c"
         },
         {
           "path": "tests/fixtures/pan378/spent-evaluation-v3/packet-manifest.json",
@@ -8401,7 +8401,7 @@
         {
           "path": "tests/erv-workflow-evidence/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "bec950ddf26c15446d909e7cbadb32834148cee1406d12a17e9856a388394167"
+          "sha256": "63daac30a429c851a614b4ef7ea00849fcebfa00af24d40448efef1a3d386bc0"
         },
         {
           "path": "evidence/erv-workflow/released-kernel-bindings-v1.json",
@@ -8676,7 +8676,7 @@
         {
           "path": "tests/pan396/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "91a8eacb3df8a381fccdb60b8f006abe975cea2066c5a2b614c393d18dd51a67"
+          "sha256": "8682d0942960a461b4cccdcf98868ef2aa679a3a27b684b3aad42edb378cf527"
         },
         {
           "path": "tests/fixtures/pan396/floci-pin-v1.json",
@@ -8767,7 +8767,7 @@
         {
           "path": "tests/pan515/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "301adaff6560fe6b88f0ed5ba9609c9707bd3da4a1cd3b96efef19800a5fae14"
+          "sha256": "6006052a324a8294274e86fe8c7161ae31f9ca584f045413fce4fcbcf94a1b62"
         },
         {
           "path": "docs/architecture/pan515-native-trade-state-v1.md",
@@ -8833,7 +8833,7 @@
         {
           "path": "tests/procurement-434/procurement-registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "31f7f47deccc8f736444a3086e83691b7a31c9261a6dc4e560a8ecaa3a984522"
+          "sha256": "b00dc738f54b72847a69f2f03af2217dba5d7393e1743dd82c99c0f6d57a9508"
         },
         {
           "path": "docs/architecture/pan516-native-procurement-v1.md",
@@ -8889,7 +8889,7 @@
         {
           "path": "tests/pan517/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ced2e4a4822f5b832db7d51c9213ae83ebe1363d4bf9edb576bd0ce50f0ad888"
+          "sha256": "509ed849f2aed2181fc8f29c61a70f8aa8bfeefc50c0f894443d58bd6c3b7df9"
         },
         {
           "path": "docs/architecture/pan517-native-fulfilment-v1.md",
@@ -8955,7 +8955,7 @@
         {
           "path": "tests/pan524/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "0ab35fc7c94c75990c9a8c9315a1102cb03414e19c6a5ae35aac0ab67950c257"
+          "sha256": "b1432e3f768c6120899654b5e1378aefbd9c9a7353caa2140677190fecbd9afd"
         },
         {
           "path": "verification/pan524-exact-bi-pair-evidence-v1.json",
@@ -9006,7 +9006,7 @@
         {
           "path": "tests/pan520/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3e3891edeba9d1f1d5d33b3f1592e1106eb23576f5c1cbe0dd112cf140acaff1"
+          "sha256": "44abb5dbe9ed15362f135e333b6f4d86e483b0e18576cd6c896d33697458836d"
         },
         {
           "path": "docs/architecture/pan520-native-projections-v1.md",
@@ -9073,7 +9073,7 @@
         {
           "path": "tests/pan525/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "0295dd2163ba7247b897f8a126ea1fedaca47703c86036ee32ec85d699038924"
+          "sha256": "1fd6dc394aa0a15a48222395ae8a91039955e611bd8ae94135e540a6c4ae16c7"
         },
         {
           "path": "docs/architecture/pan525-exact-qualified-pair-v1.md",
@@ -9168,7 +9168,7 @@
         {
           "path": "tests/pan526/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3487c5e9ab3a756a911da80237ad788c0bf3eebc54cbdb9a0d14517af4e31dd3"
+          "sha256": "50e90c5a734ad914bad6a442ba67c67bf2203cd3545304d0535c549db65f47a8"
         },
         {
           "path": "docs/architecture/pan526-runtime-identity-development-v1.md",
@@ -9283,7 +9283,7 @@
         {
           "path": "tests/pan527/helpers.mjs",
           "role": "VALIDATOR",
-          "sha256": "196efd4e7996898b54b5ad7c482bb531ab1387b52437e81203f99ee9e450777c"
+          "sha256": "66bb16f2c66afbe04acd0821ff4ef28aa738fe3bf62eed626f654ce2843a4cfa"
         },
         {
           "path": "tests/pan527/local-compatibility.test.mjs",
@@ -9293,7 +9293,7 @@
         {
           "path": "tests/pan527/native-https-ingress.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9cdc2c5b2a867bbcd23e61973e00a70f2cecff54b9590e3dff90bdf3ffa255ac"
+          "sha256": "131a97436a4d2c2b5f663215d11c8dad340b047dd67409402273c9547dfe9e3d"
         },
         {
           "path": "tests/pan527/origin-session.test.mjs",
@@ -9308,7 +9308,7 @@
         {
           "path": "tests/pan527/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c251e514ae10dc2704547dbe0364ba81043f8ea2fe2deb6876dae4111429aa56"
+          "sha256": "fd4c236956a2b68e87f249c64f8e54084871481231c70e332186499c30a56448"
         },
         {
           "path": "tests/pan527/test-runner.test.mjs",
@@ -9353,7 +9353,7 @@
         {
           "path": "tests/pan562/bootstrap-fixture.mjs",
           "role": "VALIDATOR",
-          "sha256": "df889a6f3fe6a31107291a16f300c3b8e3b01c8ab8b719d964310b4fdbccdb4f"
+          "sha256": "9df0803e3e7a2de6954189d82110f4af0a6fdfa5a49b6c4e43cdaa790fbb1fa1"
         },
         {
           "path": "tests/pan562/bootstrap-ingress-native.test.mjs",
@@ -9482,7 +9482,7 @@
         {
           "path": "tests/pan529/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1be26f01ddc08ba9a8f1ceb6e5e49dbdf4109f6b0ebcf829a2f0e3cc87ca16a9"
+          "sha256": "55266e1da2894f96b02f006fca3b70a2067241e01bd563cc260934987303871e"
         },
         {
           "path": "tests/pan529/test-runner.test.mjs",
@@ -9542,7 +9542,7 @@
         {
           "path": "tests/pan575/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "f4dfe7e13412bd7c2f86479146580109506c6062db36ef7fe97bbed662a018e5"
+          "sha256": "b569c50acd3addc787c487dbdb8525f74600b96c68be5c0665b0c22fedf195cd"
         },
         {
           "path": "scripts/run-pan575-local-model-qualification.mjs",
@@ -9646,7 +9646,7 @@
         {
           "path": "tests/pan521/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c10f5471f1c76b4243f63eae9514337c8528f757c38c505966e6672afb520543"
+          "sha256": "60117aac8321b8ebf06ddd48e251c20d3ab7a10365ebd372fa65970ac4507fbf"
         },
         {
           "path": "tests/pan521/test-runner.test.mjs",
@@ -9732,7 +9732,7 @@
         {
           "path": "tests/pan522/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "cf057c040856614c9e2b6e0bd87f4fb0efa8bd65ed99248d62777aa4b0494dc6"
+          "sha256": "18097749fe918a1a7c91e464d502b241b7f4ef5393fcea7f63f5052bf5e4ec64"
         },
         {
           "path": "tests/pan522/test-runner.test.mjs",
@@ -9894,7 +9894,7 @@
         {
           "path": "tests/pan528/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "55804f402b212f40cf4037f177739961728ee3f082f935d213db58ae086296bf"
+          "sha256": "4292ffa1231c811ec34912e75efb52910000d72a2d453d2cf1012a8645e742fd"
         },
         {
           "path": "tests/pan528/test-runner.test.mjs",
@@ -10044,7 +10044,7 @@
         {
           "path": "tests/pan523/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9134094699c8f31bdcbcc2fe4b5aa9fe9d00c2581bc2ba83e9cee4cf9b57e740"
+          "sha256": "57b32cf72027162639dfea74098b25dfbc7d7ab32caf88b1bfb53399053368d0"
         },
         {
           "path": "tests/pan523/test-runner.test.mjs",
@@ -10103,7 +10103,7 @@
         {
           "path": "tests/pan537/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c2cb4ab2e8c7ceba237a7e19d7c2421c7db2f8ede304fd9ee8b94b8daae54ff6"
+          "sha256": "0caf68f78b061278c7454165c9ac2c98b823c72d2ea6042a5c3aebcd7693c46b"
         },
         {
           "path": "tests/pan537/test-runner.test.mjs",
@@ -10123,7 +10123,7 @@
         {
           "path": "tests/pan538/setup-overflow.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "663b4fea870eb55074b718c415081a2331ce8313cfac49e7c37e7cb3ef7194c9"
+          "sha256": "a5977328ec38562eb756b1bec6c244d02ff06a86f621f324449ff3a4a3a6c7e6"
         }
       ],
       "ownedTests": [
@@ -10276,7 +10276,7 @@
         {
           "path": "tests/pan541/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "1755d7c5fce1ed3855463cb41a14a166cb79b6ec4ff0b4727b0fd4074c6f1d78"
+          "sha256": "48e39cdde51f7906af2351149f5b2f3a1a2e72fa8df50fe44107292bd81d3fbd"
         },
         {
           "path": "tests/pan541/registry.test.mjs",
@@ -10316,7 +10316,7 @@
         {
           "path": "scripts/refresh-pan543-integrity.mjs",
           "role": "SOURCE",
-          "sha256": "399005627efb742fedab5b280d140897bdc0b1a62f99e49c64ed6ce09ddabd59"
+          "sha256": "28b161922a10af0395d871bc036974327347c68aa0236817e1566d7b0f4709c1"
         },
         {
           "path": "src/pan543/profile-store.mjs",
@@ -10346,7 +10346,7 @@
         {
           "path": "tests/pan543/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c3baf3e04c3aa2c81af96efb2f31ba4670e7f4fc76e69071aba89a19535cc12c"
+          "sha256": "0d4229d4ab93b8badbca8d4794309b10ae2395408eadd06a7582501135c3b34e"
         },
         {
           "path": "tests/pan543/transport.test.mjs",
@@ -10511,7 +10511,7 @@
         {
           "path": "tests/pan546/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "d5c4b29778c4f0d70d975322fe803ab7a5f5e34e34c6e06267eaee4cc18f2f53"
+          "sha256": "f2a1ef03f99d4b80edd6285eb99075736a60daf58594950c5c04a8bcd0455c30"
         },
         {
           "path": "tests/pan546/native-fixture.mjs",
@@ -10591,7 +10591,7 @@
         {
           "path": "tests/pan565/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "29b6347da9e06c64e619b6a95b1dc3d0dc41707b4a689ae2252f2462d5864771"
+          "sha256": "a3178650b2c5db6cd1f9f1b8356bdc361155d62da66c0620d4f83bd8fb8d3655"
         },
         {
           "path": "docs/architecture/native-knowledge-capability-browser-v1.md",
@@ -10646,7 +10646,7 @@
         {
           "path": "tests/pan547/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "92821231e1e83a5bc457377874727ef9c0dc8c15a438c9104a1d05a9fb8091bb"
+          "sha256": "863668547933b6add55813e77b2dcab16e6ed6e0b2f76171eb9e823000a0ade9"
         },
         {
           "path": "tests/pan547/browser-fixture.mjs",
@@ -10721,7 +10721,7 @@
         {
           "path": "tests/pan550/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "714ba38646f5c2ffa8b0e93490beca2e711d8702a3ad6cc03c2fa20847559ac0"
+          "sha256": "e1dce15e10c88e0aa576f45f9caba2c6248b97b7380b24e8a780208ab047aafe"
         },
         {
           "path": "tests/pan550/native-coupled-context.test.mjs",
@@ -10781,7 +10781,7 @@
         {
           "path": "tests/pan562/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "e71a0cd41cb1028925f342d875f031504bdc3cf14dd08b8df2a256cf66e759dc"
+          "sha256": "8a54bd728359d87522af84c31e9e23fe13947e8f9063a8a4577997c65e756cdb"
         },
         {
           "path": "packages/browser-workspace/src/configuration-application-v1.ts",
@@ -10926,7 +10926,7 @@
         {
           "path": "tests/pan563/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "af83212a514c448d56df70017c478ba89d71602fdba39017be2757e7a66f11a8"
+          "sha256": "dd6a23a800fc200e2bbc23dc6818abb6900a69234a45ce266e702dc3ef5f9a8b"
         },
         {
           "path": "tests/pan563/zoom-extension/manifest.json",
@@ -10961,7 +10961,7 @@
         {
           "path": "tests/pan564/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3ac8ea286c5317acca9d09a4dfd64e2de49a0e4a2f154e7b5d5246d4d2de8c4e"
+          "sha256": "aff6d70dd7321eceec68c5a1448b42dcf84265250220c1893128133a1ee7fd4c"
         },
         {
           "path": "packages/contracts/src/agent-configuration-proposal-v1.ts",
@@ -11051,7 +11051,7 @@
         {
           "path": "tests/pan566/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "91c49484751e44a54e418fe722c4687c4a3d6adca324f0f6f5cae0ed579352b4"
+          "sha256": "dc9d755257bf0264eec938ba80cfa7a0b6eefad37f5b7dc390f46017aa70fcbf"
         },
         {
           "path": "tests/pan566/helpers.mjs",
@@ -11071,7 +11071,7 @@
         {
           "path": "tests/pan560/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "852dbe7b0f3749f597abcb7cacf2285885cdf5bf7cd354cf8bac4812b246a6a5"
+          "sha256": "1911bbc9f1c7e699e3000119c64503e36e8b8609f14db2aaca2e0aab4cdc9609"
         },
         {
           "path": "packages/contracts/src/agent-configuration-transfer-v1.ts",
@@ -11126,7 +11126,7 @@
         {
           "path": "tests/pan569/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "ed59f54438d1f9c3c9e6fbce4cd75de88c918bec0c0fd1482bfa45e3019f7f5a"
+          "sha256": "bb19aea6aecfb07fcf42c801c87a03989d5b8fc9f91efcd0315cc4daf5d9dbf4"
         },
         {
           "path": "tests/pan569/helpers.mjs",
@@ -11191,7 +11191,7 @@
         {
           "path": "tests/pan568/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "4a3b3ee8d961dbf5302ded7428fb4f8516c35818c583c4b869f43f234d7513ed"
+          "sha256": "261dcb32e11dc6b9e71c108276ba29e1a43a0f2cb5f6f01702b8761d077a0ba4"
         },
         {
           "path": "docs/architecture/registered-goal-question-contributions-v1.md",
@@ -11471,7 +11471,7 @@
         {
           "path": "tests/pan549/browser-lifecycle-analysis.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "f749962c028af3cc73f780e3c9bb9b8b6f7de4e53cb88d985648e0f7b2118689"
+          "sha256": "6b736e59557d29763f430629c2602a4a72934ab5ee3cdd72e588864e5cf4cde5"
         },
         {
           "path": "tests/pan549/cohort-analysis.test.mjs",
@@ -11589,7 +11589,7 @@
         {
           "path": "packages/browser-workspace/src/workspace-agent-panel-v1.ts",
           "role": "SOURCE",
-          "sha256": "810c7c4a3227eb9807ef6579eec45e91e044a4fbb750e6a65863548d0fce0f53"
+          "sha256": "67a5b3855efbcdd7f9c49455af99177e2e27dd87e5cde3d270fb142069788711"
         },
         {
           "path": "packages/contracts/src/workspace-agent-run-v1.ts",
@@ -11604,7 +11604,7 @@
         {
           "path": "packages/browser-workspace/src/voice-draft-v1.ts",
           "role": "SOURCE",
-          "sha256": "3eaa7e3ee147bca4afa06cb6dd8f229b79774e9fc9cfa62d12f44cb06332ed1f"
+          "sha256": "5714dc8b19ed86a4590794e24b222c6acb272b642a160981aec0b8f96d2c4771"
         },
         {
           "path": "src/pan548/native-voice-ptt.mjs",
@@ -11644,7 +11644,7 @@
         {
           "path": "src/pan548/native-model-free-invocations-v1.mjs",
           "role": "SOURCE",
-          "sha256": "58b4c0e59345724e9b87c801f1928b48b5ee8207c0a817f3359a7e85bf5d829a"
+          "sha256": "25f951fdd860e91972f5f1d76742b553926298ed591d34bd59f6628c658ac682"
         },
         {
           "path": "src/pan548/native-invocation-executor-v1.mjs",
@@ -11790,7 +11790,7 @@
         {
           "path": "src/pan597/native-surfaces-v2.mjs",
           "role": "SOURCE",
-          "sha256": "453e9b2c9e1394b4b25c7993c3e5716babf23e7cced09b44d0d3e7ec46f3dd8c"
+          "sha256": "843486d824f34962d4dbea3aed0b770959f8907b24d4302085ead2caf931b5a1"
         },
         {
           "path": "scripts/run-pan597-native-surface-tests.mjs",
@@ -11815,7 +11815,7 @@
         {
           "path": "tests/pan597/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "9fbee6477c946b9b25ef52d169e5fc399fd4c0c8acd775d2f77f28e0e4fda84c"
+          "sha256": "65afc9946074c865965cd7eea507428acad69351b9c9b37de1faa2cc82b88bb7"
         },
         {
           "path": "docs/architecture/native-authenticated-browser-surfaces-v2.md",
@@ -11884,7 +11884,7 @@
         {
           "path": "tests/pan608/native-invocations.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "bf6a83222b4378775c4ea80224374afe10484f6705972fa88883a544a91042c5"
+          "sha256": "600062b5625eb82a485f5e39597990544bcfd66956e64a899c70b77965c102ee"
         },
         {
           "path": "tests/pan608/browser-invocations.test.mjs",
@@ -11894,7 +11894,7 @@
         {
           "path": "tests/pan608/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "6d2263c65722a71bf15f03f30a62209b21d5b23e393828eabaa7ee43d497d9e0"
+          "sha256": "1946ac162c325a47aff5a5f638daadb8b88994c4d7d6a19564e9cc02c29fa0a5"
         },
         {
           "path": "tests/pan608/action-observation.test.mjs",
@@ -11924,7 +11924,7 @@
         {
           "path": "tests/pan592/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "27179d3dfce67bfcda8476b1650a357585fe25e0e19dfa544d4c3366ed1a5ea4"
+          "sha256": "88234d9234d8d04d060baef2adf50e937c348992c1dbd21bb42a610e1b5b4603"
         },
         {
           "path": "tests/pan592/native-fixture.mjs",
@@ -12002,12 +12002,12 @@
         {
           "path": "tests/pan607/browser-context-projection.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "45087a56fbb0b5328da8dbcd4f3d3f768af3de586766942d5624f2ceb067c14a"
+          "sha256": "f56924bc7bdd3d040155c627cb5ac88e499625d7bb08e3f7fe52a06c24a5b9b0"
         },
         {
           "path": "tests/pan607/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "25606047e26097fbf641921f6ef524240c101ba69ab1b8b7f6c227dffd5cc5b7"
+          "sha256": "669cf0a160d40e622a648c7118e57042ee4ea9e65a772f106a1890c54f3ca6ff"
         },
         {
           "path": "tests/pan607/native-fixture.mjs",
@@ -12174,7 +12174,7 @@
         {
           "path": "tests/pan604/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "2d83159d3a4e9f75773620fa87d2e6c9d83cffd44159da65b272f9f6776b8eb9"
+          "sha256": "1b2195da5fe89893c603b6b075386a301bdbf9044b062b4730c397cf55c466c6"
         },
         {
           "path": "tests/pan604/native-event-process-probe.mjs",
@@ -12254,7 +12254,7 @@
         {
           "path": "tests/pan602/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "49f468938aca2290587cbeb93152189160a0238a85cb1350e09e06bbe1cfcd0f"
+          "sha256": "29d527c5b88c8897fed6287aa92c187dce1e775541f13798a1dbb62278cc1d87"
         },
         {
           "path": "tests/pan602/native-mail-process-probe.mjs",
@@ -12309,7 +12309,7 @@
         {
           "path": "tests/pan612/registration.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "dc53394b1b644081288c2536a5c918673bc80078c06f356711c1558335926e2b"
+          "sha256": "ccfbd4383050cfb3961ace237bded4955af3a37d846c50131c3d50448eeeafba"
         },
         {
           "path": "tests/pan612/native-rules-fixture.mjs",
@@ -12330,6 +12330,471 @@
         "Fix exactly two independently resolved native document-render and reversible-preview references within the existing607 checkpoint owner transaction; copied methods, caller hashes or route flags grant no authority.",
         "Preserve actual reviewer/session/tenant/tab/context, origin/CSRF, privacy/retention and immutable no-send/NOT_RUN constraints through same existing browser checkpoint controls and independently read target proofs.",
         "MODEL_FREE_RULES_CONTEXT_VERTICAL is separately deliverable under original612AC06; native local PREPARED/INCLUDED_IN_PROMPT/RESULT_CHECKED are not genuine575 Main-model consideration, live voice or original612 all-criteria closure."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan518-outgoing-invoice-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan518-outgoing-invoice-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "913677b89106c4a359833cf7acab90977e57b0d1ab117abdd331aff6e4eab1d4"
+        },
+        {
+          "path": "src/pan518/outgoing-invoice.mjs",
+          "role": "SOURCE",
+          "sha256": "a645734e2d12688a70f9090a8cc72536537e240ee9e70d0f9e2a858cd3b28a59"
+        },
+        {
+          "path": "tests/pan518/outgoing-invoice.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "3ebd461c4768e756a43c0c0b2002b708d4181a8d65c599c5fe1ac4658dad026e"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan518:test"
+      ],
+      "invariants": [
+        "Outgoing invoice/credit is derived only from a fulfilled performance with its original evidence; missing fulfilment or evidence fails closed.",
+        "Local synthetic scope only; no productive booking, sending, payment or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan530-portable-export-bundle-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/pan530-portable-export-bundle.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "3962acb0f278c8f02262249ea36872c78ef975dedbf113cec8fe63097004a47d"
+        },
+        {
+          "path": "src/pan530/portable-export-bundle.mjs",
+          "role": "SOURCE",
+          "sha256": "5c230f5d2c39399f29ef2d57d1f5becbc2559ab66b0cc473c7bb654d51e71294"
+        },
+        {
+          "path": "src/pan530/profile-store-export.mjs",
+          "role": "SOURCE",
+          "sha256": "7de14dc456caa438ea75dc168bb6d84d526efc36ade1e25b5bb7d9abc2ba8934"
+        },
+        {
+          "path": "tests/pan530/portable-export-bundle.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "a16b90739117731da160fa13f2e2d5cbfbadb7210b2b80d4ca92331aed7e3c73"
+        },
+        {
+          "path": "tests/pan530/profile-store-export.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "e08e1804c6575ffed8cae06159f7a670d59e7f3b044aa0de7b2b839dbb1c2135"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan530:test"
+      ],
+      "invariants": [
+        "Portable export binds data, configuration, contract/runtime versions, digests and generation; a usable export needs no operator account.",
+        "Restore is proven in a fresh isolated local environment, never by re-reading the origin store; corrupt, incomplete or generation-mismatched bundles fail closed."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan590-widget-activation-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan590-dui12-preview-activation-lkg-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "36da6bf15df0eaacee58964d40f575603769b389437bad4d2c421efe8f52a829"
+        },
+        {
+          "path": "src/pan590/widget-activation.mjs",
+          "role": "SOURCE",
+          "sha256": "2501ece5259b795b0434aa3080f549f7d2cf3daa061efc5163d24ecd04c9ab1b"
+        },
+        {
+          "path": "tests/pan590/widget-activation.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "234a5bf23566d150a399a289430008c142bd4392d27eb3b037b7e729edb6ab3a"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan590:test"
+      ],
+      "invariants": [
+        "Read-only preview, personal versioned digest activation and LKG rollback stay separate; preview alone grants no activation.",
+        "Local synthetic scope only; no production, external or publication authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan598-voice-audio-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/voice-audio-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "993b170f51a8aeb09dc4481008c3f236be03275494578993325369e56505b392"
+        },
+        {
+          "path": "packages/browser-workspace/src/voice-audio-gate-v1.ts",
+          "role": "SOURCE",
+          "sha256": "02c538ae49c7cb97ef2321fe2928a999e51c9dfe54a562c9e8334207283e20e6"
+        },
+        {
+          "path": "packages/browser-workspace/src/voice-playback-controller-v1.ts",
+          "role": "SOURCE",
+          "sha256": "86c77889feacb9db0d31d0b68d580ebe1d7b41c1d0dd67b308a4d2bf8d25f01f"
+        },
+        {
+          "path": "packages/browser-workspace/src/voice-playback-v1.ts",
+          "role": "SOURCE",
+          "sha256": "0e7fce6143991e42c997b096e9c33607f8ec14d33e061ea5fbd6302739fa6f0c"
+        },
+        {
+          "path": "packages/contracts/src/sha256-hex-v1.ts",
+          "role": "CONTRACT",
+          "sha256": "3c2ee9405d10daee4159eb094a3449db8de8fd6b9a3b3dc21c5bc065914b796b"
+        },
+        {
+          "path": "packages/contracts/src/voice-audio-v1.ts",
+          "role": "CONTRACT",
+          "sha256": "49d402c74d5f7f5aabbc25d40bd24ea0f051223fb03cdb2a5076b33ed1424af0"
+        },
+        {
+          "path": "tests/pan598-voice-audio.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "e2a9462a4b73e900d13ecc55f170a385c55e5387377e119a742f300dc2cb907e"
+        },
+        {
+          "path": "tests/voice-audio-v1.test.ts",
+          "role": "VALIDATOR",
+          "sha256": "bec7ce8d6f1151ff98cda38f87466c9c35def2739dd98b904628c5f7a99aa58c"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan598:test"
+      ],
+      "invariants": [
+        "Local playback stop works offline without server cancel or compensation; output is gated by lease, local epoch and revalidated announcement digest.",
+        "No provider, network, server-cancel or business-effect authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan601-native-announcements-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/native-announcements-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "f8aa2b71fc520b39b9ab8cc1c31eeaa9d49c9a954fea6b145c42e08c4fd8a122"
+        },
+        {
+          "path": "scripts/run-pan601-native-announcement-tests.mjs",
+          "role": "VALIDATOR",
+          "sha256": "2ecad8022d59ced034b3ce206a76ef45e9354c346a27bab22d74199929459c88"
+        },
+        {
+          "path": "src/pan601/native-announcements.mjs",
+          "role": "SOURCE",
+          "sha256": "ac42d0cb436a848beed03f2beccb0a9eb6e7baf25683b5304f88d3e572b5970e"
+        },
+        {
+          "path": "tests/pan601/native-announcements.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "ba0a62205b5383571ae22d244d29a7700c7b6ed062edf54fbe0097cdb59cfbdd"
+        },
+        {
+          "path": "tests/pan601/registration.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "ac73ac7f54a00ca582eed1e62bb10e1204840cb3c64cdd3fb75568e051bf20e4"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan601:test"
+      ],
+      "invariants": [
+        "Native announcements are private and deduplicated, backend-only, and consume only the closed pan544 contract kind.",
+        "No model-tool delivery or external effect is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan609-router-decision-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan609-router-decision-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "3c433592a9ea69aeddc10c6ea78c7b49a0dd7a94195d37804c4265ec417b2565"
+        },
+        {
+          "path": "src/pan609/decision-transport.mjs",
+          "role": "SOURCE",
+          "sha256": "4e56ef2f7266b55bfb4115c02f85840e4b724688545b1cee5b3574210a05de89"
+        },
+        {
+          "path": "tests/pan609/decision-transport.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "dde882020291b056ae1157ef6c9ecb7b16d0ca7daf83c0cadc13338211277071"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan609:test"
+      ],
+      "invariants": [
+        "The optional decision provider is integrated only through the existing broker admission; no new authority is introduced.",
+        "Local synthetic scope only; no productive or external decision authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan611-router-args-specialist-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/router-args-specialist-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "11f13fed3fe2f17362b77e6af349a9706af96db06ec7b8306ebf8a814fbaba90"
+        },
+        {
+          "path": "scripts/run-pan611-router-args-tests.mjs",
+          "role": "VALIDATOR",
+          "sha256": "b921f199fece4430a7386c33e94d3f07f601c05ea76ef9c3b5085e4279b5dec2"
+        },
+        {
+          "path": "src/pan548/router-args-specialist-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "9f8a618d27c9ced547b80315f8daec965708547825449e9d32a4512d491a2974"
+        },
+        {
+          "path": "tests/pan611/router-args-specialist.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "ff11478356816735a2b329e8fea4106a50cd901cf0993079bb7564ce4f6be7c2"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan611:test"
+      ],
+      "invariants": [
+        "The optional argument specialist is bound without widening rights through the existing native invocation path.",
+        "Local synthetic scope only; no productive or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan620-creative-session-adapter-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/pan620/creative-session-adapter-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "d103b2e75dcd5e1855a49be470eb077606c851ac1f03663081900ae6249c4ffe"
+        },
+        {
+          "path": "src/pan620/creative-session-adapter-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "2f5cc8aab38aff282a554562a2b4ede88ab4a638483bde49972200e99941eae2"
+        },
+        {
+          "path": "tests/pan620/creative-session-adapter-v1.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "f11caa97c60410c7c3fdc8971027e65aff8ffd4b6b0833ee898f78ade8dc3a7c"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan620:test"
+      ],
+      "invariants": [
+        "App commands are bound to an authorised session and revision through the narrow creative-session adapter.",
+        "Local synthetic scope only; no external or productive authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan694-agent-recorder-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan694-agent-recorder-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "a61df223bfdb9a5b5d8466cce68e4258ccd0c45ecf0681aa467798a4177278ea"
+        },
+        {
+          "path": "src/pan694/once-approval-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "cebf4f5daf1409a5d5c7b7a3f0430a6268e84214ad8db065a540ab2d523e4894"
+        },
+        {
+          "path": "src/pan694/timeline-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "13edf3ebcc19d28cbb789037c5b36360d7580616012c3d53f78480eb192d7c2b"
+        },
+        {
+          "path": "tests/pan694/journal-integration.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "821125c8f142be5cd612d3142ccf46a4330bdaaf74223f638109972e6e56b216"
+        },
+        {
+          "path": "tests/pan694/once-approval.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "f5dd67fcdd2953a28e7f3c2320e54fca79eabf705a677f3c3cb9dd345bab7379"
+        },
+        {
+          "path": "tests/pan694/product-path.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "ab68ba2ed2252e0cce7b76c3dc73dbd524ec0276f3226338e7d5862b1e616f2e"
+        },
+        {
+          "path": "tests/pan694/timeline.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "6e5c734a25c5204fe9bf4777728f38d20e3e45c13dd245cc71b2981aae474db9"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan694:test"
+      ],
+      "invariants": [
+        "Agent work is checked in time order and concrete actions require explicit approval before effect.",
+        "Local synthetic scope only; no productive or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan703-scoped-rule-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan703-scoped-rule-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "487f980159fcc6a812f016eb9bcb8ea2f17732c6c59f45829da4b5f9835011de"
+        },
+        {
+          "path": "src/pan703/grant-status-ui-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "c05d669abe0054695b6462f968329aa85afbfd2e0f4c8035e84a4065489c6061"
+        },
+        {
+          "path": "src/pan703/scoped-rule-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "8767ff3354a4e8ceb0802799a99677dcff25ebd0adc8f240a447a047e2cf182e"
+        },
+        {
+          "path": "tests/pan703/scoped-rule.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "53c20b4496e1c9df294c284d33ced37cd06920b0f9508922b82e927aa87b0bb1"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan703:test"
+      ],
+      "invariants": [
+        "Only one scoped, revocable rule is delivered first; general grant forms remain out of scope.",
+        "Local synthetic scope only; no productive or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan715-permission-request-bootstrap-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/pan715-permission-request-bootstrap.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "e415f116876461cdf73279650fd9e25c28b4a775357a3bacbeba85735920f802"
+        },
+        {
+          "path": "src/pan715/permission-request-bootstrap.mjs",
+          "role": "SOURCE",
+          "sha256": "18b91e935496ebecfa50e56298fef76205c56b72dad3307b045421c58406ea83"
+        },
+        {
+          "path": "tests/pan715/permission-request-bootstrap.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "6ee4b7b6c7535a8e57963390d932823c13411ec712901ba32821eb93466da733"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan715:test"
+      ],
+      "invariants": [
+        "Bootstrap starts zero-rights: requests are denied unless an exact owned profile admits them.",
+        "Local synthetic scope only; no productive or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "pan716-dispatch-path-boundary-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/architecture/pan716-dispatch-path-boundary-v1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "a38eb119d39a1b6a124a568cf330e2e75207e8c04828039140220c875b395d46"
+        },
+        {
+          "path": "tests/pan716/counterevidence-preserved.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "354c6f54b10c0606c083978e704021dfc6511805233c9bc7bd7a9adc8e5b809d"
+        },
+        {
+          "path": "tests/pan716/dispatch-path-boundary.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "060a2c0fd8f2ece44ddbb0f5078f2dc72908345f7533e5926ed4f461379db674"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan716:test"
+      ],
+      "invariants": [
+        "Only the actually used dispatch path is checked; no general isolation campaign is claimed.",
+        "Counterevidence is preserved; local synthetic scope only, no productive or external authority is granted."
+      ],
+      "riskClass": "HIGH",
+      "globalInvalidation": false
+    },
+    {
+      "id": "rec-sim-717-simulation-v1",
+      "dependsOn": [],
+      "inputs": [
+        {
+          "path": "docs/rec-sim-717-m1.md",
+          "role": "DERIVED_EVIDENCE",
+          "sha256": "866fa4f1903b59ede62995ba09acd1d3bd10526000c71309d5ffe6e68d43b45b"
+        },
+        {
+          "path": "src/rec-sim/simulation-v1.mjs",
+          "role": "SOURCE",
+          "sha256": "fae2b81ad9763a3028df28657a498c25a304336eabf563b157bf24053905cbad"
+        },
+        {
+          "path": "tests/rec-sim/simulation.test.mjs",
+          "role": "VALIDATOR",
+          "sha256": "114788a9d5d96233e24db44414b54d18e532469c31abfa2f92748cfd283f9c73"
+        }
+      ],
+      "ownedTests": [
+        "npm run pan717:test"
+      ],
+      "invariants": [
+        "Isolated simulation follows the first real run-through and stays in an isolated local environment.",
+        "Local synthetic scope only; no productive, external or production authority is granted."
       ],
       "riskClass": "HIGH",
       "globalInvalidation": false

@@ -15,10 +15,25 @@ export async function prepareDemoInvoice562({root,identity}){
  return {native,binding,file:join(root,'workspace-erv-owner-v1.json')};
 }
 export async function bootstrapFixture562({proofTtlMs=60000,sessionTtlMs=60000}={}){
- const tls=await nativeFixture527();await new Promise(resolve=>tls.gateway.server.close(resolve));
- const root=join(tls.root,'fresh-bootstrap-instance');mkdirSync(root,{mode:0o700});
- const options={optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId:'owner:local-demo',proofTtlMs,sessionTtlMs};
- let app=createProtectedBrowserBootstrapV1(options);await app.listen();
+ // Keep the loopback reservation during setup. Only an initial bind collision
+ // before handing out the fixture may select a fresh origin. Restart must
+ // retain its exact origin, session and state and is never retried.
+ let tls,root,options,app;
+ for(let attempt=0;;attempt++){
+  tls=undefined;app=undefined;
+  try{
+   tls=await nativeFixture527();
+   root=join(tls.root,'fresh-bootstrap-instance');mkdirSync(root,{mode:0o700});
+   options={optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId:'owner:local-demo',proofTtlMs,sessionTtlMs};
+   app=createProtectedBrowserBootstrapV1(options);
+   await new Promise((resolve,reject)=>tls.gateway.server.close(error=>error?reject(error):resolve()));
+   await app.listen();break;
+  }catch(error){
+   try{await app?.close();}finally{await tls?.close();}
+   if(attempt>=2||error.code!=='EADDRINUSE'||error.syscall!=='listen'||error.address!=='127.0.0.1'||(tls&&error.port!==tls.port))throw error;
+   console.warn('PAN562 fixture: loopback port occupied before first use; allocate fresh fixture');
+  }
+ }
  const fixture={tls,options,root,get app(){return app;},get sessions(){return app.sessions;},request(path,headers={},method='GET',body){return request527({...tls,gateway:app.gateway},path,headers,method,body);},async restart(){await app.close();app=createProtectedBrowserBootstrapV1(options);await app.listen();},async close(){await app.close();await tls.close();}};
  return fixture;
 }

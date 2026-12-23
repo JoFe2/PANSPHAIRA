@@ -4006,6 +4006,226 @@ for(const [inputPath,role]of pan594Inputs){if(!externalPluginNode.inputs.some(i=
 for(const parent of["pan608-model-free-invocations-v1","pan529-runtime-budget-v1"])if(!externalPluginNode.dependsOn.includes(parent))externalPluginNode.dependsOn.push(parent);
 if(!externalPluginNode.ownedTests.includes("npm run pan594:test"))externalPluginNode.ownedTests.push("npm run pan594:test");
 
+// Gesamtblock (PAN518/530/590/598/601/609/611/620/694/703/715/716/717):
+// one bounded source-only owner per issue group. The public release payload
+// (release/public-files.manifest, count 1792) and the frozen pretest chain
+// stay unchanged; every path below is classified in the build script's
+// repository_only_files set instead. dependsOn stays empty so existing
+// impact-plan selections for pre-existing nodes are not widened.
+const gesamtblockNodes = [
+  {
+    id: "pan518-outgoing-invoice-v1",
+    ownedTests: ["npm run pan518:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Outgoing invoice/credit is derived only from a fulfilled performance with its original evidence; missing fulfilment or evidence fails closed.",
+      "Local synthetic scope only; no productive booking, sending, payment or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan518-outgoing-invoice-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan518/outgoing-invoice.mjs", "SOURCE"],
+      ["tests/pan518/outgoing-invoice.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan530-portable-export-bundle-v1",
+    ownedTests: ["npm run pan530:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Portable export binds data, configuration, contract/runtime versions, digests and generation; a usable export needs no operator account.",
+      "Restore is proven in a fresh isolated local environment, never by re-reading the origin store; corrupt, incomplete or generation-mismatched bundles fail closed.",
+    ],
+    inputs: [
+      ["docs/pan530-portable-export-bundle.md", "DERIVED_EVIDENCE"],
+      ["src/pan530/portable-export-bundle.mjs", "SOURCE"],
+      ["src/pan530/profile-store-export.mjs", "SOURCE"],
+      ["tests/pan530/portable-export-bundle.test.mjs", "VALIDATOR"],
+      ["tests/pan530/profile-store-export.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan590-widget-activation-v1",
+    ownedTests: ["npm run pan590:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Read-only preview, personal versioned digest activation and LKG rollback stay separate; preview alone grants no activation.",
+      "Local synthetic scope only; no production, external or publication authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan590-dui12-preview-activation-lkg-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan590/widget-activation.mjs", "SOURCE"],
+      ["tests/pan590/widget-activation.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan598-voice-audio-v1",
+    ownedTests: ["npm run pan598:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Local playback stop works offline without server cancel or compensation; output is gated by lease, local epoch and revalidated announcement digest.",
+      "No provider, network, server-cancel or business-effect authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/voice-audio-v1.md", "DERIVED_EVIDENCE"],
+      ["packages/browser-workspace/src/voice-audio-gate-v1.ts", "SOURCE"],
+      ["packages/browser-workspace/src/voice-playback-controller-v1.ts", "SOURCE"],
+      ["packages/browser-workspace/src/voice-playback-v1.ts", "SOURCE"],
+      ["packages/contracts/src/sha256-hex-v1.ts", "CONTRACT"],
+      ["packages/contracts/src/voice-audio-v1.ts", "CONTRACT"],
+      ["tests/pan598-voice-audio.test.mjs", "VALIDATOR"],
+      ["tests/voice-audio-v1.test.ts", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan601-native-announcements-v1",
+    ownedTests: ["npm run pan601:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Native announcements are private and deduplicated, backend-only, and consume only the closed pan544 contract kind.",
+      "No model-tool delivery or external effect is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/native-announcements-v1.md", "DERIVED_EVIDENCE"],
+      ["scripts/run-pan601-native-announcement-tests.mjs", "VALIDATOR"],
+      ["src/pan601/native-announcements.mjs", "SOURCE"],
+      ["tests/pan601/native-announcements.test.mjs", "VALIDATOR"],
+      ["tests/pan601/registration.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan609-router-decision-v1",
+    ownedTests: ["npm run pan609:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "The optional decision provider is integrated only through the existing broker admission; no new authority is introduced.",
+      "Local synthetic scope only; no productive or external decision authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan609-router-decision-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan609/decision-transport.mjs", "SOURCE"],
+      ["tests/pan609/decision-transport.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan611-router-args-specialist-v1",
+    ownedTests: ["npm run pan611:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "The optional argument specialist is bound without widening rights through the existing native invocation path.",
+      "Local synthetic scope only; no productive or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/router-args-specialist-v1.md", "DERIVED_EVIDENCE"],
+      ["scripts/run-pan611-router-args-tests.mjs", "VALIDATOR"],
+      ["src/pan548/router-args-specialist-v1.mjs", "SOURCE"],
+      ["tests/pan611/router-args-specialist.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan620-creative-session-adapter-v1",
+    ownedTests: ["npm run pan620:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "App commands are bound to an authorised session and revision through the narrow creative-session adapter.",
+      "Local synthetic scope only; no external or productive authority is granted.",
+    ],
+    inputs: [
+      ["docs/pan620/creative-session-adapter-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan620/creative-session-adapter-v1.mjs", "SOURCE"],
+      ["tests/pan620/creative-session-adapter-v1.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan694-agent-recorder-v1",
+    ownedTests: ["npm run pan694:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Agent work is checked in time order and concrete actions require explicit approval before effect.",
+      "Local synthetic scope only; no productive or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan694-agent-recorder-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan694/once-approval-v1.mjs", "SOURCE"],
+      ["src/pan694/timeline-v1.mjs", "SOURCE"],
+      ["tests/pan694/journal-integration.test.mjs", "VALIDATOR"],
+      ["tests/pan694/once-approval.test.mjs", "VALIDATOR"],
+      ["tests/pan694/product-path.test.mjs", "VALIDATOR"],
+      ["tests/pan694/timeline.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan703-scoped-rule-v1",
+    ownedTests: ["npm run pan703:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Only one scoped, revocable rule is delivered first; general grant forms remain out of scope.",
+      "Local synthetic scope only; no productive or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan703-scoped-rule-v1.md", "DERIVED_EVIDENCE"],
+      ["src/pan703/grant-status-ui-v1.mjs", "SOURCE"],
+      ["src/pan703/scoped-rule-v1.mjs", "SOURCE"],
+      ["tests/pan703/scoped-rule.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan715-permission-request-bootstrap-v1",
+    ownedTests: ["npm run pan715:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Bootstrap starts zero-rights: requests are denied unless an exact owned profile admits them.",
+      "Local synthetic scope only; no productive or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/pan715-permission-request-bootstrap.md", "DERIVED_EVIDENCE"],
+      ["src/pan715/permission-request-bootstrap.mjs", "SOURCE"],
+      ["tests/pan715/permission-request-bootstrap.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "pan716-dispatch-path-boundary-v1",
+    ownedTests: ["npm run pan716:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Only the actually used dispatch path is checked; no general isolation campaign is claimed.",
+      "Counterevidence is preserved; local synthetic scope only, no productive or external authority is granted.",
+    ],
+    inputs: [
+      ["docs/architecture/pan716-dispatch-path-boundary-v1.md", "DERIVED_EVIDENCE"],
+      ["tests/pan716/counterevidence-preserved.test.mjs", "VALIDATOR"],
+      ["tests/pan716/dispatch-path-boundary.test.mjs", "VALIDATOR"],
+    ],
+  },
+  {
+    id: "rec-sim-717-simulation-v1",
+    ownedTests: ["npm run pan717:test"],
+    riskClass: "HIGH",
+    invariants: [
+      "Isolated simulation follows the first real run-through and stays in an isolated local environment.",
+      "Local synthetic scope only; no productive, external or production authority is granted.",
+    ],
+    inputs: [
+      ["docs/rec-sim-717-m1.md", "DERIVED_EVIDENCE"],
+      ["src/rec-sim/simulation-v1.mjs", "SOURCE"],
+      ["tests/rec-sim/simulation.test.mjs", "VALIDATOR"],
+    ],
+  },
+];
+for (const spec of gesamtblockNodes) {
+  let node = dag.nodes.find(({ id }) => id === spec.id);
+  if (node === undefined) {
+    node = { id: spec.id, dependsOn: [], inputs: [], ownedTests: [], invariants: [], riskClass: spec.riskClass, globalInvalidation: false };
+    dag.nodes.push(node);
+  }
+  node.dependsOn = [];
+  node.inputs = spec.inputs.map(([inputPath, role]) => ({ path: inputPath, role, sha256: digest(inputPath) }));
+  node.ownedTests = [...spec.ownedTests];
+  node.invariants = [...spec.invariants];
+  node.riskClass = spec.riskClass;
+  node.globalInvalidation = false;
+}
+dag.graphVersion = 105;
+
 // PAN462 canonical CI hard-gate correction: bounded integration ownership.
 // A byte that already has its own bounded task owner is OWNED THERE and must
 // not be duplicated on the integration owner. The integration owner keeps
@@ -4196,6 +4416,9 @@ for (const relative of [
 // Deliberate bounded PAN542 source-compatibility additions; never infer an
 // admissible source transition or policy from the checksum refresh itself.
 for (const relative of ["src/pan542/source-compatibility-catalog-v1.json", "src/pan542/source-compatibility-catalog-v5.json", "src/pan542/source-compatibility-catalog-v6.json", "tests/pan542/source-compatibility-fixture.mjs"]) entries.set(relative, null);
+// Gesamtblock: bind exactly the 54 new paths owned by the new DAG nodes
+// above (not the whole DAG, whose two docs/development inputs stay out).
+for (const spec of gesamtblockNodes) for (const [inputPath] of spec.inputs) entries.set(inputPath, null);
 for (const relative of [...entries.keys()]) {
   if (!existsSync(path.join(root, relative))) entries.delete(relative);
 }
