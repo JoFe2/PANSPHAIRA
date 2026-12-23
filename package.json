@@ -29,7 +29,7 @@
   },
   "packageManager": "npm@11.16.0",
   "overrides": {
-    "vite": "6.4.4",
+    "vite": "6.4.6",
     "nanoid": "3.3.18"
   },
   "scripts": {

@@ -815,8 +815,8 @@ f8e4e1021f8e3f5d5f5cea29630dac3de6a73123a04bb18fcc46a44e1968d125  ./fixtures/pan
 8cba56bb516b8e0b9b5c30332cc38943228794afd6f8ad587513e6d9a60557fb  ./fixtures/pan594/locked-ajv2020-dev-readback-policy-v1.json
 4f3124ca6b6b6dc15ccbe1491f7ea4ba772ac4b0f4e9daa8f8b1e9ac414c7784  ./fixtures/pan594/locked-ajv2020-dev-readback-policy-v2.json
 8843a66df3a7c99e4c0f0640c687ad2c587f405214001991aedeaa99421fedaa  ./fixtures/pan594/native-observation-projection-schema-v1.json
-921fd8c135928a0206d129a219d544dbf4969644aa9a6869c6770075743ec850  ./package-lock.json
-477f3cd06f1183cfe5f9f474f80f7cf2b528256eaf4069cf936fe4961864f6d3  ./package.json
+8c28cda90911a565982c77a4a6c0d529932c63115485adcc314abadcee1d855f  ./package-lock.json
+29181262ddd10f1053c81c5af021347b767b5d8fe7be06aa58cab78129d50728  ./package.json
 e1073a5c5f79329c3181057079fdc879eb84e7b690c179488f925ea98953a5e8  ./packages/browser-shell/src/context-owner-v1.ts
 10b5c2465b811d6e503ada17d7531cac3dae8b37b72473d391bd889d89a09029  ./packages/browser-shell/src/deep-link-v1.ts
 81b959f82e92d38487609f95e481b7b0ab1d3233a57f594298c24c9711540a95  ./packages/browser-shell/src/extended-context-owner-v1.ts
@@ -2954,5 +2954,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-31135b0e9d42485c120db055dc7cf5d4f6ffbaf87e1bb967d991d48dfce58892  ./verification/verification-dag-v2.json
+cc4d1449c7ad07eb98b9fc884175cb1949b2192699b2b6a0562a3c97044fa62e  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json
