@@ -133,7 +133,7 @@ for(const correction of [true,false])test('612 recovery: '+(correction?'location
 });
 test('607 actual existing Browser keyboard/fixed Main contract survives unrelated native card preview, exact local request bytes/result check, source delta/proof and desktop390CSS200',async()=>{const f=await fixture();try{
  const business=f.business(),p=await prepare(f,true);assert.equal(p.phase,'PREPARED');assert.equal(p.realModelAcceptance,false);assert.equal(JSON.parse(p.snapshotBytes).constraints.noSend,true);await capture(f,'desktop607-fixed-native-contract-prepared');
- await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();assert.equal(await f.page.locator(panel).getAttribute('data-checkpoint-phase'),'PREPARED');assert.equal(await f.page.locator(editor+' [data-instance="native-review"]').getAttribute('data-size'),'compact');
+ await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();assert.equal(await f.page.locator(panel).getAttribute('data-checkpoint-phase'),'PREPARED');assert.equal(await f.page.locator(editor+' [data-instance="native-review"]').getAttribute('data-size'),'compact');
  const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/request')),f.page.getByRole('button',{name:'Fixierte Requestbytes lokal prüfen',exact:true}).click()]);assert.equal(response.status(),200);assert.equal(response.request().postData(),p.promptBytes);await f.page.locator(panel+'[data-state="INCLUDED_IN_PROMPT"]').waitFor();const included=await response.json();assert.equal(included.observedRequestDigest,p.promptDigest);assert.equal(included.realModelAcceptance,false);
  const checked=await clickPhase(f,'Resultat unabhängig prüfen','RESULT_CHECKED','result');assert.equal(checked.result.contractResultAccepted,true);assert.equal(checked.result.realModelAcceptance,false);await f.page.getByRole('button',{name:'Abschluss und Delta unabhängig lesen',exact:true}).click();await f.page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();await f.page.getByRole('button',{name:'Zielbeleg unabhängig auflösen',exact:true}).click();await f.page.locator(panel+'[data-state="TARGET_PROOF_RESOLVED"]').waitFor();assert.equal(f.readPersisted().revision,0);assert.equal(f.business(),business);
  await f.page.setViewportSize({width:390,height:844});await capture(f,'390607-current-native-context-result-and-proof');await f.page.evaluate(()=>{document.body.style.zoom='2';});await capture(f,'390607-css200-current-native-context');await f.page.evaluate(()=>{document.body.style.zoom='1';});assert.deepEqual(f.errors,[]);
@@ -261,7 +261,7 @@ test('700 AC02 plays recorded sequences without dispatch; a stopped late read ca
 });
 for(const missing of [1,2])test(`700 AC03 incomplete history gives no invented retention reason (missing sequence ${missing})`,async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const end=Number(await seq.locator('option').last().getAttribute('value'));assert.ok(end>2);await seq.selectOption(String(end));
   const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(join(f.root,'native-ui-displays-v2/resource-budget.sqlite'));try{
@@ -277,7 +277,7 @@ for(const missing of [1,2])test(`700 AC03 incomplete history gives no invented r
 });
 test('700 AC03 reads only the recorded candidate-set relation or unknown at the selected step',async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
@@ -326,7 +326,7 @@ test('700 AC04 renders only neutral steps for an unrecognized projector version'
 });
 test('700 seek reads the recorded preview card sizes, never a later preview at an earlier sequence',async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),business=f.business(),personal=f.readPersisted(),posts=[];
   f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
@@ -396,7 +396,7 @@ test('KS321 paired browser confirms only the selected real preview receipt for t
   const headers=s=>({origin,cookie:s.cookieHeader,'x-pan527-csrf':s.csrf});
   const waiting=owner.readInvited(headers(invited));assert.equal(waiting.status,202);
   const p=f.page,rec=p.getByRole('region',{name:'Taskverlauf'}),before=f.business();
-  await p.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(p);
+  await p.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await p.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(p);
   await p.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await p.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await p.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   async function click(label,suffix){const [r]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/context-projection/'+suffix)),rec.getByRole('button',{name:label,exact:true}).click()]);assert.equal(r.status(),200,suffix);return r;}
   const snap=await click('LIVE laden','snapshot');const live=JSON.parse((await snap.json()).snapshotBytes);

@@ -34,7 +34,7 @@ test('PUI-09 registration: caller selection, Node24 marker, aliases and executab
 });
 test('PUI-09 registration: additive bounded context owner keeps existing session/shell/native/profile ownership and hard gates',()=>{
  const graph=JSON.parse(readFileSync('verification/verification-dag-v2.json','utf8')),owners=graph.nodes.filter(n=>n.id==='pan541-shared-browser-shell-v1');assert.equal(owners.length,1,'PAN550_EXISTING_SHELL_OWNER_MISSING');const owner=owners[0];
- assert.equal(graph.nodes.length,109);assert.equal(graph.graphVersion,104);assert.deepEqual(owner.dependsOn,['pan516-native-procurement-v1','pan527-origin-session-v1']);assert.deepEqual(owner.inputs.filter(i=>inputs.some(([p])=>p===i.path)).map(({path,role})=>[path,role]),inputs);assert.ok(owner.ownedTests.includes('npm run pan550:test'));assert.equal(owner.riskClass,'HIGH');assert.equal(owner.globalInvalidation,false);
+ assert.equal(graph.nodes.length,122);assert.equal(graph.graphVersion,105);assert.deepEqual(owner.dependsOn,['pan516-native-procurement-v1','pan527-origin-session-v1']);assert.deepEqual(owner.inputs.filter(i=>inputs.some(([p])=>p===i.path)).map(({path,role})=>[path,role]),inputs);assert.ok(owner.ownedTests.includes('npm run pan550:test'));assert.equal(owner.riskClass,'HIGH');assert.equal(owner.globalInvalidation,false);
  const business=graph.nodes.find(n=>n.id==='pan442-bound-task-handles-v1');assert.ok(business);
  assert.deepEqual(business.inputs.filter(i=>offerInputs.some(([p])=>p===i.path)).map(({path,role})=>[path,role]),offerInputs);
  const observedInputDigests=Object.fromEntries(graph.nodes.flatMap(n=>n.inputs.map(i=>[i.path,i.sha256])));

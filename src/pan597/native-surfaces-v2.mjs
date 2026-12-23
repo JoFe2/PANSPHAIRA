@@ -28,7 +28,12 @@ export function createNativeWorkspaceSurfacesV2(options){
  ) STRICT;
  CREATE TABLE IF NOT EXISTS workspace_work_sessions_v1(id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, command_id TEXT UNIQUE REFERENCES workspace_ui_tasks_v2(command_id)) STRICT;
  CREATE TABLE IF NOT EXISTS workspace_surface_events_v2(seq INTEGER PRIMARY KEY AUTOINCREMENT,surface_id TEXT NOT NULL,command_id TEXT NOT NULL,phase TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS workspace_surface_admission_gates_v2(argument_digest TEXT PRIMARY KEY,principal_digest TEXT NOT NULL,command_id TEXT NOT NULL,expires_at_ms INTEGER NOT NULL) STRICT;
  `);
+ // Binding-key gate rows: keyed by every security-relevant field EXCEPT the
+ // volatile commandId/expiresAtMs, so mutating only those two cannot evade
+ // the gate. Legacy rows (gate_key NULL) predate binding keys.
+ transaction(()=>{if(!db.prepare('PRAGMA table_info(workspace_surface_admission_gates_v2)').all().some(c=>c.name==='gate_key'))db.exec('ALTER TABLE workspace_surface_admission_gates_v2 ADD COLUMN gate_key TEXT');});
  // Add self-label metadata to this SAME native surface table; never another registry.
  transaction(()=>{if(!db.prepare('PRAGMA table_info(workspace_surfaces_v2)').all().some(c=>c.name==='display_label_v1'))db.exec("ALTER TABLE workspace_surfaces_v2 ADD COLUMN display_label_v1 TEXT NOT NULL DEFAULT ''");});
  // Restart never silently redelivers an old epoch or clears unresolved markers.
@@ -39,6 +44,30 @@ export function createNativeWorkspaceSurfacesV2(options){
  function surfaceActor(headers,a){const r=surfaceRow(headers['x-pan597-surface']);if(!r||r.principal_digest!==a.digest||r.session_id!==a.binding.sessionId||r.tab_id!==a.binding.tabId||typeof headers['x-pan597-proof']!=='string'||!/^[a-f0-9]{64}$/.test(headers['x-pan597-proof'])||!sameSecret(r.proof_digest,hash(headers['x-pan597-proof'])))throw Error('SURFACE_PROOF_DENIED');if(r.revoked||r.boot_epoch!==t.bootEpoch)throw Error('SURFACE_RECONNECT_REQUIRED');return {...a,row:r};}
  function actor(headers){return surfaceActor(headers,authorization(headers));}
  function livePeer(headers,r){if(!r||r.revoked||r.boot_epoch!==t.bootEpoch)throw Error('SURFACE_STALE_DENIED');const a=authorization(headers);if(r.principal_digest!==a.digest||r.session_id!==a.binding.sessionId)throw Error('SURFACE_SCOPE_DENIED');const peer=contextSelection.surfacePeerBindingV2(headers,r.tab_id);if(peer.contextEpoch!==r.context_epoch)throw Error('SURFACE_CONTEXT_STALE_DENIED');if(peer.currentV2){const v=peer.currentV2,projection=reader.read(headers,{routeId:v.routeId,objectId:v.objectId,expectedRevision:v.dataRevision},peer);if(projection.projectionDigest!==v.projectionDigest)throw Error('SURFACE_VIEW_REVISION_STALE');}return peer;}
+ // All fields guard()/reader.read() would validate against live state, i.e.
+ // every field whose mutation could otherwise bypass a digest-keyed gate
+ // while still passing those checks. commandId and expiresAtMs are the only
+ // fields excluded: they are checked for exact custody below instead.
+ function admissionGateKey(c){return uiTaskDigestV2({schemaVersion:c.schemaVersion,sourceSurfaceId:c.sourceSurfaceId,sourceConnectionEpoch:c.sourceConnectionEpoch,sourceContextEpoch:c.sourceContextEpoch,sourceRevisionDigest:c.sourceRevisionDigest,targetSurfaceId:c.targetSurfaceId,targetConnectionEpoch:c.targetConnectionEpoch,targetContextEpoch:c.targetContextEpoch,targetRevisionDigest:c.targetRevisionDigest,targetLocalGeneration:c.targetLocalGeneration,routeId:c.routeId,objectId:c.objectId,expectedRevision:c.expectedRevision});}
+ function admissionGate(headers,c,bytes){
+  const gates=db.prepare('SELECT * FROM workspace_surface_admission_gates_v2 WHERE gate_key=?').all(admissionGateKey(c));
+  if(!gates.length)return; // No resolve issued a candidate for this binding: pre-existing direct PAN597 entry, unchanged.
+  const digest=t.principal(headers).digest;
+  if(gates.some(g=>g.principal_digest!==digest))throw Error('SURFACE_ADMISSION_GATE_DENIED');
+  // Resolve-issued bytes (and any command reusing their binding) may enter
+  // only through PAN548 begin(): an ACCEPTED invocation row whose stored
+  // candidate.argumentBytes is EXACTLY the incoming bytes. Resolve/admit
+  // alone, a forged row, a different principal, or a mutated commandId /
+  // expiresAtMs do not open the gate, because the mutated bytes never match
+  // the stored candidate bytes.
+  for(const gate of gates){
+   try{
+    const row=t.readRow('invocation:'+gate.command_id.slice('display:'.length));
+    if(row&&row.state==='ACCEPTED'&&row.principal_digest===digest&&JSON.parse(row.original_command)?.candidate?.argumentBytes===bytes)return;
+   }catch{ /* fall through to denial */ }
+  }
+  throw Error('SURFACE_ADMISSION_GATE_DENIED');
+ }
  function event(surfaceId,commandId,phase){db.prepare('INSERT INTO workspace_surface_events_v2(surface_id,command_id,phase)VALUES(?,?,?)').run(surfaceId,commandId,phase);const head=db.prepare('SELECT coalesce(max(seq),0) n FROM workspace_surface_events_v2').get().n;db.prepare('DELETE FROM workspace_surface_events_v2 WHERE seq<=?').run(Math.max(0,head-128));}
  function delivery(idValue){return db.prepare('SELECT * FROM workspace_surface_outbox_v2 WHERE command_id=?').get(id(idValue,'display'));}
  function command(row){return JSON.parse(row.original_command);}
@@ -118,8 +147,9 @@ export function createNativeWorkspaceSurfacesV2(options){
    const keys=['schemaVersion','commandId','sourceSurfaceId','sourceConnectionEpoch','sourceContextEpoch','sourceRevisionDigest','targetSurfaceId','targetConnectionEpoch','targetContextEpoch','targetRevisionDigest','targetLocalGeneration','routeId','objectId','expectedRevision','expiresAtMs'];const c=uiTaskClosedV2(value,keys);if(c.schemaVersion!=='pansphaira.workspace-surface/display-command/v2')throw Error('SURFACE_INPUT_DENIED');id(c.commandId,'display');id(c.sourceSurfaceId,'surface');id(c.targetSurfaceId,'surface');for(const v of [c.sourceRevisionDigest,c.targetRevisionDigest])if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))throw Error('SURFACE_REVISION_DIGEST_DENIED');for(const k of ['sourceConnectionEpoch','sourceContextEpoch','targetConnectionEpoch','targetContextEpoch','targetLocalGeneration','expectedRevision','expiresAtMs'])integer(c[k]);
    const a=actor(headers);if(c.sourceSurfaceId!==a.row.surface_id||c.sourceSurfaceId===c.targetSurfaceId)throw Error('SURFACE_TARGET_DENIED');const bytes=canonicalJson(c),digest=uiTaskDigestV2(c),prior=t.readRow(c.commandId);
    if(prior){if(prior.principal_digest!==a.digest||prior.request_digest!==digest||prior.original_command!==bytes)throw Error('SURFACE_COMMAND_ID_BYTES_CONFLICT');const row=delivery(c.commandId);return row?readback(headers,row):missingDelivery(headers,c.commandId);}
+   admissionGate(headers,c,bytes);
    if(c.expiresAtMs<=Date.now()||c.expiresAtMs>Date.now()+60000)throw Error('SURFACE_COMMAND_DEADLINE_DENIED');const target=surfaceRow(c.targetSurfaceId);if(!target)throw Error('SURFACE_TARGET_UNKNOWN');const prototype={command_id:c.commandId,original_command:bytes,source_id:c.sourceSurfaceId,target_id:c.targetSurfaceId,boot_epoch:t.bootEpoch};guard(headers,prototype);reader.read(headers,{routeId:c.routeId,objectId:c.objectId,expectedRevision:c.expectedRevision},a.binding);
-   transaction(()=>{actor(headers);guard(headers,prototype);if(db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n>=128||db.prepare("SELECT count(*) n FROM workspace_surface_outbox_v2 WHERE target_id=? AND status IN('ACCEPTED','DELIVERED','DATA_LOADED')").get(c.targetSurfaceId).n>=8)throw Error('SURFACE_BACKPRESSURE_DENIED');db.prepare("INSERT INTO workspace_ui_tasks_v2 VALUES(?,?,?,?,'ACCEPTED',1,NULL)").run(c.commandId,digest,bytes,a.digest);t.contextJournal.accepted(headers,c.commandId);db.prepare("INSERT INTO workspace_surface_outbox_v2 VALUES(?,?,?,'ACCEPTED',?,?,NULL,NULL,NULL,NULL)").run(c.commandId,c.sourceSurfaceId,c.targetSurfaceId,t.bootEpoch,bytes);const proof=t.contextJournal.issueTargetProof(headers,c.commandId,'PAN597_DOCUMENT_ACCEPTED',{issuer:'PAN597_NATIVE_SURFACE_OWNER',surfaceId:c.targetSurfaceId,connectionEpoch:c.targetConnectionEpoch,localGeneration:c.targetLocalGeneration,objectId:c.objectId,dataRevision:c.expectedRevision,resultRevision:null,deliveryAccepted:true,clientReportedDomCommit:false,physicalPixelSightCertified:false});t.contextJournal.record(headers,c.commandId,'TARGET_ACCEPTED',proof.proofId);event(c.targetSurfaceId,c.commandId,'ACCEPTED');});return readback(headers,delivery(c.commandId));
+   transaction(()=>{actor(headers);admissionGate(headers,c,bytes);guard(headers,prototype);if(db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n>=128||db.prepare("SELECT count(*) n FROM workspace_surface_outbox_v2 WHERE target_id=? AND status IN('ACCEPTED','DELIVERED','DATA_LOADED')").get(c.targetSurfaceId).n>=8)throw Error('SURFACE_BACKPRESSURE_DENIED');db.prepare("INSERT INTO workspace_ui_tasks_v2 VALUES(?,?,?,?,'ACCEPTED',1,NULL)").run(c.commandId,digest,bytes,a.digest);t.contextJournal.accepted(headers,c.commandId);db.prepare("INSERT INTO workspace_surface_outbox_v2 VALUES(?,?,?,'ACCEPTED',?,?,NULL,NULL,NULL,NULL)").run(c.commandId,c.sourceSurfaceId,c.targetSurfaceId,t.bootEpoch,bytes);const proof=t.contextJournal.issueTargetProof(headers,c.commandId,'PAN597_DOCUMENT_ACCEPTED',{issuer:'PAN597_NATIVE_SURFACE_OWNER',surfaceId:c.targetSurfaceId,connectionEpoch:c.targetConnectionEpoch,localGeneration:c.targetLocalGeneration,objectId:c.objectId,dataRevision:c.expectedRevision,resultRevision:null,deliveryAccepted:true,clientReportedDomCommit:false,physicalPixelSightCertified:false});t.contextJournal.record(headers,c.commandId,'TARGET_ACCEPTED',proof.proofId);event(c.targetSurfaceId,c.commandId,'ACCEPTED');});return readback(headers,delivery(c.commandId));
   },
   events(headers,value){
    const c=uiTaskClosedV2(value,['schemaVersion','cursor']);if(c.schemaVersion!=='pansphaira.workspace-surface/events/v2')throw Error('SURFACE_INPUT_DENIED');integer(c.cursor);const a=actor(headers);livePeer(headers,a.row);const extent=db.prepare('SELECT coalesce(min(seq),0) low,coalesce(max(seq),0) head FROM workspace_surface_events_v2').get();if(c.cursor>extent.head)throw Error('SURFACE_CURSOR_FUTURE_DENIED');
@@ -160,6 +190,20 @@ export function createNativeWorkspaceSurfacesV2(options){
    return {binding:a.binding,source:publicSurface(a.row),targets,catalog:reader.catalog(headers,a.binding)};
   },
   validateDisplay(headers,value){const a=actor(headers);if(value.sourceSurfaceId!==a.row.surface_id||value.sourceSurfaceId===value.targetSurfaceId)throw Error('SURFACE_TARGET_DENIED');guard(headers,{command_id:value.commandId,original_command:canonicalJson(value),source_id:value.sourceSurfaceId,target_id:value.targetSurfaceId,boot_epoch:t.bootEpoch});reader.read(headers,{routeId:value.routeId,objectId:value.objectId,expectedRevision:value.expectedRevision},a.binding);return true;},
+  // Mark resolve-issued display bytes as admission-gated by their binding
+  // (all fields except volatile commandId/expiresAtMs): surfaces.accept may
+  // take any command reusing that binding only once PAN548 begin() holds
+  // ACCEPTED invocation custody with byte-identical candidate bytes.
+  gateDisplayCandidate(headers,argumentBytes){
+   if(closed)throw Error('SURFACE_OWNER_CLOSED');
+   if(typeof argumentBytes!=='string'||argumentBytes.length>131072)throw Error('SURFACE_GATE_INPUT_DENIED');
+   const c=JSON.parse(argumentBytes);
+   if(c?.schemaVersion!=='pansphaira.workspace-surface/display-command/v2'||canonicalJson(c)!==argumentBytes||typeof c.commandId!=='string'||!/^display:[a-f0-9]{32}$/.test(c.commandId)||!Number.isSafeInteger(c.expiresAtMs))throw Error('SURFACE_GATE_INPUT_DENIED');
+   const a=actor(headers);
+   db.prepare('DELETE FROM workspace_surface_admission_gates_v2 WHERE expires_at_ms<=?').run(Date.now());
+   db.prepare(`INSERT INTO workspace_surface_admission_gates_v2(argument_digest,principal_digest,command_id,expires_at_ms,gate_key) VALUES(?,?,?,?,?) ON CONFLICT(argument_digest) DO UPDATE SET expires_at_ms=max(expires_at_ms,excluded.expires_at_ms),gate_key=excluded.gate_key`).run(uiTaskDigestV2(c),a.digest,c.commandId,c.expiresAtMs,admissionGateKey(c));
+   return true;
+  },
   readInvocationDisplayChild(headers,taskOwner,argumentBytes,argumentDigest){
    if(closed)throw Error('SURFACE_OWNER_CLOSED');
    if(taskOwner!==tasks||!db.isTransaction)throw Error('SURFACE_CHILD_BINDING_OWNER_DENIED');

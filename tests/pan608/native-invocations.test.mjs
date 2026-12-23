@@ -22,6 +22,19 @@ async function fixture(){
  const before=()=>f.store.read(f.sessions.authenticate(source.headers));
  return {f,source,target,tasks,reader,surfaces,owner,n,options,register,request,selection,execution,before,count(){return n.db.prepare('SELECT count(*) n FROM workspace_ui_tasks_v2').get().n;},async close(){owner.close();surfaces.close();tasks.close();await f.close();}};
 }
+test('611 product path: routerArgumentPreview uses verified context, baseline only, no adapter/grant',async()=>{
+ const x=await fixture();try{
+  const rev=x.source.context.primaryObject.revision;
+  const baseReq={schemaVersion:'pansphaira.workspace-invocation/router-argument-preview/v1',context:x.f.verification(x.source),field:{fieldId:'note',kind:'FREE_TEXT',schema:{type:'string',maxLength:40}},knownCompleteCandidates:[{value:'baseline value',binding:{revision:rev}}],measuredNeed:null,specialistEnabled:true,maxAdapterCalls:1,maxEffortUnits:2,usedEffortUnits:0};
+  const r=x.owner.routerArgumentPreview(x.source.headers,baseReq);
+  assert.equal(r.outcome,'PREVIEW');assert.equal(r.value,'baseline value');assert.equal(r.specialistUsed,false);assert.equal(r.adapterCalls,0);assert.equal(r.executionAuthorityGranted,false);assert.equal(r.sendGrant,false);
+  const malformed=x.owner.routerArgumentPreview(x.source.headers,{...baseReq,knownCompleteCandidates:[{value:'x'}],specialistEnabled:false});
+  assert.equal(malformed.outcome,'CLARIFY');assert.equal(malformed.route,'MAIN');assert.equal(malformed.value,null);
+  const none=x.owner.routerArgumentPreview(x.source.headers,{...baseReq,knownCompleteCandidates:[],specialistEnabled:false});
+  assert.equal(none.outcome,'CLARIFY');assert.equal(none.route,'MAIN');
+  assert.equal(x.count(),0);
+ }finally{await x.close();}
+});
 test('608 AC01/02 actual native resolver supplies complete versioned candidate bytes/revisions/refs/scope/policy/deadline, no model or side effect',async()=>{
  const x=await fixture();try{const prior=x.before(),r=x.owner.resolve(x.source.headers,x.request());assert.equal(r.outcome,'RESOLVED');assert.ok(r.set.candidates.length>1);assert.equal(r.set.policyRef,workspaceInvocationPolicyRefV1);const {setDigest,...unsigned}=r.set;assert.equal(setDigest,uiTaskDigestV2(unsigned));for(const c of r.set.candidates){assert.equal(c.schemaVersion,'pansphaira.workspace-invocation/candidate/v1');assert.equal(c.argumentDigest,uiTaskDigestV2(JSON.parse(c.argumentBytes)));assert.equal(c.revisions.viewRevision,prior.revision);assert.equal(c.revisions.viewDigest,prior.viewDigest);assert.equal(c.objectRef.objectId,x.source.context.primaryObject.objectId);assert.equal(c.targetRef.surfaceId,x.source.surface.surfaceId);assert.equal(c.scope.binding.role,'reviewer');assert.equal(c.constraints.noSend,true);assert.equal(c.constraints.personalSave,false);assert.ok(c.expiresAtMs<=x.source.context.lease.expiresAtMs);assert.equal(c.policyRef,r.set.policyRef);}assert.equal(x.count(),0);assert.deepEqual(x.before(),prior);assert.equal(r.model,'NOT_RUN');assert.equal(r.executionAuthorityGranted,false);}finally{await x.close();}
 });

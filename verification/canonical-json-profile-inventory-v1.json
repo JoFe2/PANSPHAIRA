@@ -1067,6 +1067,14 @@
       "fromSha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b",
       "toSha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d",
       "reason": "Register the bounded voice successor after the published receiver binding without changing historical catalogs."
+    },
+    {
+      "migrationId": "PAN-SOURCE-FEATURES/INTEGRITY-GENERATOR/V121",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 121,
+      "fromSha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d",
+      "toSha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4",
+      "reason": "Register source-only feature suites and their verification ownership without changing the public archive file set."
     }
   ],
   "scanScope": {
@@ -1109,15 +1117,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1327,
-    "declarationSites": 37,
-    "declarationFiles": 37,
-    "importSites": 356,
-    "importFiles": 355,
+    "filesScanned": 1368,
+    "declarationSites": 40,
+    "declarationFiles": 40,
+    "importSites": 366,
+    "importFiles": 365,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2904,
-    "ledgerUniquePaths": 2904
+    "ledgerEntries": 2958,
+    "ledgerUniquePaths": 2958
   },
   "profiles": [
     {
@@ -1190,7 +1198,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d"
+      "sha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1415,6 +1423,30 @@
       "owner": "video-production-reference",
       "pinned": true,
       "sha256": "a1abaca9ff5e319e082de36dd7d42c02889d223aec8c5132139599d34a7d6977"
+    },
+    {
+      "file": "src/pan530/portable-export-bundle.mjs",
+      "line": 30,
+      "classification": "implementation",
+      "owner": "pan530",
+      "pinned": false,
+      "sha256": null
+    },
+    {
+      "file": "src/pan694/once-approval-v1.mjs",
+      "line": 17,
+      "classification": "implementation",
+      "owner": "pan694",
+      "pinned": false,
+      "sha256": null
+    },
+    {
+      "file": "src/pan694/timeline-v1.mjs",
+      "line": 22,
+      "classification": "implementation",
+      "owner": "pan694",
+      "pinned": false,
+      "sha256": null
     }
   ],
   "reexports": [
@@ -1712,8 +1744,8 @@
     },
     {
       "owner": "tests",
-      "importSites": 81,
-      "importFiles": 80
+      "importSites": 85,
+      "importFiles": 84
     },
     {
       "owner": "usage-insights",
@@ -1724,6 +1756,36 @@
       "owner": "video-production-reference",
       "importSites": 2,
       "importFiles": 2
+    },
+    {
+      "owner": "pan518",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan530",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan609",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan703",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan715",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "rec-sim",
+      "importSites": 1,
+      "importFiles": 1
     }
   ],
   "similarShape": [
@@ -2006,7 +2068,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d",
+      "sha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4",
       "basis": "profile-version-migration"
     },
     {
