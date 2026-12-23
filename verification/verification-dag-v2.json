@@ -5917,12 +5917,12 @@
         {
           "path": "package.json",
           "role": "TOOLCHAIN",
-          "sha256": "477f3cd06f1183cfe5f9f474f80f7cf2b528256eaf4069cf936fe4961864f6d3"
+          "sha256": "29181262ddd10f1053c81c5af021347b767b5d8fe7be06aa58cab78129d50728"
         },
         {
           "path": "package-lock.json",
           "role": "TOOLCHAIN",
-          "sha256": "921fd8c135928a0206d129a219d544dbf4969644aa9a6869c6770075743ec850"
+          "sha256": "8c28cda90911a565982c77a4a6c0d529932c63115485adcc314abadcee1d855f"
         },
         {
           "path": "tsconfig.json",
