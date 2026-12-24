@@ -178,7 +178,9 @@ test('700 retired selection stays in HISTORIE without stale LIVE rows; LIVE rere
   const business=f.business(),persisted=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
   const response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
   const [history]=await Promise.all([response('read'),rec.getByRole('button',{name:'Historie lesen'}).click()]);const unavailable=JSON.parse((await history.json()).snapshotBytes);assert.equal(unavailable.gap.reason,'SOURCE_RETIRED');
-  await rec.getByText(/LIVE erneut laden/).waitFor();assert.match(await rec.innerText(),/HISTORIE · Sequenz 1/);assert.match(await rec.innerText(),/nicht rekonstruierbar/i);assert.equal(await row.count(),0);assert.equal(await rec.locator('option').count(),0);
+  await rec.getByText(/LIVE erneut laden/).waitFor();assert.match(await rec.innerText(),/HISTORIE · Sequenz 1/);assert.match(await rec.innerText(),/nicht rekonstruierbar/i);assert.equal(await row.count(),0);
+  assert.equal(await rec.getByLabel('Aufgezeichnete Ownersequenz',{exact:true}).evaluate(select=>select.options.length),0);
+  assert.deepEqual(await rec.locator('option').allTextContents(),['Halbes Tempo','Normal','Doppeltes Tempo'],'only static pace choices may remain');
   await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-retired.png')});
   const [fresh]=await Promise.all([response('snapshot'),load.click()]);const snapshot=JSON.parse((await fresh.json()).snapshotBytes);assert.equal(snapshot.privacyEpoch,unavailable.privacyEpoch);assert.ok(snapshot.tasks.some(t=>t.privacyRedacted));
   await rec.getByText('LIVE',{exact:true}).waitFor();assert.deepEqual(await row.allTextContents(),snapshot.tasks.map(t=>`${t.taskId} · ${t.state}`));assert.doesNotMatch(await rec.innerText(),/ · COMPLETED/);
@@ -244,6 +246,35 @@ test('701 historical inspection shows RUNNING only after explicit native owner r
   await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const seq=await rec.getByLabel('Aufgezeichnete Ownersequenz').inputValue();await rec.getByRole('button',{name:'Historie lesen'}).click();await rec.getByText('HISTORIE · Sequenz '+seq,{exact:true}).waitFor();await rec.getByText('Aufgezeichnete Schritte',{exact:true}).click();
   const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/read')),rec.getByRole('button',{name:'Aktuellen Pausenstand lesen'}).click()]);assert.equal(response.status(),200);assert.deepEqual((await response.json()).control,resumed);
   await rec.getByText('Beim Lesen: Neue Aktionen sind nicht angehalten. Die Historie pausiert den Livebetrieb nicht.',{exact:true}).waitFor();assert.deepEqual(posts,['snapshot','history','current-control'].map((op,i)=>['/t/tenant-a/workspace/context-projection/'+(i?'read':'snapshot'),'pansphaira.workspace-context-projection/'+op+'-request/v1']));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('695 local playback pace spaces actual historical reads without dispatch or a profile write',async t=>{
+ const f=await fixture();try{
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();
+  const ids=await seq.locator('option').evaluateAll(os=>os.map(o=>o.value));assert.ok(ids.length>=2);
+  const pace=rec.getByRole('combobox',{name:'Abspieltempo (nur Historie)',exact:true});
+  assert.equal(await pace.count(),1,'separate local playback pace required');assert.equal(await pace.inputValue(),'1');
+  const before=f.business(),profile=f.readPersisted(),calls=[];
+  f.page.on('request',r=>{
+   const path=new URL(r.url()).pathname;
+   if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>path.endsWith(s)))calls.push({path,seq:r.postDataJSON().ownerSeq,at:performance.now()});
+  });
+  const intervals=[];
+  for(const [key,rate,delay] of [['Home','0.5',1500],['ArrowDown','1',750],['End','2',375]]){
+   await seq.selectOption(ids.at(-2));await pace.focus();await pace.press(key);assert.equal(await pace.inputValue(),rate);
+   assert.deepEqual(calls,[],'selecting a pace must not dispatch');
+   await rec.getByRole('button',{name:'Historie abspielen'}).press('Enter');
+   await rec.getByText('Ende der Wiedergabe',{exact:true}).waitFor();
+   assert.deepEqual(calls.map(c=>[c.path,c.seq]),ids.slice(-2).map(s=>['/t/tenant-a/workspace/context-projection/read',Number(s)]));
+   const elapsed=calls[1].at-calls[0].at;
+   assert.ok(elapsed>=delay-50,`premature history read at ${rate}× after ${elapsed} ms`);
+   intervals.push(elapsed);t.diagnostic(JSON.stringify({rate,intervalMs:elapsed,sequences:calls.map(c=>c.seq)}));
+   calls.length=0;
+  }
+  assert.ok(intervals[0]>intervals[1]&&intervals[1]>intervals[2],'faster playback must shorten the interval between reads');
+  assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
 test('700 AC02 plays recorded sequences without dispatch; a stopped late read cannot overwrite the end',async()=>{
