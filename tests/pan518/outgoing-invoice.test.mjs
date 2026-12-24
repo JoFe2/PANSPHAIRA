@@ -6,13 +6,39 @@ import {createHash} from 'node:crypto';
 import {nativeTradeFixture} from '../fixtures/pan515/native-trade-fixture.mjs';
 import * as trade from '../../src/pan515/trade-state.mjs';
 import * as inv from '../../src/pan518/outgoing-invoice.mjs';
-import {digest} from '../../src/pan473/scope-profile.mjs';
+import {digest,openNative} from '../../src/pan473/scope-profile.mjs';
 import common from '../../contracts/trade/common-trade-01-v1.json' with {type:'json'};
+
+// Reconstruct a legacy database in the test fixture, never via production issuance.
+function seedLegacy(root){
+  const binding=trade.readPan515TradeState({root}).binding;
+  const db=openNative(root,'target',false);
+  try{
+    db.exec('CREATE TABLE pan518_binding(id INTEGER PRIMARY KEY CHECK(id=1),record TEXT NOT NULL);CREATE TABLE pan518_documents(revision INTEGER PRIMARY KEY,business_key TEXT UNIQUE NOT NULL,record TEXT NOT NULL);CREATE TABLE pan518_archive(revision INTEGER PRIMARY KEY,document_key TEXT NOT NULL,record TEXT NOT NULL);CREATE TABLE pan518_validator(revision INTEGER PRIMARY KEY,document_key TEXT NOT NULL,record TEXT NOT NULL);');
+    db.prepare('INSERT INTO pan518_binding VALUES(1,?)').run(JSON.stringify({
+      schemaVersion:inv.PAN518_PROFILE_V1,leadingStore:'PAN472_TARGET_SQLITE',tradeBindingDigest:digest(binding),
+      currency:'EUR',archiveStoreId:'SYN-ARCHIVE-01',bundle:makeBundle(),qualification:{scope:'LOCAL_SYNTHETIC_ONLY'},authority:{productivePostingAuthorized:false}}));
+    for(const table of ['pan518_binding','pan518_documents','pan518_archive','pan518_validator']){
+      for(const op of ['UPDATE','DELETE'])db.exec(`CREATE TRIGGER ${table}_${op.toLowerCase()}_immutable BEFORE ${op} ON ${table} BEGIN SELECT RAISE(ABORT,'PAN518_HISTORY_IMMUTABLE_DENIED'); END`);
+    }
+  }finally{db.close();}
+}
+function seedPreview(preview,args){
+  const result=preview(args);
+  if(result.outcome==='PREVIEW_ONLY'){
+    const db=openNative(args.root,'target',false),d=result.document;
+    try{db.prepare('INSERT INTO pan518_documents VALUES(?,?,?)').run(d.revision,d.businessKey,JSON.stringify(d));}
+    finally{db.close();}
+  }
+  return result;
+}
+const legacyInvoice=args=>seedPreview(inv.previewPan518Invoice,args);
+const legacyCredit=args=>seedPreview(inv.previewPan518Credit,args);
 
 const owner='LOCAL_SYNTHETIC_OWNER';
 const command=(kind,revision,id,quantity,referenceId=null,extra={})=>({schemaVersion:'pansphaira.pan517/fulfilment-command/v1',effectId:id,transportId:'synthetic:transport-'+id.toLowerCase(),expectedRevision:revision,orderId:'SO-01',lineId:'1',articleId:'ARTICLE-A',warehouseId:'WH-01',unit:'STK',kind,quantity,referenceId,effectiveAt:'2026-06-29T10:00:00Z',reason:'Explicit local synthetic fulfilment evidence',...extra});
 const apply=(root,c)=>trade.executePan515TradeCommand({root,command:c,grant:trade.authorizePan515TradeCommand({root,command:c,owner})});
-async function prepared({dispatch=true}={}){
+async function prepared({dispatch=true,kosit=false}={}){
   const f=await nativeTradeFixture({common:true});
   try{
     trade.initializePan515TradeState({root:f.root,owner,caseId:common.id});
@@ -24,7 +50,8 @@ async function prepared({dispatch=true}={}){
       apply(f.root,command('PACK',5,'PA-01',8,'PK-01'));
       apply(f.root,command('ISSUE',6,'SH-01',8,'PA-01',{reservationId:'RS-01',reservationEventId:'RC-01',dispatchNoteId:'DN-01',physicalEvidenceId:'EV-01',promiseRevision:1,effectiveAt:common.shipments[0].dispatched_at}));
     }
-    inv.initializePan518Outgoing({root:f.root,owner,bundle:makeBundle(),archiveStoreId:'SYN-ARCHIVE-01'});
+    if(kosit)inv.initializePan518Outgoing({root:f.root,owner,archiveStoreId:'LOCAL-ORIGINALS'});
+    else seedLegacy(f.root);
     return f;
   }catch(e){f.close();throw e;}
 }
@@ -59,43 +86,43 @@ const redigested=(doc,xml)=>{const t={...doc,xml};t.xmlSha256=sha(xml);const {do
 
 test('AC1 confirmed dispatch is billed exactly once; partial then remainder, retry reconciles',async()=>{
   const f=await prepared();try{
-    const first=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',quantity:3,issueDate:'2026-06-30'});
-    assert.equal(first.outcome,'DOCUMENT_PERSISTED');assert.equal(first.document.documentNumber,'RE-2026-0001');
+    const first=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',quantity:3,issueDate:'2026-06-30'});
+    assert.equal(first.outcome,'PREVIEW_ONLY');assert.equal(first.document.documentNumber,'RE-2026-0001');
     assert.deepEqual(first.document.totals,{netMinor:30000,taxMinor:5700,grossMinor:35700});
-    assert.equal(inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',quantity:3,issueDate:'2026-06-30'}).outcome,'RECONCILED_NO_DUPLICATE');
-    const rest=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'});
+    assert.equal(legacyInvoice({root:f.root,owner,shipmentId:'SH-01',quantity:3,issueDate:'2026-06-30'}).outcome,'RECONCILED_NO_DUPLICATE');
+    const rest=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'});
     assert.equal(rest.document.quantity,5);assert.equal(rest.document.documentNumber,'RE-2026-0002');
-    assert.throws(()=>inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}),/PAN518_ALREADY_FULLY_BILLED_DENIED/);
-    assert.throws(()=>inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-99',issueDate:'2026-06-30'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
+    assert.throws(()=>legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}),/PAN518_ALREADY_FULLY_BILLED_DENIED/);
+    assert.throws(()=>legacyInvoice({root:f.root,owner,shipmentId:'SH-99',issueDate:'2026-06-30'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
     assert.equal(inv.readPan518Outgoing({root:f.root}).documents.length,2);
   }finally{f.close();}
 });
 test('AC1/negative: invoice without confirmed dispatch and over-billing are denied',async()=>{
   const f=await prepared({dispatch:false});try{
-    assert.throws(()=>inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
-    assert.throws(()=>inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-02',issueDate:'2026-07-03'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
+    assert.throws(()=>legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
+    assert.throws(()=>legacyInvoice({root:f.root,owner,shipmentId:'SH-02',issueDate:'2026-07-03'}),/PAN518_CONFIRMED_FULFILMENT_BASIS_REQUIRED_DENIED/);
   }finally{f.close();}
   const g=await prepared();try{
-    assert.throws(()=>inv.issuePan518Invoice({root:g.root,owner,shipmentId:'SH-01',quantity:9,issueDate:'2026-06-30'}),/PAN518_OVERBILLING_DENIED/);
+    assert.throws(()=>legacyInvoice({root:g.root,owner,shipmentId:'SH-01',quantity:9,issueDate:'2026-06-30'}),/PAN518_OVERBILLING_DENIED/);
     assert.equal(inv.readPan518Outgoing({root:g.root}).documents.length,0);
   }finally{g.close();}
 });
 test('AC1 credit carries stable correction reference, is signed, and cannot over-credit or duplicate',async()=>{
   const f=await prepared();try{
-    const invoice=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
-    const credit=inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'});
+    const invoice=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
+    const credit=legacyCredit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'});
     assert.equal(credit.document.kind,'CREDIT_NOTE');assert.deepEqual(credit.document.correctionOf,[invoice.documentNumber,'1',invoice.documentDigest]);
     assert.deepEqual(credit.document.totals,{netMinor:-10000,taxMinor:-1900,grossMinor:-11900});
-    assert.ok(credit.document.xml.includes('<CreditNote '));assert.ok(credit.document.xml.includes('<cac:CreditNoteLine>'));assert.ok(credit.document.xml.includes('<cbc:TaxAmount currencyID="EUR">-19.00</cbc:TaxAmount>'));
-    assert.equal(inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).outcome,'RECONCILED_NO_DUPLICATE');
-    assert.throws(()=>inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:8,issueDate:'2026-07-06',reason:'Too much'}),/PAN518_CREDIT_EXCEEDS_INVOICED_DENIED/);
-    assert.throws(()=>inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:'RE-2026-9999',quantity:1,issueDate:'2026-07-06',reason:'No original'}),/PAN518_ORIGINAL_INVOICE_REQUIRED_DENIED/);
+    assert.ok(credit.document.xml.includes('<CreditNote '));assert.ok(credit.document.xml.includes('<cac:CreditNoteLine>'));assert.ok(credit.document.xml.includes('<cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount>'));
+    assert.equal(legacyCredit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).outcome,'RECONCILED_NO_DUPLICATE');
+    assert.throws(()=>legacyCredit({root:f.root,owner,invoiceDocumentNumber:invoice.documentNumber,quantity:8,issueDate:'2026-07-06',reason:'Too much'}),/PAN518_CREDIT_EXCEEDS_INVOICED_DENIED/);
+    assert.throws(()=>legacyCredit({root:f.root,owner,invoiceDocumentNumber:'RE-2026-9999',quantity:1,issueDate:'2026-07-06',reason:'No original'}),/PAN518_ORIGINAL_INVOICE_REQUIRED_DENIED/);
     assert.equal(inv.readPan518Outgoing({root:f.root}).documents.length,2);
   }finally{f.close();}
 });
 test('AC2 redigested forgeries against pinned tax config and contract price are denied',async()=>{
   const f=await prepared();try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document; // qty 8, pinned 10000, 19%
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document; // qty 8, pinned 10000, 19%
     const binding={bundle:makeBundle()};
     inv.verifyPan518Document(doc,binding); // unmodified passes
     // Wrong VAT (16%), totals + XML + digests all recomputed from 16%: self-consistent.
@@ -108,14 +135,14 @@ test('AC2 redigested forgeries against pinned tax config and contract price are 
     // its bundle/tax-config digests no longer match that binding.
     assert.throws(()=>inv.verifyPan518Document(doc,{bundle:makeBundle({vatRateBps:1600})}),/PAN518_DOCUMENT_BUNDLE_DRIFT_DENIED/);
     // Credit note with forged VAT must be rejected the same way.
-    const credit=inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:doc.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).document;
+    const credit=legacyCredit({root:f.root,owner,invoiceDocumentNumber:doc.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).document;
     assert.throws(()=>inv.verifyPan518Document(forged(credit,{vatRateBps:1600}),binding),/PAN518_DOCUMENT_TAX_CONFIG_DENIED/);
     assert.throws(()=>inv.verifyPan518Document(forged(credit,{unitNetMinor:100}),binding),/PAN518_PINNED_UNIT_PRICE_DENIED/);
   }finally{f.close();}
 });
 test('AC2 independent recomputation catches 1-cent tampering, wrong tax config and currency mix',async()=>{
   const f=await prepared();try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
     const binding={bundle:makeBundle()};
     assert.throws(()=>inv.verifyPan518Document({...doc,totals:{...doc.totals,netMinor:doc.totals.netMinor+1}},binding),/PAN518_AMOUNT_RECOMPUTATION_DENIED/);
     assert.throws(()=>inv.verifyPan518Document({...doc,totals:{...doc.totals,taxMinor:doc.totals.taxMinor+1},currency:'USD'},binding),/PAN518_CURRENCY_MIX_DENIED/);
@@ -125,7 +152,7 @@ test('AC2 independent recomputation catches 1-cent tampering, wrong tax config a
 });
 test('AC2 XML amounts are checked in every occurrence after digest recomputation',async()=>{
   const f=await prepared();try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document; // qty 8, unit 100.00, tax 152.00
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document; // qty 8, unit 100.00, tax 152.00
     const binding={bundle:makeBundle()};
     inv.verifyPan518Document(doc,binding); // unmodified passes
     // First TaxAmount only (second still correct): existence check would pass.
@@ -143,10 +170,10 @@ test('AC2 XML amounts are checked in every occurrence after digest recomputation
     assert.throws(()=>inv.verifyPan518Document(redigested(doc,doc.xml.replace('currencyID="EUR"','currencyID="USD"')),binding),/PAN518_XML_AMOUNT_MISMATCH_DENIED/);
     assert.throws(()=>inv.verifyPan518Document(redigested(doc,doc.xml.replace('InvoicedQuantity','CreditedQuantity')),binding),/PAN518_XML_AMOUNT_MISMATCH_DENIED/);
     // Credit note: CreditedQuantity / negative amounts must also be exact.
-    const credit=inv.issuePan518Credit({root:f.root,owner,invoiceDocumentNumber:doc.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).document;
+    const credit=legacyCredit({root:f.root,owner,invoiceDocumentNumber:doc.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic return credit'}).document;
     inv.verifyPan518Document(credit,binding);
     assert.throws(()=>inv.verifyPan518Document(redigested(credit,credit.xml.replace('<cbc:CreditedQuantity unitCode="C62">1</cbc:CreditedQuantity>','<cbc:CreditedQuantity unitCode="C62">2</cbc:CreditedQuantity>')),binding),/PAN518_XML_AMOUNT_MISMATCH_DENIED/);
-    assert.throws(()=>inv.verifyPan518Document(redigested(credit,credit.xml.replace('>-19.00</cbc:TaxAmount>','>-18.99</cbc:TaxAmount>')),binding),/PAN518_XML_AMOUNT_MISMATCH_DENIED/);
+    assert.throws(()=>inv.verifyPan518Document(redigested(credit,credit.xml.replace('>19.00</cbc:TaxAmount>','>18.99</cbc:TaxAmount>')),binding),/PAN518_XML_AMOUNT_MISMATCH_DENIED/);
   }finally{f.close();}
 });
 test('AC3 bundle pins exactly XRechnung 3.0, validator, tax config and runtime; drift is denied',async()=>{
@@ -166,7 +193,7 @@ test('AC3 bundle pins exactly XRechnung 3.0, validator, tax config and runtime; 
   try{ assert.throws(()=>inv.initializePan518Outgoing({root:g.root,owner,bundle:forgedBundle({validator:{id:'attacker:fake',version:'9.9.9',digest:'f'.repeat(64)}}),archiveStoreId:'SYN-ARCHIVE-01'}),/PAN518_VALIDATOR_PIN_MISMATCH_DENIED/); }
   finally{g.close();}
   const f=await prepared();try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
     const confirmation={validatorId:'synthetic:xrechnung-validator',validatorVersion:'1.0.0-synthetic-pin',validatorDigest:'a'.repeat(64),bundleDigest:inv.readPan518Outgoing({root:f.root}).bundleDigest,runId:'synthetic:run-01',result:'PASS',confirmedAt:'2026-06-30T12:00:00Z'};
     assert.equal(inv.recordPan518ValidatorConfirmation({root:f.root,owner,businessKey:doc.businessKey,confirmation}).outcome,'VALIDATOR_CONFIRMED_LOCAL_EVIDENCE');
     assert.deepEqual(inv.recordPan518ValidatorConfirmation({root:f.root,owner,businessKey:doc.businessKey,confirmation}).qualification,{localEvidenceConfirmed:true,externalValidatorConfirmed:false,legalConformanceClaimed:false});
@@ -188,7 +215,7 @@ test('AC3 bundle pins exactly XRechnung 3.0, validator, tax config and runtime; 
 });
 test('AC2/negative: external XML resource references are denied even after re-digestion',async()=>{
   const f=await prepared();try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
     const binding={bundle:makeBundle()};
     inv.verifyPan518Document(doc,binding); // unmodified (xmlns http URIs) passes
     const inject=(xml,insert,anchor='</Invoice>')=>xml.replace(anchor,insert+anchor);
@@ -219,7 +246,7 @@ test('AC2/negative: external XML resource references are denied even after re-di
 test('AC4 archive acknowledgement only counts after re-reading the original bytes',async()=>{
   const f=await prepared();const dir=mkdtempSync(join(process.env.TMPDIR,'pan518-archive-'));
   try{
-    const doc=inv.issuePan518Invoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
+    const doc=legacyInvoice({root:f.root,owner,shipmentId:'SH-01',issueDate:'2026-06-30'}).document;
     const ref='synthetic:arch-01.xml';writeFileSync(join(dir,ref),doc.xml);
     const retrieve=r=>readFileSync(join(dir,r));
     const ack={acknowledgementId:'synthetic:ack-01',archiveReference:ref,storeId:'SYN-ARCHIVE-01',storedSha256:sha(doc.xml),confirmedAt:'2026-06-30T13:00:00Z'};
@@ -229,4 +256,48 @@ test('AC4 archive acknowledgement only counts after re-reading the original byte
     assert.equal(inv.confirmPan518Archive({root:f.root,owner,businessKey:doc.businessKey,acknowledgement:ack,retrieve}).outcome,'ARCHIVE_CONFIRMED');
     const readback=inv.readPan518Outgoing({root:f.root});assert.equal(readback.documents[0].archiveConfirmed,true);assert.equal(readback.documents[0].archiveStatus,'CONFIRMED_READBACK');
   }finally{f.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('Legacy pins cannot initialize or issue new documents',async()=>{
+  const f=await prepared();try{
+    const args={root:f.root,owner,shipmentId:'SH-01',quantity:1,issueDate:'2026-07-01'};
+    assert.throws(()=>inv.initializePan518Outgoing({...args,bundle:makeBundle(),archiveStoreId:'LOCAL-ORIGINALS'}),/LEGACY_READ_ONLY/);
+    assert.throws(()=>inv.issuePan518Invoice(args),/LEGACY_READ_ONLY/);
+    assert.equal(inv.readPan518Outgoing(args).documents.length,0);
+    const invoice=legacyInvoice(args).document;
+    assert.throws(()=>inv.issuePan518Credit({...args,invoiceDocumentNumber:invoice.documentNumber,reason:'Synthetic correction'}),/LEGACY_READ_ONLY/);
+    assert.equal(inv.readPan518Outgoing(args).documents.length,1);
+  }finally{f.close();}
+});
+if(process.env.PAN518_KOSIT_HOME)test('KoSIT: validate both stored originals; no bypass, no duplicate, rollback on failure',async()=>{
+  const f=await prepared({kosit:true}),home=process.env.PAN518_KOSIT_HOME;
+  try{
+    const args={root:f.root,owner,shipmentId:'SH-01',quantity:8,issueDate:'2026-07-01'};
+    delete process.env.PAN518_KOSIT_HOME;
+    assert.throws(()=>inv.issuePan518Invoice(args),/PAN518_KOSIT_HOME_REQUIRED/);
+    assert.equal(inv.readPan518Outgoing(args).documents.length,0);
+    process.env.PAN518_KOSIT_HOME=home;
+    const {document,validation}=inv.issuePan518Invoice(args);
+    assert.equal(validation.xmlSha256,sha(document.xml));
+    assert.equal(inv.issuePan518Invoice(args).outcome,'RECONCILED_NO_DUPLICATE');
+    assert.throws(()=>inv.recordPan518ValidatorConfirmation({...args,businessKey:document.businessKey,confirmation:validation}),/CALLER_CONFIRMATION_DENIED/);
+    const credit=inv.issuePan518Credit({...args,invoiceDocumentNumber:document.documentNumber,quantity:1,issueDate:'2026-07-05',reason:'Synthetic correction'});
+    assert.ok(credit.document.totals.taxMinor<0);
+    const rb=inv.readPan518Outgoing(args);
+    assert.equal(rb.validatorConfirmations.length,2);
+    for(const [i,d] of rb.documents.entries()){
+      assert.equal(d.validatorStatus,'VALIDATED_KOSIT');
+      assert.equal(rb.validatorConfirmations[i].xmlSha256,sha(d.xml));
+      assert.equal(d.archiveConfirmed,false);
+      const acknowledgement={storeId:'LOCAL-ORIGINALS',archiveReference:d.xmlSha256+'.xml',storedSha256:d.xmlSha256,
+        acknowledgementId:'synthetic:'+d.xmlSha256,confirmedAt:'2026-07-06T00:00:00Z'};
+      assert.throws(()=>inv.confirmPan518Archive({...args,businessKey:d.businessKey,acknowledgement,retrieve:()=>Buffer.from(d.xml)},true),/INTERNAL_ARCHIVE_REQUIRED/);
+      assert.equal(inv.readPan518Outgoing(args).documents[i].archiveConfirmed,false);
+      const directory=mkdtempSync(join(f.root,'originals-'));
+      const opts={...args,businessKey:d.businessKey,directory};
+      assert.equal(inv.archivePan518Original(opts).outcome,'ARCHIVE_CONFIRMED');
+      assert.equal(inv.archivePan518Original(opts).outcome,'RECONCILED_SAME_ARCHIVE_ACK');
+      writeFileSync(join(directory,d.xmlSha256+'.xml'),'wrong');
+      assert.throws(()=>inv.archivePan518Original(opts),/ARCHIVE_ORIGINAL_READBACK_DENIED/);
+    }
+  }finally{process.env.PAN518_KOSIT_HOME=home;f.close();}
 });

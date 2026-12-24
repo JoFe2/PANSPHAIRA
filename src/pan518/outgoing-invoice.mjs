@@ -4,7 +4,7 @@
 // explicitly pinned XRechnung 3.0 bundle, and VALIDATED / ARCHIVED status
 // require separate, read-back external validator / archive evidence.
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync,openSync,fstatSync,closeSync,constants} from 'node:fs';
 import {join} from 'node:path';
 import {acquireLocalJournalOwner} from '../../demo/runtime/local-journal-owner.mjs';
 import {openNative,transaction,canonicalJson,digest,exact,fail,guardsMatch} from '../pan473/scope-profile.mjs';
@@ -21,6 +21,68 @@ export const PAN518_XRECHNUNG_PROFILE_VERSION='3.0';
 // real validator remain external open duties (see architecture doc).
 export const PAN518_PINNED_VALIDATOR=Object.freeze({id:'synthetic:xrechnung-validator',version:'1.0.0-synthetic-pin',digest:'a'.repeat(64)});
 export const PAN518_PINNED_RUNTIME_DIGEST='b'.repeat(64);
+
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {resolve} from 'node:path';
+
+// KoSIT XRechnung 3.0.2 summer bundle, Linux x64 OpenJDK 21.0.13+2.
+const jarHash='799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9';
+const configHash='2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8';
+const runtimePins={
+  'bin/java':'8fa62e1fd852e1b127dd3298ef276cb7ee12ad9d07f6c311dae1ae28ce896a5b',
+  'lib/modules':'7f55ba755905f633d36a2697938318dbfb9084bcf532e945b78ae6c9e71ac07a',
+  'lib/server/libjvm.so':'a31b192030b49e0bcb90bcbeec1ad5d5a2c1822b2df305b0ae6a13b8aaad2c55'
+};
+const kosit={id:'KoSIT-XRechnung-3.0.2-20260831',version:'1.6.3',digest:digest({jarHash,configHash})};
+const strict=b=>b.bundle.validator.id===kosit.id;
+export function pan518KositBundle(){
+  const tax={schemaVersion:'pansphaira.pan518/tax-config/v1',currency:'EUR',vatRateBps:1900,rounding:'HALF_UP'};
+  const core={schemaVersion:'pansphaira.pan518/xrechnung-bundle/v1',profileId:PAN518_XRECHNUNG_PROFILE_ID,
+    profileVersion:'3.0',validator:{...kosit},runtimeDigest:digest(runtimePins),taxConfig:{...tax,configDigest:digest(tax)}};
+  return {...core,bundleDigest:digest(core)};
+}
+function runKosit(doc,b){
+  const home=process.env.PAN518_KOSIT_HOME;
+  if(!home)fail('PAN518_KOSIT_HOME_REQUIRED');
+  const javaHome=resolve(home,'runtime/usr/lib/jvm/java-21-openjdk-amd64');
+  for(const [path,pin] of Object.entries(runtimePins)){
+    if(sha256(readFileSync(join(javaHome,path)))!==pin)fail('PAN518_RUNTIME_PIN_MISMATCH_DENIED');
+  }
+  const dir=mkdtempSync(join(tmpdir(),'invoice-'));
+  try{
+    const options={cwd:dir,env:{LANG:'C.UTF-8',HOME:dir,PATH:'/usr/bin:/bin'},timeout:30000,maxBuffer:16000000,stdio:['ignore','pipe','pipe']};
+    const unpack=(name,pin,target)=>{
+      const bytes=execFileSync('/usr/bin/unzip',['-p',resolve(home,'bundle.zip'),name],options);
+      if(sha256(bytes)!==pin)fail('PAN518_KOSIT_COMPONENT_DENIED');
+      writeFileSync(join(dir,target),bytes,{flag:'wx'});
+    };
+    unpack('validator-1.6.3-standalone.jar',jarHash,'validator.jar');
+    unpack('xrechnung-3.0.2-validator-configuration-2026-08-31.zip',configHash,'config.zip');
+    execFileSync('/usr/bin/unzip',['-q','config.zip','-d','cfg'],options);
+    writeFileSync(join(dir,'invoice.xml'),doc.xml,{flag:'wx'});
+    const output=execFileSync(join(javaHome,'bin/java'),['-Djava.io.tmpdir='+dir,'-jar','validator.jar','-s','cfg/scenarios.xml','-r','cfg','-o',dir,'invoice.xml'],options);
+    if(!/Acceptable:\s+1\s+Rejected:\s+0/.test(output.toString()))fail('PAN518_KOSIT_REJECTED');
+    const report=readFileSync(join(dir,'invoice-report.xml'));
+    const scenario='EN16931 XRechnung (UBL '+(doc.kind==='INVOICE'?'Invoice':'CreditNote')+')';
+    execFileSync('/usr/bin/python3',['-I','-c',`import sys,base64,xml.etree.ElementTree as ET
+r=ET.fromstring(sys.stdin.buffer.read())
+n={'v':'http://www.xoev.de/de/validator/varl/1','s':'http://www.xoev.de/de/validator/framework/1/scenarios'}
+h=r.find('v:documentIdentification/v:documentHash',n)
+if not (h.findtext('v:hashAlgorithm',namespaces=n)=='SHA-256' and
+ base64.b64decode(h.findtext('v:hashValue',namespaces=n),validate=True).hex()==sys.argv[1] and
+ r.findtext('v:scenarioMatched/s:scenario/s:name',namespaces=n)==sys.argv[2] and
+ len(r.findall('v:assessment/v:accept',n))==1 and not r.findall('v:assessment/v:reject',n)):sys.exit(1)`,doc.xmlSha256,scenario],{...options,input:report,stdio:'pipe'});
+    return {schemaVersion:'pansphaira.pan518/kosit/v1',revision:doc.revision,businessKey:doc.businessKey,
+      documentDigest:doc.documentDigest,xmlSha256:doc.xmlSha256,bundleDigest:b.bundle.bundleDigest,
+      validatorId:kosit.id,validatorVersion:kosit.version,validatorDigest:kosit.digest,
+      jarHash,configHash,runtimeDigest:b.bundle.runtimeDigest,scenario,reportSha256:sha256(report),
+      result:'PASS',confirmedAt:new Date().toISOString().replace(/\.\d{3}Z$/,'Z')};
+  }catch{fail('PAN518_KOSIT_EXECUTION_OR_VALIDATION_DENIED');}
+  finally{rmSync(dir,{recursive:true,force:true});}
+}
+
 const COMMON_SHA='2b76e8537646f727b75b157a3b5529a44b94e2e8ee551b5fcef9f5d3bd3c8160';
 const OWNER='LOCAL_SYNTHETIC_OWNER';
 const GUARDS=['pan518_binding','pan518_documents','pan518_archive','pan518_validator'].flatMap(t=>['UPDATE','DELETE'].map(a=>({name:`${t}_${a.toLowerCase()}_immutable`,sql:`CREATE TRIGGER ${t}_${a.toLowerCase()}_immutable BEFORE ${a} ON ${t} BEGIN SELECT RAISE(ABORT,'PAN518_HISTORY_IMMUTABLE_DENIED'); END`})));
@@ -40,6 +102,10 @@ export function verifyPan518Bundle(bundle){
     ||!hex(bundle.runtimeDigest)||!hex(bundle.bundleDigest))fail('PAN518_XRECHNUNG_30_BUNDLE_REQUIRED_DENIED');
   const v=bundle.validator;
   if(!exact(v,['id','version','digest'])||typeof v.id!=='string'||!v.id.length||typeof v.version!=='string'||!v.version.length||!hex(v.digest))fail('PAN518_VALIDATOR_PIN_REQUIRED_DENIED');
+  if(v.id===kosit.id){
+    if(canonicalJson(bundle)!==canonicalJson(pan518KositBundle()))fail('PAN518_KOSIT_BUNDLE_DENIED');
+    return bundle;
+  }
   // Exact pin, not shape/self-consistency: a re-digested forged validator
   // (different id, version or digest) must fail here.
   if(v.id!==PAN518_PINNED_VALIDATOR.id||v.version!==PAN518_PINNED_VALIDATOR.version||v.digest!==PAN518_PINNED_VALIDATOR.digest)fail('PAN518_VALIDATOR_PIN_MISMATCH_DENIED');
@@ -69,27 +135,41 @@ const major=minor=>`${Math.floor(Math.abs(minor)/100)}.${String(Math.abs(minor)%
 export function buildPan518Xml(doc){
   const credit=doc.kind==='CREDIT_NOTE';
   const root=credit?'CreditNote':'Invoice';
-  const correction=credit?`<cbc:BillingReference><cbc:InvoiceDocumentReference>${esc(doc.correctionOf[0])}</cbc:InvoiceDocumentReference></cbc:BillingReference>`:'';
-  const sign=v=>(v<0?'-':'')+major(v);
-  // Only identifiers already present in the pinned synthetic common trade
-  // contract are used for parties; no legal name, address or tax id is invented.
+  const lineTag=root+'Line',qtyTag=credit?'CreditedQuantity':'InvoicedQuantity';
+  // UBL 381 reverses the positive amount. The internal ledger remains signed.
+  const sign=major,percent=(doc.vatRateBps/100).toFixed(2);
   const scope=common().scope;
-  const party=(id,role)=>`<cac:${role}><cac:Party><cac:PartyIdentification><cbc:ID>${esc(id)}</cbc:ID></cac:PartyIdentification><cac:PartyLegalEntity><cbc:RegistrationName>${esc(id)}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:${role}>`;
-  const lineTag=credit?'CreditNoteLine':'InvoiceLine';
-  const qtyTag=credit?'CreditedQuantity':'InvoicedQuantity';
-  const percent=(doc.vatRateBps/100).toFixed(2);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<${root} xmlns="http://www.unece.org/cefact/namespaces/UN/CEFACT/XML/Schema/UCL/2.0" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2">\n`
-   +`<cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:xrechnung:3.0</cbc:CustomizationID>\n`
-   +`<cbc:ProfileID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:xrechnung:3.0</cbc:ProfileID>\n`
-   +`<cbc:ID>${esc(doc.documentNumber)}</cbc:ID>\n<cbc:IssueDate>${doc.issueDate}</cbc:IssueDate>\n<cbc:DocumentCurrencyCode>${doc.currency}</cbc:DocumentCurrencyCode>\n${correction}`
-   +`<cac:OrderReference><cbc:SalesOrderID>${esc(doc.source.orderId)}</cbc:SalesOrderID></cac:OrderReference>\n`
-   +`<cac:Delivery><cac:Shipment><cbc:ID>${esc(doc.source.shipmentId)}</cbc:ID></cac:Shipment></cac:Delivery>\n`
-   +party(scope.entity_id,'AccountingSupplierParty')+'\n'
-   +party(scope.tenant_id,'AccountingCustomerParty')+'\n'
-   +`<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode></cac:PaymentMeans>\n`
+  // Explicit test-only party profile for COMMON-TRADE-01. Never dispatch.
+  function party(id,seller){
+    const role=seller?'AccountingSupplierParty':'AccountingCustomerParty';
+    const mail=seller?'seller@example.invalid':'buyer@example.invalid';
+    return `<cac:${role}><cac:Party>
+<cbc:EndpointID schemeID="EM">${mail}</cbc:EndpointID>
+<cac:PartyIdentification><cbc:ID>${esc(id)}</cbc:ID></cac:PartyIdentification>
+<cac:PostalAddress><cbc:StreetName>Testweg 1</cbc:StreetName><cbc:CityName>Berlin</cbc:CityName><cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+${seller?'<cac:PartyTaxScheme><cbc:CompanyID>TEST-ONLY-01</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>':''}
+<cac:PartyLegalEntity><cbc:RegistrationName>Test ${esc(id)}</cbc:RegistrationName></cac:PartyLegalEntity>
+${seller?`<cac:Contact><cbc:Name>Test</cbc:Name><cbc:Telephone>+49 30 000000</cbc:Telephone><cbc:ElectronicMail>${mail}</cbc:ElectronicMail></cac:Contact>`:''}
+</cac:Party></cac:${role}>`;
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>
+<cbc:ID>${esc(doc.documentNumber)}</cbc:ID><cbc:IssueDate>${doc.issueDate}</cbc:IssueDate>
+<cbc:${root}TypeCode>${credit?'381':'380'}</cbc:${root}TypeCode>
+<cbc:DocumentCurrencyCode>${doc.currency}</cbc:DocumentCurrencyCode>
+<cbc:BuyerReference>${esc(scope.tenant_id)}</cbc:BuyerReference>
+<cac:OrderReference><cbc:ID>NA</cbc:ID><cbc:SalesOrderID>${esc(doc.source.orderId)}</cbc:SalesOrderID></cac:OrderReference>
+${credit?`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${esc(doc.correctionOf[0])}</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>`:''}
+<cac:DespatchDocumentReference><cbc:ID>${esc(doc.source.shipmentId)}</cbc:ID></cac:DespatchDocumentReference>
+${party(scope.entity_id,true)}${party(scope.tenant_id,false)}
+<cac:PaymentMeans><cbc:PaymentMeansCode>10</cbc:PaymentMeansCode></cac:PaymentMeans>
+<cac:PaymentTerms><cbc:Note>Testbeleg, keine Zahlung</cbc:Note></cac:PaymentTerms>
+`
    +`<cac:TaxTotal><cbc:TaxAmount currencyID="${doc.currency}">${sign(doc.totals.taxMinor)}</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="${doc.currency}">${sign(doc.totals.netMinor)}</cbc:TaxableAmount><cbc:TaxAmount currencyID="${doc.currency}">${sign(doc.totals.taxMinor)}</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>${percent}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n`
-   +`<cac:${lineTag}><cbc:ID>${esc(doc.lineId)}</cbc:ID><cbc:${qtyTag} unitCode="C62">${doc.quantity}</cbc:${qtyTag}><cbc:LineExtensionAmount currencyID="${doc.currency}">${sign(doc.line.netMinor)}</cbc:LineExtensionAmount><cac:Item><cbc:Name>${esc(doc.source.articleId)}</cbc:Name><cac:StandardItemIdentification><cbc:ID>${esc(doc.source.articleId)}</cbc:ID></cac:StandardItemIdentification><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>${percent}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item><cac:Price><cbc:PriceAmount currencyID="${doc.currency}">${sign(doc.line.unitNetMinor)}</cbc:PriceAmount></cac:Price></cac:${lineTag}>\n`
-   +`<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="${doc.currency}">${sign(doc.line.netMinor)}</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="${doc.currency}">${sign(doc.totals.netMinor)}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="${doc.currency}">${sign(doc.totals.grossMinor)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="${doc.currency}">${sign(doc.totals.grossMinor)}</cbc:PayableAmount></cac:LegalMonetaryTotal>\n</${root}>\n`;
+   +`<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="${doc.currency}">${sign(doc.line.netMinor)}</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="${doc.currency}">${sign(doc.totals.netMinor)}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="${doc.currency}">${sign(doc.totals.grossMinor)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="${doc.currency}">${sign(doc.totals.grossMinor)}</cbc:PayableAmount></cac:LegalMonetaryTotal>\n`
+   +`<cac:${lineTag}><cbc:ID>${esc(doc.lineId)}</cbc:ID><cbc:${qtyTag} unitCode="C62">${doc.quantity}</cbc:${qtyTag}><cbc:LineExtensionAmount currencyID="${doc.currency}">${sign(doc.line.netMinor)}</cbc:LineExtensionAmount><cac:Item><cbc:Name>${esc(doc.source.articleId)}</cbc:Name><cac:SellersItemIdentification><cbc:ID>${esc(doc.source.articleId)}</cbc:ID></cac:SellersItemIdentification><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>${percent}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item><cac:Price><cbc:PriceAmount currencyID="${doc.currency}">${sign(doc.line.unitNetMinor)}</cbc:PriceAmount></cac:Price></cac:${lineTag}>\n</${root}>\n`;
 }
 export function structuralPan518XmlCheck(xml,doc){
   if(typeof xml!=='string'||xml.length<1||xml.length>1000000)fail('PAN518_XML_SHAPE_DENIED');
@@ -102,13 +182,14 @@ export function structuralPan518XmlCheck(xml,doc){
   // are therefore deliberately not banned. The generated UBL contains
   // none of the banned constructs.
   if(/<!DOCTYPE|<!ENTITY|<!ELEMENT|<!ATTLIST|<!NOTATION|\bSYSTEM\b|\bPUBLIC\b|schemaLocation|noNamespaceSchemaLocation|<(?:[A-Za-z_][\w.-]*:)?(?:import|include)\b|\bxml:base\s*=|href\s*=\s*["'](?!#)/i.test(xml))fail('PAN518_XML_EXTERNAL_RESOURCE_DENIED');
-  if(!xml.includes('xrechnung:3.0')||!/<(?:Invoice|CreditNote)\b/.test(xml))fail('PAN518_XML_PROFILE_DENIED');
+  const ubl=xml.includes('xrechnung_3.0');
+  if(!ubl&&!xml.includes('xrechnung:3.0')||!/<(?:Invoice|CreditNote)\b/.test(xml))fail('PAN518_XML_PROFILE_DENIED');
   if((xml.match(/<cbc:ID>/g)||[]).length<1)fail('PAN518_XML_ID_REQUIRED_DENIED');
   for(const el of ['AccountingSupplierParty','AccountingCustomerParty','TaxTotal','TaxSubtotal','PaymentMeans','LegalMonetaryTotal','DocumentCurrencyCode','TaxScheme'])
     if(!xml.includes(`<cac:${el}>`)&&!xml.includes(`<cbc:${el}>`))fail('PAN518_XML_STRUCTURE_REQUIRED_DENIED');
   if(!/<cac:(?:InvoiceLine|CreditNoteLine)>/.test(xml))fail('PAN518_XML_LINE_REQUIRED_DENIED');
   if(doc){
-    const sign=v=>(v<0?'-':'')+major(v);
+    const sign=v=>(!ubl&&v<0?'-':'')+major(v);
     const credit=doc.kind==='CREDIT_NOTE';
     // Every occurrence, not existence: a duplicated element (e.g. the two
     // TaxAmount nodes) must carry the recomputed value in ALL positions.
@@ -141,6 +222,9 @@ export function structuralPan518XmlCheck(xml,doc){
     plain('DocumentCurrencyCode',doc.currency,1);
     plain('SalesOrderID',doc.source?.orderId,1);
     if((xml.match(/<cac:InvoiceLine>/g)||[]).length!==(credit?0:1)||(xml.match(/<cac:CreditNoteLine>/g)||[]).length!==(credit?1:0))fail('PAN518_XML_AMOUNT_MISMATCH_DENIED');
+    if(ubl){
+      return true;
+    }
     if(credit){
       if((xml.match(/<cbc:InvoiceDocumentReference>/g)||[]).length!==1||!xml.includes(`<cbc:InvoiceDocumentReference>${esc(doc.correctionOf[0])}</cbc:InvoiceDocumentReference>`))fail('PAN518_XML_AMOUNT_MISMATCH_DENIED');
     }else if(xml.includes('<cbc:InvoiceDocumentReference>'))fail('PAN518_XML_AMOUNT_MISMATCH_DENIED');
@@ -174,6 +258,7 @@ export function verifyPan518Document(doc,binding){
   const {documentDigest,...core}=doc;
   if(!hex(documentDigest)||documentDigest!==digest(core))fail('PAN518_DOCUMENT_DIGEST_DENIED');
   structuralPan518XmlCheck(doc.xml,doc);
+  if((strict(binding)||doc.xml.includes('xrechnung_3.0'))&&doc.xml!==buildPan518Xml(doc))fail('PAN518_XML_AMOUNT_MISMATCH_DENIED');
   if(sha256(doc.xml)!==doc.xmlSha256)fail('PAN518_XML_DIGEST_DENIED');
   return doc;
 }
@@ -197,13 +282,17 @@ function archiveRecords(db,b,docs){
 }
 function validatorRecords(db,b,docs){
   const rows=db.prepare('SELECT revision,document_key,record FROM pan518_validator ORDER BY revision LIMIT 129').all();if(rows.length>128)fail('PAN518_VALIDATOR_HISTORY_BOUND_DENIED');
+  if(strict(b)&&rows.length!==docs.length)fail('PAN518_KOSIT_HISTORY_DENIED');
   return rows.map((r,i)=>{const v=JSON.parse(r.record),d=docs.find(x=>x.businessKey===r.document_key);
     if(r.revision!==i+1||v.revision!==r.revision||!d||v.businessKey!==r.document_key||v.documentDigest!==d.documentDigest||v.xmlSha256!==d.xmlSha256||v.bundleDigest!==b.bundle.bundleDigest||v.validatorId!==b.bundle.validator.id||v.validatorVersion!==b.bundle.validator.version||v.validatorDigest!==b.bundle.validator.digest||v.result!=='PASS'||!tsOk(v.confirmedAt))fail('PAN518_VALIDATOR_READBACK_DENIED');
+    if(strict(b)&&(v.schemaVersion!=='pansphaira.pan518/kosit/v1'||v.jarHash!==jarHash||v.configHash!==configHash||v.runtimeDigest!==b.bundle.runtimeDigest||!hex(v.reportSha256)||v.revision!==d.revision))fail('PAN518_KOSIT_HISTORY_DENIED');
     return v;});
 }
-export function initializePan518Outgoing({root,owner,bundle,archiveStoreId}){
+export function initializePan518Outgoing({root,owner,bundle=pan518KositBundle(),archiveStoreId}){
   if(owner!==OWNER)fail('PAN518_LOCAL_SYNTHETIC_OWNER_REQUIRED_DENIED');
   verifyPan518Bundle(bundle);
+  if(!strict({bundle}))fail('PAN518_LEGACY_READ_ONLY');
+  if(archiveStoreId!=='LOCAL-ORIGINALS')fail('PAN518_LOCAL_ARCHIVE_REQUIRED');
   if(typeof archiveStoreId!=='string'||!archiveStoreId.length||archiveStoreId.length>64)fail('PAN518_ARCHIVE_STORE_ID_REQUIRED_DENIED');
   const t=trade(root);
   if(bundle.taxConfig.currency!==common().scope.currency)fail('PAN518_CURRENCY_MIX_DENIED');
@@ -238,11 +327,17 @@ function makeDocument({b,docs,kind,shipmentId,quantity,issueDate,correctionOf,so
 function persist(db,b,doc){
   const existing=db.prepare('SELECT record FROM pan518_documents WHERE business_key=?').get(doc.businessKey);
   if(existing){const old=JSON.parse(existing.record);if(canonicalJson(old)!==canonicalJson(doc))fail('PAN518_DOCUMENT_REPLAY_CONFLICT_DENIED');return {outcome:'RECONCILED_NO_DUPLICATE',document:old};}
+  if(!strict(b))fail('PAN518_LEGACY_READ_ONLY');
+  const evidence=runKosit(doc,b);
   db.prepare('INSERT INTO pan518_documents VALUES(?,?,?)').run(doc.revision,doc.businessKey,canonicalJson(doc));
+  db.prepare('INSERT INTO pan518_validator VALUES(?,?,?)').run(doc.revision,doc.businessKey,canonicalJson(evidence));
+  if(validatorRecords(db,b,documents(db,b)).at(-1)?.reportSha256!==evidence.reportSha256)fail('PAN518_KOSIT_READBACK_DENIED');
   if(documents(db,b).at(-1)?.businessKey!==doc.businessKey)fail('PAN518_DOCUMENT_READBACK_DENIED');
-  return {outcome:'DOCUMENT_PERSISTED',document:doc};
+  return {outcome:'DOCUMENT_PERSISTED',document:doc,validation:evidence};
 }
-export function issuePan518Invoice({root,owner,shipmentId,quantity,issueDate}){
+export function issuePan518Invoice(args){return processInvoice(args,false);}
+export function previewPan518Invoice(args){return processInvoice(args,true);}
+function processInvoice({root,owner,shipmentId,quantity,issueDate},preview){
   if(owner!==OWNER)fail('PAN518_LOCAL_SYNTHETIC_OWNER_REQUIRED_DENIED');
   if(!token(shipmentId)||!dateOk(issueDate))fail('PAN518_INVOICE_INPUT_DENIED');
   const lease=acquireLocalJournalOwner(join(root,'pan453-owned-v2'));let db;
@@ -257,10 +352,13 @@ export function issuePan518Invoice({root,owner,shipmentId,quantity,issueDate}){
     if(Date.parse(issueDate+'T00:00:00Z')<Date.parse(note.effectiveAt))fail('PAN518_INVOICE_PRECEDES_FULFILMENT_DENIED');
     const prior=docs.find(d=>d.businessKey===businessKeyFor({kind:'INVOICE',shipmentId,lineId:note.lineId,quantity:qty,issueDate}));
     if(prior)return {outcome:'RECONCILED_NO_DUPLICATE',document:prior};
-    return persist(db,b,makeDocument({b,docs,kind:'INVOICE',shipmentId,quantity:qty,issueDate,source:{orderId:note.orderId,lineId:note.lineId,articleId:t.binding.articleId,shipmentId}}));
+    const document=makeDocument({b,docs,kind:'INVOICE',shipmentId,quantity:qty,issueDate,source:{orderId:note.orderId,lineId:note.lineId,articleId:t.binding.articleId,shipmentId}});
+    return preview?{outcome:'PREVIEW_ONLY',document}:persist(db,b,document);
   });}finally{db?.close();lease.release();}
 }
-export function issuePan518Credit({root,owner,invoiceDocumentNumber,quantity,issueDate,reason}){
+export function issuePan518Credit(args){return processCredit(args,false);}
+export function previewPan518Credit(args){return processCredit(args,true);}
+function processCredit({root,owner,invoiceDocumentNumber,quantity,issueDate,reason},preview){
   if(owner!==OWNER)fail('PAN518_LOCAL_SYNTHETIC_OWNER_REQUIRED_DENIED');
   if(typeof invoiceDocumentNumber!=='string'||!invoiceDocumentNumber.length||!dateOk(issueDate)||typeof reason!=='string'||!reason.length||reason.length>120)fail('PAN518_CREDIT_INPUT_DENIED');
   const lease=acquireLocalJournalOwner(join(root,'pan453-owned-v2'));let db;
@@ -274,7 +372,8 @@ export function issuePan518Credit({root,owner,invoiceDocumentNumber,quantity,iss
     if(prior)return {outcome:'RECONCILED_NO_DUPLICATE',document:prior};
     if(!Number.isSafeInteger(quantity)||quantity<1||quantity>invoice.quantity-credited)fail('PAN518_CREDIT_EXCEEDS_INVOICED_DENIED');
     if(Date.parse(issueDate+'T00:00:00Z')<Date.parse(invoice.issueDate+'T00:00:00Z'))fail('PAN518_CREDIT_PRECEDES_INVOICE_DENIED');
-    return persist(db,b,makeDocument({b,docs,kind:'CREDIT_NOTE',shipmentId:invoice.shipmentId,quantity,issueDate,correctionOf,source:invoice.source}));
+    const document=makeDocument({b,docs,kind:'CREDIT_NOTE',shipmentId:invoice.shipmentId,quantity,issueDate,correctionOf,source:invoice.source});
+    return preview?{outcome:'PREVIEW_ONLY',document}:persist(db,b,document);
   });}finally{db?.close();lease.release();}
 }
 export function recordPan518ValidatorConfirmation({root,owner,businessKey,confirmation}){
@@ -282,6 +381,7 @@ export function recordPan518ValidatorConfirmation({root,owner,businessKey,confir
   const lease=acquireLocalJournalOwner(join(root,'pan453-owned-v2'));let db;
   try{db=openNative(root,'target',false);return transaction(db,()=>{
     const b=bindingOf(db),docs=documents(db,b),doc=docs.find(d=>d.businessKey===businessKey);
+    if(strict(b))fail('PAN518_KOSIT_CALLER_CONFIRMATION_DENIED');
     if(!doc||!confirmation||!exact(confirmation,['validatorId','validatorVersion','validatorDigest','bundleDigest','runId','result','confirmedAt'])
       ||confirmation.validatorId!==b.bundle.validator.id||confirmation.validatorVersion!==b.bundle.validator.version
       ||confirmation.validatorDigest!==b.bundle.validator.digest||confirmation.bundleDigest!==b.bundle.bundleDigest
@@ -298,12 +398,14 @@ export function recordPan518ValidatorConfirmation({root,owner,businessKey,confir
     return {outcome:'VALIDATOR_CONFIRMED_LOCAL_EVIDENCE',confirmation:core,document:doc,qualification:{localEvidenceConfirmed:true,externalValidatorConfirmed:false,legalConformanceClaimed:false}};
   });}finally{db?.close();lease.release();}
 }
-export function confirmPan518Archive({root,owner,businessKey,acknowledgement,retrieve}){
+export function confirmPan518Archive(args){return confirmArchive(args,false);}
+function confirmArchive({root,owner,businessKey,acknowledgement,retrieve},internal){
   if(owner!==OWNER)fail('PAN518_LOCAL_SYNTHETIC_OWNER_REQUIRED_DENIED');
   if(typeof retrieve!=='function')fail('PAN518_ARCHIVE_READBACK_REQUIRED_DENIED');
   const lease=acquireLocalJournalOwner(join(root,'pan453-owned-v2'));let db;
   try{db=openNative(root,'target',false);return transaction(db,()=>{
     const b=bindingOf(db),docs=documents(db,b),doc=docs.find(d=>d.businessKey===businessKey);
+    if(strict(b)&&!internal)fail('PAN518_INTERNAL_ARCHIVE_REQUIRED');
     if(!doc||!acknowledgement||!exact(acknowledgement,['acknowledgementId','archiveReference','storeId','storedSha256','confirmedAt'])
       ||!token(acknowledgement.acknowledgementId)||typeof acknowledgement.archiveReference!=='string'||!acknowledgement.archiveReference.length
       ||acknowledgement.storeId!==b.archiveStoreId||!hex(acknowledgement.storedSha256)||!tsOk(acknowledgement.confirmedAt))fail('PAN518_ARCHIVE_ACK_BINDING_DENIED');
@@ -323,8 +425,41 @@ export function readPan518Outgoing({root}){
     const archived=new Set(arch.map(a=>a.businessKey));
     const validated=new Set(vals.map(v=>v.businessKey));
     return {schemaVersion:'pansphaira.pan518/readback/v1',bundleDigest:b.bundle.bundleDigest,taxConfig:b.bundle.taxConfig,
-      documents:docs.map(d=>({...d,archiveConfirmed:archived.has(d.businessKey),validatorConfirmed:validated.has(d.businessKey),validatorStatus:validated.has(d.businessKey)?'VALIDATED_LOCAL_EVIDENCE':'UNVALIDATED',archiveStatus:archived.has(d.businessKey)?'CONFIRMED_READBACK':'UNARCHIVED'})),
+      documents:docs.map(d=>({...d,archiveConfirmed:archived.has(d.businessKey),validatorConfirmed:validated.has(d.businessKey),validatorStatus:validated.has(d.businessKey)?(strict(b)?'VALIDATED_KOSIT':'VALIDATED_LOCAL_EVIDENCE'):'UNVALIDATED',archiveStatus:archived.has(d.businessKey)?'CONFIRMED_READBACK':'UNARCHIVED'})),
       validatorConfirmations:vals,
       qualification:b.qualification,authority:b.authority,readOnly:true};
   }finally{db.close();}
+}
+// Content-addressed local originals for the synthetic trade flow only.
+export function archivePan518Original({root,owner,businessKey,directory}){
+  if(owner!==OWNER)fail('PAN518_LOCAL_SYNTHETIC_OWNER_REQUIRED_DENIED');
+  const doc=readPan518Outgoing({root}).documents.find(d=>d.businessKey===businessKey);
+  if(doc?.validatorStatus!=='VALIDATED_KOSIT')fail('PAN518_KOSIT_REQUIRED');
+  const file=doc.xmlSha256+'.xml';
+  const path=join(directory,file);
+  try{writeFileSync(path,doc.xml,{flag:'wx',mode:0o600,flush:true});}
+  catch(err){if(err.code!=='EEXIST')throw err;}
+  const acknowledgement={storeId:'LOCAL-ORIGINALS',archiveReference:file,storedSha256:doc.xmlSha256,
+    acknowledgementId:'synthetic:'+doc.xmlSha256,confirmedAt:new Date().toISOString().replace(/\.\d{3}Z$/,'Z')};
+  return confirmArchive({root,owner,businessKey,acknowledgement,retrieve:ref=>{
+    const fd=openSync(join(directory,ref),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try{const info=fstatSync(fd);if(!info.isFile()||info.size!==Buffer.byteLength(doc.xml))fail('PAN518_ARCHIVE_ORIGINAL_READBACK_DENIED');return readFileSync(fd);}
+    finally{closeSync(fd);}
+  }},true);
+}
+
+// Local operator entry point. Use only a prepared synthetic trade store.
+import {pathToFileURL} from 'node:url';
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  const [action,root,reference,qty,issueDate,...reason]=process.argv.slice(2);
+  if(!root||!process.env.PAN518_KOSIT_HOME)fail('PAN518_ROOT_AND_KOSIT_HOME_REQUIRED');
+  const opts={root,owner:OWNER};
+  if(action==='init')initializePan518Outgoing({...opts,archiveStoreId:'LOCAL-ORIGINALS'});
+  const current=readPan518Outgoing(opts);
+  if(current.bundleDigest!==pan518KositBundle().bundleDigest)fail('PAN518_KOSIT_BUNDLE_DENIED');
+  if(action==='invoice')issuePan518Invoice({...opts,shipmentId:reference,quantity:Number(qty),issueDate});
+  else if(action==='credit')issuePan518Credit({...opts,invoiceDocumentNumber:reference,quantity:Number(qty),issueDate,reason:reason.join(' ')});
+  else if(action==='archive')archivePan518Original({...opts,businessKey:reference,directory:qty});
+  else if(!['init','list'].includes(action))fail('PAN518_UNKNOWN_ACTION');
+  console.log(JSON.stringify(readPan518Outgoing(opts),null,2));
 }

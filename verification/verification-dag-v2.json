@@ -12341,17 +12341,17 @@
         {
           "path": "docs/architecture/pan518-outgoing-invoice-v1.md",
           "role": "DERIVED_EVIDENCE",
-          "sha256": "913677b89106c4a359833cf7acab90977e57b0d1ab117abdd331aff6e4eab1d4"
+          "sha256": "02aae2565e82dd169e59e85a909b4422d71ef33a17410a720a83ad811276863b"
         },
         {
           "path": "src/pan518/outgoing-invoice.mjs",
           "role": "SOURCE",
-          "sha256": "a645734e2d12688a70f9090a8cc72536537e240ee9e70d0f9e2a858cd3b28a59"
+          "sha256": "4b237571b0a35f0413b2bb0e50fc3fd258a7e86747779877507164c3e6b588f6"
         },
         {
           "path": "tests/pan518/outgoing-invoice.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "3ebd461c4768e756a43c0c0b2002b708d4181a8d65c599c5fe1ac4658dad026e"
+          "sha256": "a249925e96f640e94c6faa6c46194c8552bc81b3a77144315de3048d06d37f4a"
         }
       ],
       "ownedTests": [
