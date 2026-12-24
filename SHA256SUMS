@@ -2389,7 +2389,7 @@ a23c7cc9612960f02661870b2a8fdee4598fc350139e4d2dc369a5c61fa5499b  ./tests/pan515
 e46c7bd6de659d579c25b6f92e1e2c51027d24b4ddcc1f7bc42d87e353a76d52  ./tests/pan517/calendar-integrity.test.mjs
 e02dcb3e8c89737e48c96193d2ecfb28237c3442f5ef4f4dee8d61587b2b167a  ./tests/pan517/native-fulfilment.test.mjs
 509ed849f2aed2181fc8f29c61a70f8aa8bfeefc50c0f894443d58bd6c3b7df9  ./tests/pan517/registration.test.mjs
-c1ecbdb8fd3bf96348851948bdb9b1d173ebb2987c2d6eb720fc02f1086c8ae8  ./tests/pan518/outgoing-invoice.test.mjs
+a249925e96f640e94c6faa6c46194c8552bc81b3a77144315de3048d06d37f4a  ./tests/pan518/outgoing-invoice.test.mjs
 58daf7aac3d592e8596a44f82bb560a78f7aa5ec25d151490d189a0bc791f29e  ./tests/pan519/contract-transport.test.mjs
 5c724d95a74576f8c898fc882eac2b1530607bb3ed28cc585bca12924be9030b  ./tests/pan519/finance-negatives.test.mjs
 4e6c3c1b9779600d0431a20665752c8141afdfeb9a7f08a0e7dda4c3857ce905  ./tests/pan519/native-finance.test.mjs
@@ -2954,5 +2954,5 @@ bbbe24fa998be7227241509e8dfd98b9f8a273d8dd0fa9de55763ddae3320301  ./verification
 c96d8176e5303faad02c363871f2b86e0b1219aa589d0dbce80325ef15a1e3bf  ./verification/rks-01-source-capture-receipt-v1.json
 e65896e711d88ae357d138f03914c1909270ba57218691ef9f9b0e2778e34f8f  ./verification/rks-02-falsification-report-v1.json
 9a39365b3feeb3e0dd56f0551294492969ca2bb32b321695b9ef9dd396bdaee9  ./verification/trust-compatibility-foundation-closure-v1.json
-ae0a43b6a818d0b1b58a01d3d77496338c1ecf1c6dfa919e71d730d12fbb39fb  ./verification/verification-dag-v2.json
+fe1bbe7cfa8b26ef6ed37e4983e5d3e642fabeeb73f5143743490b18c4df8416  ./verification/verification-dag-v2.json
 bbfedced8b1f5e4af0feb6d72564f7f292c56d5e7eb686f8f5f4a05d7a5310a3  ./verification/wikimedia-m0-evidence-v1.json

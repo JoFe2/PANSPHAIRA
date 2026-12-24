@@ -12351,7 +12351,7 @@
         {
           "path": "tests/pan518/outgoing-invoice.test.mjs",
           "role": "VALIDATOR",
-          "sha256": "c1ecbdb8fd3bf96348851948bdb9b1d173ebb2987c2d6eb720fc02f1086c8ae8"
+          "sha256": "a249925e96f640e94c6faa6c46194c8552bc81b3a77144315de3048d06d37f4a"
         }
       ],
       "ownedTests": [

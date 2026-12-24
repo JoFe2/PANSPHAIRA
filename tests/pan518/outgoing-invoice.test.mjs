@@ -6,18 +6,16 @@ import {createHash} from 'node:crypto';
 import {nativeTradeFixture} from '../fixtures/pan515/native-trade-fixture.mjs';
 import * as trade from '../../src/pan515/trade-state.mjs';
 import * as inv from '../../src/pan518/outgoing-invoice.mjs';
-import {digest} from '../../src/pan473/scope-profile.mjs';
+import {digest,openNative} from '../../src/pan473/scope-profile.mjs';
 import common from '../../contracts/trade/common-trade-01-v1.json' with {type:'json'};
 
-
-import {openNative,canonicalJson} from '../../src/pan473/scope-profile.mjs';
 // Reconstruct a legacy database in the test fixture, never via production issuance.
 function seedLegacy(root){
   const binding=trade.readPan515TradeState({root}).binding;
   const db=openNative(root,'target',false);
   try{
     db.exec('CREATE TABLE pan518_binding(id INTEGER PRIMARY KEY CHECK(id=1),record TEXT NOT NULL);CREATE TABLE pan518_documents(revision INTEGER PRIMARY KEY,business_key TEXT UNIQUE NOT NULL,record TEXT NOT NULL);CREATE TABLE pan518_archive(revision INTEGER PRIMARY KEY,document_key TEXT NOT NULL,record TEXT NOT NULL);CREATE TABLE pan518_validator(revision INTEGER PRIMARY KEY,document_key TEXT NOT NULL,record TEXT NOT NULL);');
-    db.prepare('INSERT INTO pan518_binding VALUES(1,?)').run(canonicalJson({
+    db.prepare('INSERT INTO pan518_binding VALUES(1,?)').run(JSON.stringify({
       schemaVersion:inv.PAN518_PROFILE_V1,leadingStore:'PAN472_TARGET_SQLITE',tradeBindingDigest:digest(binding),
       currency:'EUR',archiveStoreId:'SYN-ARCHIVE-01',bundle:makeBundle(),qualification:{scope:'LOCAL_SYNTHETIC_ONLY'},authority:{productivePostingAuthorized:false}}));
     for(const table of ['pan518_binding','pan518_documents','pan518_archive','pan518_validator']){
@@ -29,7 +27,7 @@ function seedPreview(preview,args){
   const result=preview(args);
   if(result.outcome==='PREVIEW_ONLY'){
     const db=openNative(args.root,'target',false),d=result.document;
-    try{db.prepare('INSERT INTO pan518_documents VALUES(?,?,?)').run(d.revision,d.businessKey,canonicalJson(d));}
+    try{db.prepare('INSERT INTO pan518_documents VALUES(?,?,?)').run(d.revision,d.businessKey,JSON.stringify(d));}
     finally{db.close();}
   }
   return result;
