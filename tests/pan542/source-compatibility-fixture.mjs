@@ -129,6 +129,70 @@ export function v3GitSourceInput(){
   return v3GitCached;
 }
 
+let v4GitCached=null,v4GitTemporary=null;
+after(()=>{if(v4GitTemporary)rmSync(v4GitTemporary,{recursive:true,force:true});});
+export function v4GitSourceInput(){
+  if(v4GitCached)return v4GitCached;
+  const policy=JSON.parse(readFileSync(new URL('../../src/pan542/source-compatibility-catalog-v5.json',import.meta.url),'utf8'));
+  assert.equal(policy.predecessorPrimary.provenance,'GIT_ONLY_NOT_RELEASE');
+  assert.equal('releaseId' in policy.predecessorPrimary,false);
+  if(process.env.PAN542_V4_GIT_SOURCE_INPUT){
+    v4GitCached=realpathSync(process.env.PAN542_V4_GIT_SOURCE_INPUT);
+    assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:v4GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.commit);
+    assert.equal(execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:v4GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    assert.equal(execFileSync('git',['status','--porcelain'],{cwd:v4GitCached,encoding:'utf8'}),'');
+  }else{
+    assert.equal(execFileSync('git',['rev-parse',policy.predecessorPrimary.commit+'^{tree}'],{cwd:repo,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    v4GitTemporary=mkdtempSync(join(tmpdir(),'pan542-v4-git-only-input-'));v4GitCached=v4GitTemporary;
+    const archive=execFileSync('git',['archive','--format=tar',policy.predecessorPrimary.commit],{cwd:repo,maxBuffer:256*1024*1024});
+    execFileSync('tar',['-x','-C',v4GitCached],{input:archive,maxBuffer:1024*1024});
+    // Preserve the literal primary Git identity for the unchanged nested historical fixtures.
+    // Only Git metadata is attached; archive payload and source catalogs stay exact.
+    const common=execFileSync('git',['rev-parse','--git-common-dir'],{cwd:repo,encoding:'utf8'}).trim();
+    execFileSync('git',['init','--quiet',v4GitCached],{cwd:repo,maxBuffer:1024*1024});
+    writeFileSync(join(v4GitCached,'.git/objects/info/alternates'),resolve(repo,common,'objects')+'\n',{mode:0o600});
+    writeFileSync(join(v4GitCached,'.git/HEAD'),policy.predecessorPrimary.commit+'\n',{mode:0o600});
+    writeFileSync(join(v4GitCached,'.git/info/exclude'),'/node_modules\n',{mode:0o600});
+    execFileSync('git',['read-tree',policy.predecessorPrimary.commit],{cwd:v4GitCached,maxBuffer:1024*1024});
+    symlinkSync(join(repo,'node_modules'),join(v4GitCached,'node_modules'),'dir');
+    execFileSync(process.execPath,[join(repo,'node_modules/typescript/bin/tsc'),'-p',join(v4GitCached,'tsconfig.json')],{cwd:v4GitCached,maxBuffer:4*1024*1024});
+  }
+  for(const row of policy.predecessorSourceIdentity)assert.equal(hash(join(v4GitCached,row.path)),row.sha256,'GENUINE_COMPLETE_V4_GIT_SOURCE_INPUT_REQUIRED:'+row.path);
+  return v4GitCached;
+}
+
+let v5GitCached=null,v5GitTemporary=null;
+after(()=>{if(v5GitTemporary)rmSync(v5GitTemporary,{recursive:true,force:true});});
+export function v5GitSourceInput(){
+  if(v5GitCached)return v5GitCached;
+  const policy=JSON.parse(readFileSync(new URL('../../src/pan542/source-compatibility-catalog-v6.json',import.meta.url),'utf8'));
+  assert.equal(policy.predecessorPrimary.provenance,'GIT_ONLY_NOT_RELEASE');
+  assert.equal('releaseId' in policy.predecessorPrimary,false);
+  if(process.env.PAN542_V5_GIT_SOURCE_INPUT){
+    v5GitCached=realpathSync(process.env.PAN542_V5_GIT_SOURCE_INPUT);
+    assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:v5GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.commit);
+    assert.equal(execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:v5GitCached,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    assert.equal(execFileSync('git',['status','--porcelain'],{cwd:v5GitCached,encoding:'utf8'}),'');
+  }else{
+    assert.equal(execFileSync('git',['rev-parse',policy.predecessorPrimary.commit+'^{tree}'],{cwd:repo,encoding:'utf8'}).trim(),policy.predecessorPrimary.tree);
+    v5GitTemporary=mkdtempSync(join(tmpdir(),'pan542-v5-git-only-input-'));v5GitCached=v5GitTemporary;
+    const archive=execFileSync('git',['archive','--format=tar',policy.predecessorPrimary.commit],{cwd:repo,maxBuffer:256*1024*1024});
+    execFileSync('tar',['-x','-C',v5GitCached],{input:archive,maxBuffer:1024*1024});
+    // Preserve the literal primary Git identity for the unchanged nested historical fixtures.
+    // Only Git metadata is attached; archive payload and source catalogs stay exact.
+    const common=execFileSync('git',['rev-parse','--git-common-dir'],{cwd:repo,encoding:'utf8'}).trim();
+    execFileSync('git',['init','--quiet',v5GitCached],{cwd:repo,maxBuffer:1024*1024});
+    writeFileSync(join(v5GitCached,'.git/objects/info/alternates'),resolve(repo,common,'objects')+'\n',{mode:0o600});
+    writeFileSync(join(v5GitCached,'.git/HEAD'),policy.predecessorPrimary.commit+'\n',{mode:0o600});
+    writeFileSync(join(v5GitCached,'.git/info/exclude'),'/node_modules\n',{mode:0o600});
+    execFileSync('git',['read-tree',policy.predecessorPrimary.commit],{cwd:v5GitCached,maxBuffer:1024*1024});
+    symlinkSync(join(repo,'node_modules'),join(v5GitCached,'node_modules'),'dir');
+    execFileSync(process.execPath,[join(repo,'node_modules/typescript/bin/tsc'),'-p',join(v5GitCached,'tsconfig.json')],{cwd:v5GitCached,maxBuffer:4*1024*1024});
+  }
+  for(const row of policy.predecessorSourceIdentity)assert.equal(hash(join(v5GitCached,row.path)),row.sha256,'GENUINE_COMPLETE_V5_GIT_SOURCE_INPUT_REQUIRED:'+row.path);
+  return v5GitCached;
+}
+
 export const compatibilityOrigin='https://pan542-compatibility.test:4443';
 export function sessionOptions(stateRoot,overrides={}){return {optIn:true,origin:compatibilityOrigin,identity:shapeIdentity527('tenant-a'),stateRoot,...overrides};}
 export async function compatibilityFixture({unbound=false,legacyOverride=null}={}){
@@ -145,13 +209,15 @@ export function originalRows(root){
   const db=new DatabaseSync(join(root,'target.sqlite'),{readOnly:true});
   try{return Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='pan542_source_compatibility_v1' ORDER BY name").all().map(({name})=>[name,JSON.parse(JSON.stringify(db.prepare('SELECT * FROM "'+name.replaceAll('"','""')+'" ORDER BY rowid').all()))]));}finally{db.close();}
 }
-export function sourceNegativeFixture(input,parent){
+export function sourceNegativeFixture(input,parent,{copyVoice=false}={}){
   // Exact-byte local copies/symlinks solely for isolated DENIAL tests. They are
   // never admitted as a deployment, source archive or preserved-data GREEN.
   const root=join(parent,'untrusted-source-negative');mkdirSync(root,{mode:0o700});
-  const paths=[...catalog.originalSourceIdentity.map(r=>r.path),'src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json'];
+  const paths=[...catalog.originalSourceIdentity.map(r=>r.path),'src/pan542/source-compatibility-catalog-v1.json','src/pan542/source-compatibility-catalog-v2.json','src/pan542/source-compatibility-catalog-v3.json','src/pan542/source-compatibility-catalog-v4.json','src/pan542/source-compatibility-catalog-v5.json','src/pan542/source-compatibility-catalog-v6.json'];
+  if(copyVoice)paths.push('src/pan548/native-voice-ptt.mjs');
   for(const path of paths){const src=join(input,path),dst=join(root,path);mkdirSync(dirname(dst),{recursive:true,mode:0o700});
-    if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[1234]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
+    if(copyVoice&&['src/pan527/origin-session-adapter.mjs','src/pan548/native-voice-ptt.mjs'].includes(path))copyFileSync(src,dst);
+    else if(path==='src/pan542/native-human-backend.mjs'||/source-compatibility-catalog-v[123456]\.json$/.test(path)){try{copyFileSync(src,dst);}catch(e){if(e.code!=='ENOENT')throw e;}}
     else symlinkSync(src,dst);
   }
   // Fill only absent dependencies with read-only-by-convention symlinks, so an

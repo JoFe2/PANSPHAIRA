@@ -13,7 +13,18 @@ after(async () => { if (f) await f.close(); });
 // fake response, inferred permission or historical audit verdict.
 test("PAN538 AC01 actual current existing setup question fits real390 bounds", { timeout: 850000 }, async () => {
   try {
-    assert.equal((await f.page.goto(f.origin + "/", { waitUntil: "networkidle" })).status(), 200);
+    // Measure rendered controls, not unrelated background network silence.
+    const deadline = performance.now() + 30000;
+    const remaining = () => {
+      const ms = deadline - performance.now();
+      assert.ok(ms > 0, "setup controls did not become ready within 30 seconds");
+      return ms;
+    };
+    assert.equal((await f.page.goto(f.origin + "/", { waitUntil: "load", timeout: remaining() })).status(), 200);
+    for (const selector of ["#question", "#ask"]) {
+      await f.page.locator(selector).waitFor({ state: "visible", timeout: remaining() });
+    }
+    await f.page.waitForFunction(() => document.fonts.status === "loaded", null, { timeout: remaining() });
     const observations = [];
     for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
       await f.page.setViewportSize(viewport);

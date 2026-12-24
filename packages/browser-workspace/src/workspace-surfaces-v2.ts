@@ -54,28 +54,77 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  const targets=document.createElement('select'),routes=document.createElement('select');targets.id='surface.target';routes.id='surface.route';const targetLabel=text('label','Zielfläche');targetLabel.setAttribute('for',targets.id);const routeLabel=text('label','Native Referenz');routeLabel.setAttribute('for',routes.id);
  const analysisAvailability=text('p','');analysisAvailability.id='surface.analysis-availability';analysisAvailability.setAttribute('aria-live','polite');routes.setAttribute('aria-describedby',analysisAvailability.id);let catalogEpoch=0;
  const labelInput=document.createElement('input');labelInput.id='surface.name';labelInput.maxLength=40;labelInput.autocomplete='off';const nameLabel=text('label','Name dieses Fensters');nameLabel.setAttribute('for',labelInput.id);const saveName=text('button','Fensternamen speichern')as HTMLButtonElement;saveName.type='button';saveName.disabled=true;let selfLabel='',labelEdited=false,labelEditGeneration=0;
- const manualHelp=text('p','Wenn das Popup nicht erscheint: über das Browsermenü ein zweites Fenster im selben Browserprofil öffnen und diese Arbeitsplatz-Adresse verwenden. Nicht erneut anmelden, keine Cookies oder Einladung kopieren. Beide Fenster manuell platzieren. Kein automatisches Platzieren oder Berechtigungsdialog. Ein noopener-Rückgabewert bestätigt keine Popup-Sperre.');manualHelp.id='surface.manual-help';const manual=document.createElement('a');manual.id='surface.manual-open';manual.textContent='Arbeitsplatz-Adresse für das zweite Fenster';manual.href=location.origin+location.pathname;manual.target='_blank';manual.rel='noopener';manual.setAttribute('aria-describedby',manualHelp.id);
+ const manualHelp=text('p','Wenn das Popup nicht erscheint: über das Browsermenü ein zweites Fenster im selben Browserprofil öffnen und diese Arbeitsplatz-Adresse verwenden. Nicht erneut anmelden, keine Cookies oder Einladung kopieren. Beide Fenster lassen sich ohne Platzierungsberechtigung manuell platzieren. Ein noopener-Rückgabewert bestätigt keine Popup-Sperre.');manualHelp.id='surface.manual-help';const manual=document.createElement('a');manual.id='surface.manual-open';manual.textContent='Arbeitsplatz-Adresse für das zweite Fenster';manual.href=location.origin+location.pathname;manual.target='_blank';manual.rel='noopener';manual.setAttribute('aria-describedby',manualHelp.id);
  const currentReference=text('button','Aktuellen ERV-Vorgang wählen')as HTMLButtonElement;currentReference.type='button';currentReference.disabled=true;let choosingCurrentReference=false,referenceEpoch=0;
  const pin=document.createElement('input');pin.type='checkbox';pin.id='surface.pin';const pinLabel=text('label','Diese Fläche pinnen — spätere Anzeige blockieren');pinLabel.setAttribute('for',pin.id);const open=text('button','Zweite Browserfläche öffnen')as HTMLButtonElement,refresh=text('button','Flächen und Quellen aktualisieren')as HTMLButtonElement,send=text('button','Auf Zielfläche anzeigen')as HTMLButtonElement,retry=text('button','Ursprünglichen Befehl wiederlesen')as HTMLButtonElement,back=text('button','Zur Fachnavigation zurück')as HTMLButtonElement,stop=text('button','Diese Fläche widerrufen')as HTMLButtonElement;
  for(const b of[open,refresh,send,retry,back,stop])b.type='button';controls.append(nameLabel,labelInput,saveName,targetLabel,targets,routeLabel,routes,currentReference,send,refresh,open,pin,pinLabel,retry,back,stop);section.append(heading,text('p','Zwei Fenster derselben zulässigen Session. Native Dokumentreferenz, Analyse und Monitor; keine Original-PDF-/DMS- oder Gerätequalifikation.'),identity,controls,analysisAvailability,manualHelp,manual,status);o.container.append(section);
+ type PlacementScreen={label:string;availLeft:number;availTop:number;availWidth:number;availHeight:number};
+ const api=window as Window & {getScreenDetails?:()=>Promise<{screens:readonly PlacementScreen[]}>};
+ if(typeof api.getScreenDetails==='function'){
+  const consent=text('button','Bildschirmauswahl erlauben') as HTMLButtonElement,place=text('button','Persönliches Fenster auf Zielbildschirm öffnen') as HTMLButtonElement;
+  const pick=document.createElement('select'),label=text('label','Zielbildschirm');pick.id='surface.placement-screen';label.setAttribute('for',pick.id);consent.type=place.type='button';pick.hidden=label.hidden=place.hidden=true;place.disabled=true;
+  const hint=text('p','Optional: Bildschirmnamen für die Platzierung dieses Fensters lesen. Ohne Zustimmung bleibt die manuelle Platzierung verfügbar.');hint.setAttribute('aria-live','polite');manual.after(hint,consent,label,pick,place);
+  let details:{screens:readonly PlacementScreen[]}|undefined,choices:PlacementScreen[]=[];
+  consent.addEventListener('click',async()=>{consent.disabled=true;place.disabled=true;pick.hidden=label.hidden=place.hidden=true;try{
+   details=await api.getScreenDetails!();if(o.signal.aborted)return;choices=Array.from(details.screens);pick.replaceChildren(new Option('Bitte wählen',''),...choices.map((s,i)=>new Option(s.label||`Bildschirm ${i+1}`,String(i))));pick.hidden=label.hidden=place.hidden=false;hint.textContent='Zielbildschirm wählen und Fensteröffnung bestätigen.';
+  }catch{details=undefined;choices=[];hint.textContent='Keine Bildschirmauswahl verfügbar. Fenster manuell platzieren.';}finally{consent.disabled=false;}},{signal:o.signal});
+  pick.addEventListener('change',()=>{place.disabled=!pick.value;},{signal:o.signal});
+  place.addEventListener('click',()=>{const s=pick.value===''?undefined:choices[Number(pick.value)];if(!s||!details?.screens.includes(s)){place.disabled=true;hint.textContent='Ziel nicht verfügbar. Bildschirmauswahl erneut erlauben.';return;}
+   window.open(manual.href,'_blank',`popup,noopener,left=${s.availLeft},top=${s.availTop},width=${Math.min(1100,s.availWidth)},height=${Math.min(900,s.availHeight)}`);hint.textContent='Fensteröffnung am gewählten Bildschirm angefordert.';
+  },{signal:o.signal});
+ }
  // This closed text shortcut selects a catalog entry locally. Only the existing
  // separate send button can submit a bounded command to the native owner.
  const intent=document.createElement('form'),input=document.createElement('input'),intentLabel=text('label','Auftrag für den Einrichtungsmonitor'),prepare=text('button','Monitorauftrag vorbereiten')as HTMLButtonElement;
  intent.className='surface-controls';input.id='surface.monitor-intent';input.maxLength=80;input.autocomplete='off';input.placeholder='Einrichtungsstatus anzeigen';intentLabel.setAttribute('for',input.id);prepare.type='submit';intent.append(intentLabel,input,prepare);section.insertBefore(intent,controls);
- // undefined: ordinary manual display; null: text proposal needs preparation.
- let proposal:{route:string;target:string}|null|undefined;
- const targetBinding=()=>{const opt=targets.selectedOptions[0];if(!opt)return '';const t=validateWorkspaceSurfaceV2(JSON.parse(opt.dataset.surface!));return canonicalJson([t.surfaceId,t.connectionEpoch,t.contextEpoch,t.localGeneration,t.revisionDigest,t.pinned,t.dirty]);};
- const staleProposal=()=>say('Ziel oder Quelle geändert. Monitorauftrag erneut vorbereiten; nichts gesendet.','SURFACE_SELECTION_STALE');
+ const documentText='Zeige das ausgewählte Dokument rechts';
+ const hint=text('p',`Rechnung geöffnet? „Aktuellen ERV-Vorgang wählen“, dann die Zielfläche selbst auswählen. Im Textfeld „${documentText}“ eingeben und mit Enter vorbereiten. „Rechts“ meint nur das gewählte Fenster. Für die manuelle Anzeige das Textfeld leeren und die Quelle neu wählen.`);
+ hint.id='surface.intent-help';input.setAttribute('aria-describedby',hint.id);intent.before(hint);
+ const isDocument=()=>input.value.trim().replace(/\.$/,'').toLowerCase()===documentText.toLowerCase();
+ // undefined: manual display; null: text edited, rejected or already submitted.
+ let proposal:{route:string;target:string;value:string;generation?:number}|null|undefined;
+ let selectedTarget='',selectedDocument='',selectionEpoch=-1;
+ const targetBinding=()=>{const opt=targets.selectedOptions[0];if(!opt)return '';const t=validateWorkspaceSurfaceV2(JSON.parse(opt.dataset.surface!));return canonicalJson([t.surfaceId,t.connectionEpoch,t.contextEpoch,t.localGeneration,t.revisionDigest,t.pinned,t.dirty,opt.textContent]);};
+ function requireTargetChoice(){if(selectedTarget!==targetBinding())targets.selectedIndex=-1;}
+ function currentDocument(){
+  const c=o.context.current(),object=c?.primaryObject,target=targets.selectedOptions[0];
+  if(c?.moduleId!=='pan.erv'||!object||selectionEpoch!==o.context.epoch()||!surface||surface.localGeneration!==localGeneration||!capability||o.dirty()||choosingCurrentReference)return false;
+  if(!target||selectedTarget!==targetBinding()||selectedDocument!==routes.value)return false;
+  const peer=validateWorkspaceSurfaceV2(JSON.parse(target.dataset.surface!));
+  if(!peer.available||peer.pinned||peer.dirty||peer.surfaceId===surface.surfaceId)return false;
+  const matches=[...routes.options].filter(opt=>matchesDocument(validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)),object));
+  return matches.length===1&&matches[0]!.selected;
+ }
+ function matchesDocument(route:WorkspaceSurfaceRouteV2,object:{objectId:string;revision:number}){
+  return route.kind==='DOCUMENT'&&route.objectId===object.objectId&&route.dataRevision===object.revision;
+ }
+ const staleProposal=()=>say('Text, Ziel oder Quelle geändert. '+(input.value.trim().toLowerCase()==='einrichtungsstatus anzeigen'?'Monitorauftrag':'Auftrag')+' erneut vorbereiten; nichts gesendet.','SURFACE_SELECTION_STALE');
+ function selectReference(){selectedDocument=routes.value;selectionEpoch=o.context.epoch();proposal=input.value?null:undefined;}
  for(const control of [input,targets,routes])control.addEventListener('input',()=>{
-  if(proposal===undefined)return;
-  // Explicitly choosing a different kind of source returns to manual display.
-  proposal=control===routes&&routes.value&&validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)).kind!=='MONITOR'?undefined:null;
+  if(proposal)say('Auswahl oder Text geändert. Bitte erneut vorbereiten.','SURFACE_INTENT_CHANGED');
+  if(control===targets)selectedTarget=targetBinding();
+  if(control===routes)selectReference();
+  else if(control===input||proposal)proposal=null;
+  // A single auto-selected option is not a deliberate choice of window.
+  if(control===input){
+   intentLabel.textContent=isDocument()?'Auftrag für das ausgewählte Dokument':'Auftrag für den Einrichtungsmonitor';
+   prepare.textContent=isDocument()?'Dokumentauftrag vorbereiten':'Monitorauftrag vorbereiten';
+   if(isDocument())requireTargetChoice();
+  }
  },{signal:o.signal});
  intent.addEventListener('submit',event=>{event.preventDefault();if(!live()||stopped)return;proposal=null;
-  if(input.value.trim().toLowerCase()!=='einrichtungsstatus anzeigen'){say('Kein passender Monitorauftrag. Verwende „Einrichtungsstatus anzeigen“. Keine Anfrage gesendet.','SURFACE_INTENT_UNRECOGNIZED');return;}
-  const matches=[...routes.options].filter(opt=>validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)).kind==='MONITOR');
-  if(matches.length!==1||!targets.selectedOptions[0]){say('Monitor oder Zielfläche fehlt. Öffne ein zweites Fenster und aktualisiere die Flächen und Quellen.','SURFACE_INTENT_UNAVAILABLE');return;}
-  routes.value=matches[0]!.value;browserPair.sync();proposal={route:routes.value,target:targetBinding()};const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+targets.selectedOptions[0].textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED');
+  if(isDocument()){
+   if(!currentDocument()){say('Aktuellen ERV-Vorgang und verfügbare Zielfläche ausdrücklich wählen. Nichts gesendet.','SURFACE_INTENT_UNAVAILABLE');return;}
+  }else{
+   if(input.value.trim().toLowerCase()!=='einrichtungsstatus anzeigen'){say('Kein passender Monitorauftrag oder Dokumentauftrag. Verwende „Einrichtungsstatus anzeigen“ oder „'+documentText+'“. Keine Anfrage gesendet.','SURFACE_INTENT_UNRECOGNIZED');return;}
+   const matches=[...routes.options].filter(opt=>validateWorkspaceSurfaceRouteV2(JSON.parse(opt.value)).kind==='MONITOR');
+   if(matches.length!==1||!targets.selectedOptions[0]){say('Monitor oder Zielfläche fehlt. Öffne ein zweites Fenster und aktualisiere die Flächen und Quellen.','SURFACE_INTENT_UNAVAILABLE');return;}
+   routes.value=matches[0]!.value;browserPair.sync();
+  }
+  const destination=targets.selectedOptions[0];if(!destination)return;
+  const route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value));
+  proposal={route:routes.value,target:targetBinding(),value:input.value,...(isDocument()?{generation:localGeneration}:{})};
+  say('Noch nicht gesendet: '+route.objectId+' · Quellenrevision '+route.dataRevision+' an '+destination.textContent+'. Prüfe die Auswahl und bestätige mit „Auf Zielfläche anzeigen“.','SURFACE_INTENT_SELECTED',true);
  },{signal:o.signal});
  const history=document.createElement('select'),historyLabel=text('label','Gesendeten Auftrag auswählen');history.id='surface.original';historyLabel.setAttribute('for',history.id);controls.insertBefore(historyLabel,retry);controls.insertBefore(history,retry);retry.disabled=true;
  let readEpoch=0;
@@ -98,9 +147,24 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  }
  history.addEventListener('change',readSelected,{signal:o.signal});
  const storage='pan597.surface.v2:'+location.origin+location.pathname;let previous:Record<string,unknown>|null=null;try{const raw=sessionStorage.getItem(storage);if(raw)previous=surfaceRecordV2(JSON.parse(raw));}catch{previous=null;}
+ // A live receiver reserves its opt-in before registration. Withdrawing deletes it: no space is needed even at quota.
+ const participationKey=storage+':participating';
+ const resume=text('button','Dieses Fenster wieder als Anzeige verbinden')as HTMLButtonElement;resume.type='button';resume.hidden=true;section.append(resume);
+ resume.addEventListener('click',()=>{if(resume.disabled)return;if(o.dirty()){status.textContent='Ungespeicherten Entwurf zuerst abschließen oder ausdrücklich verwerfen. Anzeige bleibt angehalten.';return;}try{sessionStorage.setItem(participationKey,o.sessionId);}catch{status.textContent='Verbindung nicht begonnen: Browser-Sitzungsspeicher nicht verfügbar.';return;}resume.disabled=true;location.reload();},{signal:o.signal});
  const live=()=>!closed&&!o.signal.aborted&&section.isConnected&&o.main.isConnected;
  const browserPair=createWorkspaceBrowserPairingV1({container:section,signal:o.signal,ready:()=>live()&&!stopped&&!pinned&&!o.dirty()&&!!capability,surfaceId:()=>surface?.surfaceId,selected:()=>validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)),request:body=>o.context.surfaceTransportV2('browser-pair-v1',body,capability),presentationRequest:body=>o.context.surfaceTransportV2('display-session-v1',body,capability)});
- function say(message:string,state:string,besideSend=false){if(!live())return;if(besideSend)send.after(status);else if(status.parentElement===controls)manual.after(status);status.textContent=message;section.dataset.state=state;}
+ function say(message:string,state:string,besideSend=false){
+  if(!live())return;
+  const action=state==='SURFACE_ACCEPT_UNKNOWN'?send:
+   state==='SURFACE_SOURCE_READBACK'&&document.activeElement===retry?retry:null;
+  if(action)action.after(status);else if(besideSend)send.after(status);else if(status.parentElement===controls)manual.after(status);
+  status.textContent=message;section.dataset.state=state;
+  // Keep the result with the action, without pulling focus back after navigation.
+  if(action&&document.activeElement===action&&status.getBoundingClientRect().bottom>innerHeight){
+   const rect=action.getBoundingClientRect();
+   if(rect.bottom>0&&rect.top<innerHeight)action.scrollIntoView({block:'start',inline:'nearest'});
+  }
+ }
  routes.addEventListener('change',()=>browserPair.sync(),{signal:o.signal});
  function syncCurrentReference(){const c=o.context.current();currentReference.disabled=!live()||stopped||!surface||!capability||o.dirty()||c?.moduleId!=='pan.erv'||!c.primaryObject;}
  async function chooseCurrentReference(){
@@ -112,9 +176,10 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    await stateQueue;
    if(!current())return;const currentCatalog=await call('catalog',{schemaVersion:'pansphaira.workspace-surface/catalog/v2'},'catalog-readback');if(!Array.isArray(currentCatalog.routes))throw Error('SURFACE_RESPONSE_DENIED');const available=currentCatalog.routes.map(validateWorkspaceSurfaceRouteV2);
    if(!current()||o.dirty())return;
-   const matches=available.filter(route=>route.kind==='DOCUMENT'&&route.objectId===captured.primaryObject!.objectId&&route.dataRevision===captured.primaryObject!.revision);
+   const matches=available.filter(route=>matchesDocument(route,captured.primaryObject!));
    if(matches.length!==1){say('Der aktuelle ERV-Vorgang ist in dieser nativen Revision nicht als Dokumentreferenz verfügbar. Keine andere Rechnung gewählt.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');return;}
    const options=available.map(route=>{const option=text('option',route.kind+' · '+route.objectId+' · Datenrevision '+route.dataRevision)as HTMLOptionElement;option.value=JSON.stringify(route);return option;});routes.replaceChildren(...options);routes.value=JSON.stringify(matches[0]!);browserPair.sync();send.disabled=stopped||!targets.options.length||!routes.options.length;
+   selectReference();requireTargetChoice();
    say('Aktueller ERV-Vorgang '+captured.primaryObject.objectId+' · Fachversion '+captured.primaryObject.revision+' als Referenz gewählt. Zielfläche und Anzeige separat bestätigen; die Auswahl allein liefert keine Daten.','SURFACE_CURRENT_DOCUMENT_SELECTED');
   }catch{if(current())say('Aktuelle ERV-Referenz nicht nativ bestätigt. Keine automatische Auswahl oder Anzeige.','SURFACE_CURRENT_DOCUMENT_UNAVAILABLE');}
   finally{choosingCurrentReference=false;}
@@ -129,7 +194,7 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  async function readNames(operation:'list'|'set'='list'){if(!surface||!capability||!live()||stopped)throw Error('SURFACE_BROWSER_RETIRED');const result=validateWorkspaceSurfaceLabelsV1(await o.context.surfaceTransportV2('labels-v1',{schemaVersion:'pansphaira.workspace-surface/labels-command/v1',operation,...(operation==='set'?{label:labelInput.value}:{})},capability));if(!live()||stopped||result.selfSurfaceId!==surface.surfaceId)throw Error('SURFACE_LABEL_RESPONSE_DENIED');const own=result.labels.find(r=>r.surfaceId===surface?.surfaceId);if(!own||own.connectionEpoch!==surface.connectionEpoch)throw Error('SURFACE_LABEL_RESPONSE_DENIED');return{ownLabel:own.label,labels:result.labels};}
  function applyName(name:string){selfLabel=name;section.dataset.label=selfLabel;if(!labelEdited)labelInput.value=selfLabel;saveName.disabled=false;showSurface();}
  async function saveLabel(){const generation=labelEditGeneration,result=await readNames('set');if(generation===labelEditGeneration)labelEdited=false;applyName(result.ownLabel);}
- function remember(){if(surface&&capability)sessionStorage.setItem(storage,JSON.stringify({...capability,sessionId:o.sessionId,localGeneration,pinned,originals:[...originals.values()].slice(-8)}));}
+ function remember(){if(!stopped&&surface&&capability)sessionStorage.setItem(storage,JSON.stringify({...capability,sessionId:o.sessionId,localGeneration,pinned,originals:[...originals.values()].slice(-8)}));}
  function showSurface(){if(!surface)return;identity.textContent='Fläche '+(selfLabel?selfLabel+' · ':'')+surface.surfaceId+' · Verbindung '+surface.connectionEpoch+' · lokale Generation '+localGeneration+'. Rolle nur aus authentisierter Session.';section.dataset.surfaceId=surface.surfaceId;section.dataset.connectionEpoch=String(surface.connectionEpoch);section.dataset.localGeneration=String(localGeneration);remember();browserPair.sync();syncCurrentReference();}
  let stateQueue:Promise<void>=Promise.resolve();
  function invalidate(){if(choosingCurrentReference&&referenceEpoch===catalogEpoch)say('Vorgang während der Quellenabfrage gewechselt. Keine Referenz automatisch übernommen; den aktuellen Vorgang erneut ausdrücklich wählen.','SURFACE_CURRENT_DOCUMENT_STALE');catalogEpoch++;analysisAvailability.textContent='';localGeneration++;showSurface();if(!surface||!capability||!live())return;const captured=surface,expected=localGeneration-1,next=localGeneration;stateQueue=stateQueue.then(async()=>{if(!live())return;const v=await call('state',{schemaVersion:'pansphaira.workspace-surface/state/v2',connectionEpoch:captured.connectionEpoch,expectedGeneration:expected,localGeneration:next,pinned,dirty:o.dirty()},'state-readback');surface=validateWorkspaceSurfaceV2(v);showSurface();}).catch(()=>{say('Lokale Änderung schützt DOM/Fokus/Entwurf. Native Generation unbestätigt; keine automatische Anzeige.','SURFACE_STATE_UNCONFIRMED');});}
@@ -145,6 +210,8 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
    const targetOptions=rows.filter(s=>s.surfaceId!==surface!.surfaceId&&s.available).map(s=>{const name=labelRead.labels.find(n=>n.surfaceId===s.surfaceId&&n.connectionEpoch===s.connectionEpoch)?.label;const opt=text('option',(name?name+' · ':'')+s.surfaceId+' · Verbindung '+s.connectionEpoch+(s.pinned?' · gepinnt':'')+(s.dirty?' · Entwurf':''))as HTMLOptionElement;opt.value=s.surfaceId;opt.dataset.surface=JSON.stringify(s);opt.selected=s.surfaceId===selected;return opt;});
    const routeOptions=confirmed.map(r=>{const opt=text('option',r.kind+' · '+r.objectId+' · Datenrevision '+r.dataRevision)as HTMLOptionElement;opt.value=JSON.stringify(r);opt.selected=chosen?.routeId===r.routeId&&chosen.objectId===r.objectId;return opt;});
    targets.replaceChildren(...targetOptions);labelOriginals();routes.replaceChildren(...routeOptions);browserPair.sync();applyName(labelRead.ownLabel);send.disabled=!targetOptions.length||!routeOptions.length;
+   // A manual document selection must not follow the same window ID across a reconnect either.
+   if(isDocument()||(!input.value&&chosen?.kind==='DOCUMENT'&&selectedTarget))requireTargetChoice();
    analysisAvailability.textContent=confirmed.some(r=>r.kind==='ANALYSIS')?'':document.body.dataset.ownerAnalysisReader==='true'?'Keine Analysequelle für die Zweitfläche freigegeben.':'Keine bestätigte Analysequelle. Der Bestandswert ist unbekannt, nicht null.';
    if(section.dataset.state==='SURFACE_CATALOG_DENIED')say('Flächen und Quellen nativ bestätigt.','SURFACE_READY');return true;
   }catch{if(current()){analysisAvailability.textContent='';send.disabled=true;say('Flächen-/Quellenkatalog nicht bestätigt.','SURFACE_CATALOG_DENIED');}return false;}
@@ -182,17 +249,25 @@ export function createWorkspaceSurfacesV2(o:{sessionId:string;container:HTMLElem
  }
  async function poll(){if(!live()||stopped||busy)return;busy=true;let feedEpoch:number|undefined;try{await stateQueue;await browserPair.refresh();feedEpoch=o.context.epoch();const feed=await call('events',{schemaVersion:'pansphaira.workspace-surface/events/v2',cursor},'events-readback');if(!Number.isSafeInteger(feed.cursor)||Number(feed.cursor)<0||!Array.isArray(feed.pending)||feed.pending.length>8||!Array.isArray(feed.events)||feed.events.length>16)throw Error('SURFACE_EVENT_BUDGET_DENIED');cursor=Number(feed.cursor);if(feed.outcome==='SNAPSHOT_RESYNC')say('Begrenzte Sequenzlücke: nativen Snapshot statt Eventspekulation konsumiert.','SURFACE_SNAPSHOT_RESYNC');for(const row of feed.pending)await receive(row);}catch(error){const denial=error as {nativeSurfaceDenied?:unknown;nativeStatus?:unknown;nativeCode?:unknown}|null;
    // An old poll's native context rejection must not replace feedback from the new context.
-   if(feedEpoch!==undefined&&feedEpoch!==o.context.epoch()&&denial?.nativeSurfaceDenied===true&&denial.nativeStatus===409&&denial.nativeCode==='SURFACE_CONTEXT_STALE_DENIED')return;
+   if(stopped)return;if(feedEpoch!==undefined&&feedEpoch!==o.context.epoch()&&denial?.nativeSurfaceDenied===true&&denial.nativeStatus===409&&denial.nativeCode==='SURFACE_CONTEXT_STALE_DENIED')return;
    say('Ereigniskanal nicht aktuell bestätigt. Verbindungen/Epochen zurücklesen; kein blindes Retry.','SURFACE_CHANNEL_UNCONFIRMED');}finally{busy=false;if(live()&&!stopped)timer=setTimeout(()=>{void poll();},1500);}}
  labelInput.addEventListener('input',()=>{labelEdited=true;labelEditGeneration++;},{signal:o.signal});labelInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveName.click();}},{signal:o.signal});saveName.addEventListener('click',()=>{if(stopped)return;saveName.disabled=true;void saveLabel().then(()=>say('Fenstername nativ bestätigt. Nur Anzeigemetadaten; Fläche, Epoche und Rechte unverändert.','SURFACE_LABEL_SAVED')).catch(error=>{if(live()&&!stopped)saveName.disabled=false;nativeFailure(error,'Fenstername nicht nativ bestätigt; Eingabe bleibt erhalten.','SURFACE_LABEL_DENIED');});},{signal:o.signal});
  open.addEventListener('click',()=>{window.open(manual.href,'_blank','popup,width=1100,height=900,noopener');say('Fensteröffnung angefordert, nicht als Registrierung oder Rendern bestätigt. Falls kein Fenster erscheint, die stets sichtbare manuelle Route im selben Browserprofil nutzen.','SURFACE_OPEN_REQUESTED');},{signal:o.signal});refresh.addEventListener('click',()=>{void catalog();},{signal:o.signal});pin.addEventListener('change',()=>{pinned=pin.checked;invalidate();say(pinned?'Gepinnt: alte Events ändern weder DOM noch Fokus noch Entwurf.':'Pin lokal gelöst; Native Generation wird neu geprüft.','SURFACE_LOCAL_GUARD');},{signal:o.signal});
  send.addEventListener('click',()=>{if(stopped||!targets.value||!routes.value)return;const chosenTarget=targets.value,chosenRoute=routes.value,shown=proposal;
-  const currentProposal=()=>shown===undefined||!!shown&&shown===proposal&&shown.route===routes.value&&shown.target===targetBinding();
+  const currentProposal=()=>{
+   if(shown===undefined)return !input.value;
+   if(!shown||shown!==proposal||shown.value!==input.value||shown.route!==routes.value||shown.target!==targetBinding())return false;
+   return shown.generation===undefined||shown.generation===localGeneration&&currentDocument()&&section.dataset.state==='SURFACE_INTENT_SELECTED';
+  };
   if(!currentProposal()){staleProposal();return;}
   void(async()=>{if(!await catalog()||!live()||stopped)return;if(shown!==proposal||!currentProposal()){if(shown===proposal)proposal=null;staleProposal();return;}if(!surface||!targets.selectedOptions[0]||targets.value!==chosenTarget||routes.value!==chosenRoute){say('Quelle, Revision oder Zielfläche geändert. Bitte neu auswählen; kein Auftrag gesendet.','SURFACE_SELECTION_STALE');return;}const target=validateWorkspaceSurfaceV2(JSON.parse(targets.selectedOptions[0].dataset.surface!)),route=validateWorkspaceSurfaceRouteV2(JSON.parse(routes.value)),id='display:'+Array.from(crypto.getRandomValues(new Uint8Array(16))).map(n=>n.toString(16).padStart(2,'0')).join('');const c=Object.freeze({schemaVersion:'pansphaira.workspace-surface/display-command/v2',commandId:id,sourceSurfaceId:surface.surfaceId,sourceConnectionEpoch:surface.connectionEpoch,sourceContextEpoch:surface.contextEpoch,sourceRevisionDigest:surface.revisionDigest,targetSurfaceId:target.surfaceId,targetConnectionEpoch:target.connectionEpoch,targetContextEpoch:target.contextEpoch,targetRevisionDigest:target.revisionDigest,targetLocalGeneration:target.localGeneration,routeId:route.routeId,objectId:route.objectId,expectedRevision:route.dataRevision,expiresAtMs:Date.now()+60000});if(shown)proposal=null;trackOriginal(id,c);const epoch=readEpoch;clearDelivery();say('Annahme des Auftrags wird geprüft …','SURFACE_ACCEPT_PENDING');try{await reconcile(c,true,epoch);}catch(error){if(epoch===readEpoch&&live()&&!stopped)nativeFailure(error,'Annahmeausgang unbestätigt. Nicht erneut senden. Mit „Ursprünglichen Befehl wiederlesen“ den Status prüfen.','SURFACE_ACCEPT_DENIED');}})().catch(error=>nativeFailure(error,'Annahmeausgang unbestätigt. Originalbytes behalten; keine rekonstruierten Preconditions.','SURFACE_ACCEPT_DENIED'));},{signal:o.signal});
- retry.addEventListener('click',readSelected,{signal:o.signal});back.addEventListener('click',()=>{invalidate();o.returnToWorkspace();},{signal:o.signal});stop.addEventListener('click',()=>{stopped=true;section.querySelector('.work-session-picker')?.remove();saveName.disabled=true;labelInput.disabled=true;browserPair.stop();if(timer)clearTimeout(timer);send.disabled=true;invalidate();void call('revoke',{schemaVersion:'pansphaira.workspace-surface/revoke/v2'},'revoke-readback').then(()=>{say('Fläche nativ widerrufen. Erhaltene Task-/Outboxmarker werden nicht entfernt.','SURFACE_REVOKED');closed=true;if(timer)clearTimeout(timer);}).catch(()=>say('Widerruf unbestätigt; lokale Anzeige gestoppt.','SURFACE_REVOKE_UNKNOWN'));},{signal:o.signal});
+ retry.addEventListener('click',readSelected,{signal:o.signal});back.addEventListener('click',()=>{invalidate();o.returnToWorkspace();},{signal:o.signal});stop.addEventListener('click',()=>{if(stopped||!surface||!capability)return;stopped=true;
+  if(o.main.querySelector(':scope > [data-surface-render-v2="true"]')){o.main.replaceChildren(text('p','Empfangene Anzeige in diesem Fenster beendet.'));delete o.main.dataset.surfaceObjectId;delete o.main.dataset.surfaceProjectionDigest;delete document.body.dataset.nativeRevision;o.context.beginTarget();}clearDelivery();
+  sessionStorage.removeItem(participationKey);stop.disabled=true;resume.hidden=false;resume.disabled=true;section.querySelector('.work-session-picker')?.remove();saveName.disabled=true;labelInput.disabled=true;browserPair.stop();if(timer)clearTimeout(timer);send.disabled=true;invalidate();void call('revoke',{schemaVersion:'pansphaira.workspace-surface/revoke/v2'},'revoke-readback').then(()=>{say('Fläche nativ widerrufen. Erhaltene Task-/Outboxmarker werden nicht entfernt.','SURFACE_REVOKED');closed=true;if(timer)clearTimeout(timer);}).catch(()=>say('Widerruf unbestätigt; lokale Anzeige gestoppt.','SURFACE_REVOKE_UNKNOWN')).finally(()=>{resume.disabled=false;});},{signal:o.signal});
  const unlisten=o.context.subscribe(c=>{if(c&&surface){invalidate();if(!routes.options.length&&!stopped)void catalog();}syncCurrentReference();});document.body.addEventListener('input',event=>{if(event.target instanceof Node&&!section.contains(event.target)&&o.dirty())invalidate();},{signal:o.signal});
- void(async()=>{// A legacy record is not evidence that the authenticated session matches.
+ void(async()=>{if(previous?.sessionId===o.sessionId&&sessionStorage.getItem(participationKey)!==o.sessionId){stopped=true;for(const child of Array.from(section.children))if(child!==heading&&child!==status&&child!==resume)(child as HTMLElement).hidden=true;resume.hidden=false;say('Anzeige in diesem Fenster lokal angehalten. Erneut verbinden lädt den Arbeitsplatz neu; kein früherer Auftrag wird erneut gesendet.','SURFACE_LOCALLY_STOPPED');return;}
+  sessionStorage.setItem(participationKey,o.sessionId);
+  // A legacy record is not evidence that the authenticated session matches.
   const prior=previous&&typeof previous.sessionId==='string'&&previous.sessionId===o.sessionId&&typeof previous.surfaceId==='string'&&typeof previous.surfaceProof==='string'?previous:null;
   const v=await call('register',{schemaVersion:'pansphaira.workspace-surface/register/v2',previousSurfaceId:prior?.surfaceId??null,previousProof:prior?.surfaceProof??null,localGeneration:typeof prior?.localGeneration==='number'?prior.localGeneration+1:1,pinned:prior?.pinned===true,dirty:o.dirty()},'register-readback');surface=validateWorkspaceSurfaceV2(v);if(typeof v.surfaceProof!=='string'||!/^[a-f0-9]{64}$/.test(v.surfaceProof))throw Error('SURFACE_RESPONSE_DENIED');capability={surfaceId:surface.surfaceId,surfaceProof:v.surfaceProof};localGeneration=surface.localGeneration;pinned=surface.pinned;pin.checked=pinned;if(Array.isArray(previous?.originals))for(const raw of previous.originals.slice(-8)){const c=surfaceRecordV2(raw);if(typeof c.commandId!=='string')continue;
    if(!prior){try{const result=await call('read',{schemaVersion:'pansphaira.workspace-surface/read/v2',commandId:c.commandId},'delivery-readback');await verifyDelivery(c,result);}catch(error){if(error instanceof Error&&error.message==='SURFACE_SERVER_DENIED_403')continue;throw error;}if(!live())return;}

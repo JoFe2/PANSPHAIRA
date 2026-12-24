@@ -28,6 +28,35 @@ test('607 unimpacted Main analysis survives actual native card preview while fix
 test('607 native location/object/rights corrections invalidate only relevant readset plans, never write ERP/rights or silently update a live prompt',async()=>{for(const kind of ['LOCATION','OBJECT','RIGHTS']){const x=await mounted();try{
  const main=prepare(x),small=prepare(x,'SPECIALIST_PREVIEW');await include(x,main);const changed=x.projection.correct(x.tab.headers,correction(x,kind));assert.equal(changed.businessEffectProduced,false);assert.equal(changed.rightsGranted,false);assert.equal(changed.invalidated,kind==='RIGHTS'?2:1);assert.throws(()=>x.projection.checkResult(x.tab.headers,result(main)),/CONTEXT_CHECKPOINT_INVALIDATED/);const other=x.projection.checkpoint(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/checkpoint-read/v1',requestId:small.requestId});assert.equal(other.phase,kind==='RIGHTS'?'INVALIDATED':'PREPARED');assert.equal(main.phase,'PREPARED');assert.equal(JSON.parse(main.snapshotBytes).constraints.noSend,true);
  }finally{await x.close();}}});
+test('607 V2 contract session readiness never survives projection close',async()=>{
+ const pan2=await import('../../src/pan548/native-context-projection-v2.mjs');
+ const x=await fixture(pan2.createNativeWorkspaceContextProjectionV1);try{
+  const headers=x.tab.headers,body={schemaVersion:'pansphaira.workspace-context-projection/contract-session-readiness-request/v1',context:x.f.verification(x.tab)};
+  x.projection.revoke(headers,{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'});
+  assert.ok(x.projection.checkpoint(headers,body).mutationCsrf);
+  assert.throws(()=>x.snapshot(),/CONTEXT_PRIVACY_REVOKED/);
+  x.projection.close();assert.throws(()=>x.projection.checkpoint(headers,body),/CONTEXT_PROJECTION_OWNER_CLOSED/);
+ }finally{await x.close();}
+});
+test('607 explicit contract session readiness after revoke reads no projection and cannot itself resume',async()=>{
+ const x=await mounted();try{
+  const context=x.f.verification(x.tab),body={schemaVersion:'pansphaira.workspace-context-projection/contract-session-readiness-request/v1',context};
+  const read=(headers,input)=>request527(x.f.tls,base+'read',headers,'POST',input);
+  prepare(x);x.projection.revoke(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'});
+  const headers={...x.tab.headers};delete headers['x-pan527-csrf'];
+  const response=await read(headers,body);assert.equal(response.tlsAuthorized,true);assert.equal(response.status,200);
+  const ready=JSON.parse(response.body);assert.deepEqual(Object.keys(ready).sort(),['mutationCsrf','schemaVersion']);
+  assert.equal(ready.schemaVersion,'pansphaira.workspace-context-projection/contract-session-readiness/v1');
+  assert.ok(typeof ready.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(ready.mutationCsrf));
+  assert.throws(()=>x.snapshot(),/CONTEXT_PRIVACY_REVOKED/);
+  const reader=x.f.tab(x.f.issue('synthetic:other-reader','reader'));
+  for(const [h,input] of [[reader.headers,{...body,context:x.f.verification(reader)}],[headers,{...body,extra:true}]]){
+   const denied=await read(h,input);assert.ok(!denied.body.includes('mutationCsrf'));assert.equal(denied.status,input.extra?400:403);
+  }
+  assert.throws(()=>x.snapshot(),/CONTEXT_PRIVACY_REVOKED/);
+  x.projection.close();assert.throws(()=>x.projection.checkpoint(headers,body),/CONTEXT_PROJECTION_OWNER_CLOSED/);
+ }finally{await x.close();}
+});
 test('607 privacy revoke during actual native request invalidates outputs/caches; explicit new contract session cannot revive old data, own audit is separate',async()=>{const x=await mounted();try{
  const effect=x.preview(),p=prepare(x);await include(x,p);const revoked=x.projection.revoke(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/privacy-revoke/v1'});assert.equal(revoked.revoked,true);assert.equal(revoked.cachedProjectionBytesRetained,0);assert.throws(()=>x.projection.checkResult(x.tab.headers,result(p)),/CONTEXT_PRIVACY_REVOKED/);assert.throws(()=>x.snapshot(),/CONTEXT_PRIVACY_REVOKED/);const audit=x.projection.audit(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/audit/v1',taskId:effect.invocationId});assert.equal(audit.historicalAudit,true);assert.equal(audit.proof.independentOwnerRegisterVerified,true);assert.equal(audit.executionAuthorityGranted,false);
  const next=x.projection.providerSwitch(x.tab.headers,{schemaVersion:'pansphaira.workspace-context-projection/contract-session-switch/v1',context:x.f.verification(x.tab)});assert.ok(next.privacyEpoch>revoked.privacyEpoch);assert.equal(next.oldProjectionBytesRetained,0);assert.equal(next.modelProviderCreated,false);assert.throws(()=>x.projection.checkResult(x.tab.headers,result(p)),/CONTEXT_CHECKPOINT_INVALIDATED/);const snapshot=x.snapshot();assert.ok(snapshot.tasks.every(t=>t.privacyRedacted));assert.equal(snapshot.snapshotBytes.includes('AP-PAN516-MATCHED-01'),false);assert.equal(snapshot.constraints.noSend,true);assert.deepEqual(snapshot.includedSequences,snapshot.events.map(e=>e.seq));

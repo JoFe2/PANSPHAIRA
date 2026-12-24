@@ -138,6 +138,11 @@
       "sha256": "dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372",
       "verification": "DOWNLOAD_DIGEST_PINNED_SIGNATURE_NOT_VERIFIED"
     },
+    "dockerComposeArm64": {
+      "version": "v2.40.3",
+      "platform": "linux-aarch64",
+      "sha256": "d26373b19e89160546d15407516cc59f453030d9bc5b43ba7faf16f7b4980137"
+    },
     "externalVideoServiceScript": "external-video-service:test"
   },
   "runtimeClosure": {

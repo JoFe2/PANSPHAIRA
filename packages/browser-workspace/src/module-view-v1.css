@@ -19,7 +19,11 @@
 .module-view-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
 .module-view-table-grain { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
 .module-view-editor[data-editing="false"] .module-view-content { grid-template-columns: minmax(0, 1fr); }
-@container module-view (max-width: 22rem) { .module-view-card, .module-view-card[data-size="compact"], .module-view-card[data-size="large"] { padding: .4rem; } .module-view-card > button { padding: .4rem .5rem; } }
+@container module-view (max-width: 22rem) {
+  .module-view-card, .module-view-card[data-size="large"] { padding: .4rem; }
+  .module-view-card[data-size="compact"] { padding: .15rem .4rem; }
+  .module-view-card > button { padding: .4rem .5rem; }
+}
 .module-view-table-scroll:focus-visible { outline: 3px solid #164f7c; outline-offset: 2px; }
 .module-view-native-table { border-collapse: collapse; width: max-content; min-width: 100%; }
 .module-view-native-table caption { text-align: left; padding-block: .5rem; font-weight: 600; }

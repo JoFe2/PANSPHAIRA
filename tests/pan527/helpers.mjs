@@ -32,7 +32,11 @@ export async function nativeFixture527() {
   const root = mkdtempSync(join(tmpdir(), "pan527-native-owned-")); let gateway;
   try {
     const keyPath = join(root, "tls.key"); const certPath = join(root, "tls.crt");
-    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath, "-days", "1", "-subj", "/CN=pan527-isolated-test", "-addext", "subjectAltName=IP:127.0.0.1,DNS:pan527.test"], { stdio: "ignore" });
+    // Synthetic local test certificate only: no openssl.cnf is needed. Pin an
+    // empty config so a host with a missing/broken default openssl.cnf
+    // (e.g. a dangling /usr/lib/ssl/openssl.cnf symlink) cannot break the
+    // fixture before any assertion runs. Failure still throws.
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath, "-days", "1", "-subj", "/CN=pan527-isolated-test", "-addext", "subjectAltName=IP:127.0.0.1,DNS:pan527.test"], { stdio: "ignore", env: { ...process.env, OPENSSL_CONF: "/dev/null" } });
     chmodSync(keyPath, 0o600); chmodSync(certPath, 0o600);
     const reservation = createHttpServer(); await new Promise((r) => reservation.listen(0, "127.0.0.1", r));
     const port = reservation.address().port; await new Promise((r) => reservation.close(r));

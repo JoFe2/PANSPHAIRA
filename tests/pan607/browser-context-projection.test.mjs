@@ -1,13 +1,139 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';import {join} from 'node:path';import {createHash} from 'node:crypto';
 import {nativeViewBrowserFixture546} from '../pan546/browser-fixture.mjs';import {forward549} from '../pan549/browser-fixture.mjs';
 const panel='.workspace-context-projection',editor='[id="shell.module-view"]',hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-async function fixture(){const f=await nativeViewBrowserFixture546({surfaces:true,subjectId:'synthetic:erv-reviewer'});try{await f.page.goto(f.tls.origin+'/t/tenant-a/workspace');await f.page.locator(panel).waitFor();await f.page.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();await f.page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();return f;}catch(e){await f.close();throw e;}}
+async function fixture(pairedPreview=false){const f=await nativeViewBrowserFixture546({pairedPreview,surfaces:true,subjectId:'synthetic:erv-reviewer'});try{await f.page.goto(f.tls.origin+'/t/tenant-a/workspace');await f.page.locator(panel).waitFor();await f.page.locator('.workspace-surfaces[data-state="SURFACE_READY"]').waitFor();await f.page.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();return f;}catch(e){await f.close();throw e;}}
 async function prepare(f,keyboard=false){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),keyboard?f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).press('Enter'):f.page.getByRole('button',{name:'Main-Vertragssnapshot fixieren',exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="PREPARED"]').waitFor();return response.json();}
 async function clickPhase(f,label,phase,suffix){const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+suffix)),f.page.getByRole('button',{name:label,exact:true}).click()]);assert.equal(response.status(),200);await f.page.locator(panel+'[data-state="'+phase+'"]').waitFor();return response.json();}
 async function capture(f,name,page=f.page){const dir=process.env.PAN607_BROWSER_EVIDENCE;assert.ok(dir);mkdirSync(dir,{recursive:true,mode:0o700});const file=join(dir,name+'.png');await page.screenshot({path:file,fullPage:true});const geometry=await page.evaluate(()=>({viewport:{width:innerWidth,height:innerHeight},documentWidth:document.documentElement.scrollWidth,cssZoom:getComputedStyle(document.body).zoom,phase:document.querySelector('.workspace-context-projection')?.getAttribute('data-state'),checkpointPhase:document.querySelector('.workspace-context-projection')?.getAttribute('data-checkpoint-phase'),snapshotDigest:document.querySelector('.workspace-context-projection')?.getAttribute('data-snapshot-digest'),contextBox:(()=>{const r=document.querySelector('.workspace-context-projection')?.getBoundingClientRect();return r?{x:r.x,y:r.y+scrollY,width:r.width,height:r.height}:null;})(),focused:document.activeElement?.id??null,controls:[...document.querySelectorAll('.workspace-context-projection button,.workspace-context-projection select')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {label:e.textContent,left:r.left,right:r.right,width:r.width,height:r.height};})}));assert.ok(geometry.documentWidth<=geometry.viewport.width,'607_ACTUAL_CONTEXT_UI_HORIZONTAL_OVERFLOW');assert.ok(geometry.controls.every(c=>c.left>=0&&c.right<=geometry.viewport.width&&c.height>0&&c.width>0),'607_ACTUAL_CONTEXT_UI_CONTROL_CLIPPING');const paths=['dist/browser-workspace/app.js','dist/browser-workspace/workspace-context-projection.js','dist/browser-workspace/workspace-invocations.js','packages/browser-workspace/src/workspace-context-projection-v1.css'],pins=Object.fromEntries(paths.map(p=>[p,hash(readFileSync(p))]));writeFileSync(file+'.json',JSON.stringify({file,sha256:hash(readFileSync(file)),pins,geometry,persistedRevision:f.readPersisted().revision,visualSighted:false,nativeBrowserZoomClaim:false,physicalDeviceClaim:false,realModelAcceptance:false},null,2)+'\n');}
+for(const [width,zoom] of [[1280,1],[390,1],[390,2]])test(`595 keyboard checkpoint: independent recovery without replay at ${width}px zoom ${zoom}`,async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>root.getByRole('button',{name,exact:true});
+  await page.setViewportSize({width,height:844});await page.evaluate(z=>{document.body.style.zoom=String(z);},zoom);
+  const read=button('Abschluss und Delta unabhängig lesen'),notice=root.getByRole('status',{name:'Checkpoint-Status',exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen');
+  const p=await prepare(f,true),ops=[];
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/t/tenant-a/workspace/context-projection/'))ops.push(path.split('/').pop());});
+  async function recoveryVisible(){
+   assert.equal(await read.evaluate(b=>b===document.activeElement),true,'Focus must stay on the independent read');
+   for(const el of [read,notice])assert.equal(await el.evaluate(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth;}),true,'Read control and message must be visible together');
+  }
+  for(const [op,action,phase]of [['request',include,'INCLUDED_IN_PROMPT'],['result',check,'RESULT_CHECKED']]){
+   let accepted;await page.route('**/workspace/context-projection/'+op,async route=>{
+    const reply=await forward549(f,route);accepted=reply.tlsAuthorized&&reply.status===200&&JSON.parse(reply.body).requestId===p.requestId;await route.abort('connectionclosed');
+   },{times:1});
+   await action.focus();await page.keyboard.press('Enter');await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+   assert.equal(accepted,true);assert.equal(await action.isDisabled(),true);await recoveryVisible();
+   await page.keyboard.press('Enter');await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),phase);await recoveryVisible();
+  }
+  assert.deepEqual(ops,['request','reconcile','snapshot','read','result','reconcile','snapshot','read']);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
+test('595 keyboard checkpoint: an interrupted response must not steal a newer focus',async()=>{
+ const f=await fixture();let release;try{
+  const page=f.page,root=page.locator(panel),draft=page.getByLabel('Finaler Auftragstext',{exact:true});await prepare(f);
+  let received;const ready=new Promise(r=>{received=r;}),held=new Promise(r=>{release=r;});
+  await page.route('**/workspace/context-projection/request',async route=>{const reply=await forward549(f,route);received(reply.status);await held;await route.abort('connectionclosed');},{times:1});
+  await root.getByRole('button',{name:'Fixierte Requestbytes lokal prüfen',exact:true}).press('Enter');
+  assert.equal(await Promise.race([ready,new Promise(r=>AbortSignal.timeout(6000).addEventListener('abort',()=>r(null),{once:true}))]),200);
+  await draft.fill('Entwurf behalten');release();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  assert.equal(await draft.evaluate(e=>e===document.activeElement),true);assert.equal(await draft.inputValue(),'Entwurf behalten');
+ }finally{release?.();await f.close();}
+});
+test('612 CONTEXT: recover lost local request and result replies from the original checkpoint without replay',async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),next=button('Main-Vertragssnapshot fixieren');
+  const calls=[],business=f.business();page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/t/tenant-a/workspace/context-projection/'))calls.push(path.split('/').pop());});
+  const p=await prepare(f);
+  for(const [operation,action,phase]of [['request',include,'INCLUDED_IN_PROMPT'],['result',check,'RESULT_CHECKED']]){
+   let accepted;
+   await page.route('**/workspace/context-projection/'+operation,async route=>{
+    const reply=await forward549(f,route);accepted={status:reply.status,secure:reply.tlsAuthorized,body:JSON.parse(reply.body)};await route.abort('connectionclosed');
+   },{times:1});
+   await action.click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+   assert.equal(accepted.status,200);assert.equal(accepted.secure,true);assert.equal(accepted.body.requestId,p.requestId);
+   assert.equal(accepted.body.phase,phase);assert.equal(accepted.body.observedRequestDigest,p.promptDigest);
+   const blocked=await action.isDisabled(),before=calls.length;
+   await button('Abschluss und Delta unabhängig lesen').click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),phase);assert.equal(blocked,true);
+   assert.deepEqual(calls.slice(before),['reconcile','snapshot','read']);assert.equal(await action.isDisabled(),true);
+   assert.equal(await check.isEnabled(),operation==='request');assert.equal(await next.isEnabled(),operation==='result');
+  }
+  const [following]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),next.click()]);
+  assert.equal(following.status(),200);const input=following.request().postDataJSON();assert.equal(input.previousRequestId,p.requestId);assert.equal(input.boundary,'TOOL');assert.equal(input.cursor,p.streamHead.seq);
+  const successor=await following.json();assert.notEqual(successor.requestId,p.requestId);assert.equal(successor.model,'NOT_RUN');assert.equal(successor.constraints.noSend,true);
+  assert.equal(calls.filter(s=>s==='request').length,1);assert.equal(calls.filter(s=>s==='result').length,1);
+  assert.equal(f.business(),business);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
+test('612 CONTEXT: wrong checkpoint and late owner read after local stop cannot revive a lost reply',async()=>{
+ const f=await fixture();let release;const gate=new Promise(r=>release=r);try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const include=button('Fixierte Requestbytes lokal prüfen'),check=button('Resultat unabhängig prüfen'),read=button('Abschluss und Delta unabhängig lesen');
+  const p=await prepare(f);let requests=0,results=0;
+  page.on('request',r=>{if(r.url().endsWith('/context-projection/request'))requests++;if(r.url().endsWith('/context-projection/result'))results++;});
+  await page.route('**/workspace/context-projection/request',async route=>{
+   const response=await forward549(f,route);assert.equal(response.status,200);assert.equal(JSON.parse(response.body).requestId,p.requestId);await route.abort('connectionclosed');
+  },{times:1});
+  await include.click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  let received,reads=0;const observed=new Promise(r=>received=r);
+  await page.route('**/workspace/context-projection/read',async route=>{
+   const reply=await forward549(f,route),body=JSON.parse(reply.body);assert.equal(reply.status,200);assert.equal(body.requestId,p.requestId);assert.equal(body.phase,'INCLUDED_IN_PROMPT');
+   if(++reads===1){body.taskId='different-task';await route.fulfill({status:200,body:JSON.stringify(body),contentType:'application/json'});return;}
+   received();await gate;await route.fulfill({status:200,body:reply.body,contentType:'application/json'});
+  });
+  const altered=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));await read.click();await (await altered).finished();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('.workspace-context-projection button')).find(e=>e.textContent==='Abschluss und Delta unabhängig lesen')?.disabled);
+  assert.equal(await root.getAttribute('data-state'),'OUTCOME_UNCONFIRMED');assert.equal(await check.isDisabled(),true);assert.equal(await include.isDisabled(),true);
+  await read.click();await observed;await button('Lokalen Checkpoint anhalten').click();
+  const returned=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));release();await (await returned).finished();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  assert.equal(await root.getAttribute('data-state'),'LOCAL_STOPPED');assert.equal(await root.getAttribute('data-checkpoint-phase'),'READY');assert.equal(await root.getAttribute('data-snapshot-digest'),'');
+  assert.equal(await check.isDisabled(),true);assert.equal(await include.isDisabled(),true);assert.deepEqual([requests,results,reads],[1,0,2]);
+ }finally{release();await f.close();}
+});
+for(const correction of [true,false])test('612 recovery: '+(correction?'location correction drops an unanswered checkpoint':'owner digest rejects changed decision and foreign result evidence'),async()=>{
+ const f=await fixture();try{
+  const page=f.page,root=page.locator(panel),button=name=>page.getByRole('button',{name,exact:true});
+  const read=button('Abschluss und Delta unabhängig lesen'),next=button('Main-Vertragssnapshot fixieren');
+  const p=await prepare(f);let reads=0,results=0,native;
+  await clickPhase(f,'Fixierte Requestbytes lokal prüfen','INCLUDED_IN_PROMPT','request');
+  await page.route('**/workspace/context-projection/result',async route=>{
+   const response=await forward549(f,route);results++;native=JSON.parse(response.body);await route.abort('connectionclosed');
+  });
+  await button('Resultat unabhängig prüfen').click();await page.locator(panel+'[data-state="OUTCOME_UNCONFIRMED"]').waitFor();
+  assert.equal(native.phase,'RESULT_CHECKED');assert.equal(native.requestId,p.requestId);
+  await page.route('**/workspace/context-projection/read',async route=>{
+   const reply=await forward549(f,route),body=JSON.parse(reply.body);reads++;
+   if(reads===1)body.result.decision='HOLD_UNKNOWN';
+   if(reads===2)body.result.independentlyChecked.push({taskId:'other-task',proofRef:'foreign',kind:'PAN597_DOCUMENT_RENDERED'});
+   await route.fulfill({status:reply.status,body:JSON.stringify(body),contentType:'application/json'});
+  });
+  if(correction){
+   await page.getByLabel('Lokaler Standortconstraint, keine ERP-Änderung',{exact:true}).selectOption('WAREHOUSE_B');
+   await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+   await read.click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(reads,0);assert.doesNotMatch(await root.innerText(),/Empfang lokal bestätigt|Resultat lokal bestätigt/);
+   assert.equal(await root.getAttribute('data-checkpoint-phase'),'READY');
+  }else{
+   assert.equal(native.result.decision,'CONTINUE_LOCAL_NO_SEND');
+   for(let i=1;i<=2;i++){
+    const response=page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));await read.click();await (await response).finished();
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.workspace-context-projection button')).some(e=>e.textContent==='Abschluss und Delta unabhängig lesen'&&!e.disabled));
+    assert.equal(reads,i);assert.equal(await root.getAttribute('data-state'),'OUTCOME_UNCONFIRMED');assert.equal(await next.isDisabled(),true);
+   }
+   await read.click();await page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();
+   assert.equal(reads,3);assert.equal(await root.getAttribute('data-checkpoint-phase'),'RESULT_CHECKED');
+  }
+  const [following]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/context-projection/prepare')),next.click()]);
+  const input=following.request().postDataJSON();assert.equal(following.status(),200);assert.equal(input.previousRequestId,correction?null:p.requestId);
+  assert.equal(input.boundary,correction?'TURN':'TOOL');assert.equal(results,1);assert.equal(f.readPersisted().revision,0);
+ }finally{await f.close();}
+});
 test('607 actual existing Browser keyboard/fixed Main contract survives unrelated native card preview, exact local request bytes/result check, source delta/proof and desktop390CSS200',async()=>{const f=await fixture();try{
  const business=f.business(),p=await prepare(f,true);assert.equal(p.phase,'PREPARED');assert.equal(p.realModelAcceptance,false);assert.equal(JSON.parse(p.snapshotBytes).constraints.noSend,true);await capture(f,'desktop607-fixed-native-contract-prepared');
- await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();assert.equal(await f.page.locator(panel).getAttribute('data-checkpoint-phase'),'PREPARED');assert.equal(await f.page.locator(editor+' [data-instance="native-review"]').getAttribute('data-size'),'compact');
+ await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);await f.page.locator(editor+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();assert.equal(await f.page.locator(panel).getAttribute('data-checkpoint-phase'),'PREPARED');assert.equal(await f.page.locator(editor+' [data-instance="native-review"]').getAttribute('data-size'),'compact');
  const [response]=await Promise.all([f.page.waitForResponse(r=>r.url().endsWith('/context-projection/request')),f.page.getByRole('button',{name:'Fixierte Requestbytes lokal prüfen',exact:true}).click()]);assert.equal(response.status(),200);assert.equal(response.request().postData(),p.promptBytes);await f.page.locator(panel+'[data-state="INCLUDED_IN_PROMPT"]').waitFor();const included=await response.json();assert.equal(included.observedRequestDigest,p.promptDigest);assert.equal(included.realModelAcceptance,false);
  const checked=await clickPhase(f,'Resultat unabhängig prüfen','RESULT_CHECKED','result');assert.equal(checked.result.contractResultAccepted,true);assert.equal(checked.result.realModelAcceptance,false);await f.page.getByRole('button',{name:'Abschluss und Delta unabhängig lesen',exact:true}).click();await f.page.locator(panel+'[data-state="INDEPENDENT_READBACK"]').waitFor();await f.page.getByRole('button',{name:'Zielbeleg unabhängig auflösen',exact:true}).click();await f.page.locator(panel+'[data-state="TARGET_PROOF_RESOLVED"]').waitFor();assert.equal(f.readPersisted().revision,0);assert.equal(f.business(),business);
  await f.page.setViewportSize({width:390,height:844});await capture(f,'390607-current-native-context-result-and-proof');await f.page.evaluate(()=>{document.body.style.zoom='2';});await capture(f,'390607-css200-current-native-context');await f.page.evaluate(()=>{document.body.style.zoom='1';});assert.deepEqual(f.errors,[]);
@@ -52,7 +178,9 @@ test('700 retired selection stays in HISTORIE without stale LIVE rows; LIVE rere
   const business=f.business(),persisted=f.readPersisted(),posts=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
   const response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
   const [history]=await Promise.all([response('read'),rec.getByRole('button',{name:'Historie lesen'}).click()]);const unavailable=JSON.parse((await history.json()).snapshotBytes);assert.equal(unavailable.gap.reason,'SOURCE_RETIRED');
-  await rec.getByText(/LIVE erneut laden/).waitFor();assert.match(await rec.innerText(),/HISTORIE · Sequenz 1/);assert.match(await rec.innerText(),/nicht rekonstruierbar/i);assert.equal(await row.count(),0);assert.equal(await rec.locator('option').count(),0);
+  await rec.getByText(/LIVE erneut laden/).waitFor();assert.match(await rec.innerText(),/HISTORIE · Sequenz 1/);assert.match(await rec.innerText(),/nicht rekonstruierbar/i);assert.equal(await row.count(),0);
+  assert.equal(await rec.getByLabel('Aufgezeichnete Ownersequenz',{exact:true}).evaluate(select=>select.options.length),0);
+  assert.deepEqual(await rec.locator('option').allTextContents(),['Halbes Tempo','Normal','Doppeltes Tempo'],'only static pace choices may remain');
   await rec.screenshot({path:join(process.env.PAN607_BROWSER_EVIDENCE,'700-retired.png')});
   const [fresh]=await Promise.all([response('snapshot'),load.click()]);const snapshot=JSON.parse((await fresh.json()).snapshotBytes);assert.equal(snapshot.privacyEpoch,unavailable.privacyEpoch);assert.ok(snapshot.tasks.some(t=>t.privacyRedacted));
   await rec.getByText('LIVE',{exact:true}).waitFor();assert.deepEqual(await row.allTextContents(),snapshot.tasks.map(t=>`${t.taskId} · ${t.state}`));assert.doesNotMatch(await rec.innerText(),/ · COMPLETED/);
@@ -120,8 +248,34 @@ test('701 historical inspection shows RUNNING only after explicit native owner r
   await rec.getByText('Beim Lesen: Neue Aktionen sind nicht angehalten. Die Historie pausiert den Livebetrieb nicht.',{exact:true}).waitFor();assert.deepEqual(posts,['snapshot','history','current-control'].map((op,i)=>['/t/tenant-a/workspace/context-projection/'+(i?'read':'snapshot'),'pansphaira.workspace-context-projection/'+op+'-request/v1']));assert.equal(f.business(),business);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
-test('695 local playback pace spaces actual historical reads without dispatch or a profile write',async()=>{
- const f=await fixture();try{await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const ids=await seq.locator('option').evaluateAll(os=>os.map(o=>o.value));assert.ok(ids.length>=2);await seq.selectOption(ids.at(-2));const pace=rec.getByRole('combobox',{name:'Abspieltempo (nur Historie)',exact:true});assert.equal(await pace.count(),1,'separate local playback pace required');const before=f.business(),profile=f.readPersisted(),calls=[];f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))calls.push({path:new URL(r.url()).pathname,seq:r.postDataJSON().ownerSeq,at:performance.now()});});assert.equal(await pace.inputValue(),'1');await pace.focus();await pace.press('Home');assert.equal(await pace.inputValue(),'0.5');assert.deepEqual(calls,[]);await rec.getByRole('button',{name:'Historie abspielen'}).press('Enter');await rec.getByText('Ende der Wiedergabe',{exact:true}).waitFor();assert.deepEqual(calls.map(c=>[c.path,c.seq]),ids.slice(-2).map(s=>['/t/tenant-a/workspace/context-projection/read',Number(s)]));assert.ok(calls[1].at-calls[0].at>=1450,'half speed waits for the selected local interval');assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),profile);console.log(JSON.stringify({rate:await pace.inputValue(),intervalMs:calls[1].at-calls[0].at,sequences:calls.map(c=>c.seq),businessAndProfileUnchanged:true}));}finally{await f.close();}
+test('695 local playback pace spaces actual historical reads without dispatch or a profile write',async t=>{
+ const f=await fixture();try{
+  await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
+  const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');
+  await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();
+  const ids=await seq.locator('option').evaluateAll(os=>os.map(o=>o.value));assert.ok(ids.length>=2);
+  const pace=rec.getByRole('combobox',{name:'Abspieltempo (nur Historie)',exact:true});
+  assert.equal(await pace.count(),1,'separate local playback pace required');assert.equal(await pace.inputValue(),'1');
+  const before=f.business(),profile=f.readPersisted(),calls=[];
+  f.page.on('request',r=>{
+   const path=new URL(r.url()).pathname;
+   if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>path.endsWith(s)))calls.push({path,seq:r.postDataJSON().ownerSeq,at:performance.now()});
+  });
+  const intervals=[];
+  for(const [key,rate,delay] of [['Home','0.5',1500],['ArrowDown','1',750],['End','2',375]]){
+   await seq.selectOption(ids.at(-2));await pace.focus();await pace.press(key);assert.equal(await pace.inputValue(),rate);
+   assert.deepEqual(calls,[],'selecting a pace must not dispatch');
+   await rec.getByRole('button',{name:'Historie abspielen'}).press('Enter');
+   await rec.getByText('Ende der Wiedergabe',{exact:true}).waitFor();
+   assert.deepEqual(calls.map(c=>[c.path,c.seq]),ids.slice(-2).map(s=>['/t/tenant-a/workspace/context-projection/read',Number(s)]));
+   const elapsed=calls[1].at-calls[0].at;
+   assert.ok(elapsed>=delay-50,`premature history read at ${rate}× after ${elapsed} ms`);
+   intervals.push(elapsed);t.diagnostic(JSON.stringify({rate,intervalMs:elapsed,sequences:calls.map(c=>c.seq)}));
+   calls.length=0;
+  }
+  assert.ok(intervals[0]>intervals[1]&&intervals[1]>intervals[2],'faster playback must shorten the interval between reads');
+  assert.equal(f.business(),before);assert.deepEqual(f.readPersisted(),profile);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
 });
 test('700 AC02 plays recorded sequences without dispatch; a stopped late read cannot overwrite the end',async()=>{
  const f=await fixture();let release;const gate=new Promise(r=>release=r);try{
@@ -138,7 +292,7 @@ test('700 AC02 plays recorded sequences without dispatch; a stopped late read ca
 });
 for(const missing of [1,2])test(`700 AC03 incomplete history gives no invented retention reason (missing sequence ${missing})`,async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz');await rec.getByRole('button',{name:'LIVE laden'}).click();await rec.getByText('LIVE',{exact:true}).waitFor();const end=Number(await seq.locator('option').last().getAttribute('value'));assert.ok(end>2);await seq.selectOption(String(end));
   const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(join(f.root,'native-ui-displays-v2/resource-budget.sqlite'));try{
@@ -154,7 +308,7 @@ for(const missing of [1,2])test(`700 AC03 incomplete history gives no invented r
 });
 test('700 AC03 reads only the recorded candidate-set relation or unknown at the selected step',async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   await clickPhase(f,'Standortconstraint korrigieren','RESOURCE_INVALIDATED','correction');
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),response=op=>f.page.waitForResponse(r=>r.url().endsWith('/context-projection/'+op));
@@ -203,7 +357,7 @@ test('700 AC04 renders only neutral steps for an unrecognized projector version'
 });
 test('700 seek reads the recorded preview card sizes, never a later preview at an earlier sequence',async()=>{
  const f=await fixture();try{
-  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await showCurrentViewDetailsUI(f.page);
+  await f.page.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await f.page.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(f.page);
   await f.page.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await f.page.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await f.page.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
   const rec=f.page.getByRole('region',{name:'Taskverlauf'}),seq=rec.getByLabel('Aufgezeichnete Ownersequenz'),business=f.business(),personal=f.readPersisted(),posts=[];
   f.page.on('request',r=>{if(r.method()==='POST'&&!['/surfaces/events','/surfaces/browser-pair-v1'].some(s=>new URL(r.url()).pathname.endsWith(s)))posts.push(new URL(r.url()).pathname);});
@@ -258,5 +412,35 @@ test('700 existing workspace selects a recorded checkpoint and reads fresh LIVE 
    const returned=f.page.waitForResponse(r=>r.url().endsWith('/context-projection/read'));release();await (await returned).finished();
    assert.equal(await row.count(),0);assert.equal(await seq.locator('option').count(),0);assert.equal(await recorder.getByRole('button',{name:'LIVE laden'}).isDisabled(),true);
   }finally{release();}
+ }finally{await f.close();}
+});
+
+// Exercise the published KS consent affordance through the ordinary selected history UI.
+test('KS321 paired browser confirms only the selected real preview receipt for the invited receiver',async()=>{
+ const f=await fixture(true);try{
+  const receiverRoot=join(f.native.parent,'local-receiver');mkdirSync(receiverRoot,{mode:0o700});
+  const {createKs321ReceiverOwnerV1}=await import('../../src/pan548/ks321-receiver-owner-v1.mjs');
+  const origin='https://127.0.0.1:4443',routeBinding={schemaVersion:'pansphaira.hosted-origin-session/protected-route-binding/v1',componentId:'kaleidosphere-bi-control',entrypointPath:'services/bi-control/src/server.mjs',sourceCommit:'67c611c6b523d8d8ee329a65f8a00a589de81e1e',sourceTree:'a'.repeat(40),entrypointSha256:'8b4e3bed4aec797dd4d556148c48530736fe991fa25cfaae1412c8b97319eda1',runtime:{name:'node',version:process.version.slice(1)},instanceId:'ks293-control-shape',tenantId:'tenant-a',generation:1};
+  const owner=createKs321ReceiverOwnerV1({optIn:true,origin,routeBinding,stateRoot:receiverRoot});
+  const issue=()=>owner.sessions.issueOwnerSession({subjectId:'synthetic-network-reader',role:'reader',expiresAtMs:Date.now()+60000});
+  const invited=issue(),other=issue(),invitation=owner.invite(invited);
+  const headers=s=>({origin,cookie:s.cookieHeader,'x-pan527-csrf':s.csrf});
+  const waiting=owner.readInvited(headers(invited));assert.equal(waiting.status,202);
+  const p=f.page,rec=p.getByRole('region',{name:'Taskverlauf'}),before=f.business();
+  await p.getByLabel('Native Karte für Auftrag',{exact:true}).selectOption('native-review');await p.locator('.workspace-invocations').getByText('Native Karte ausgewählt; finalen Text vollständig prüfen.',{exact:true}).waitFor();await showCurrentViewDetailsUI(p);
+  await p.getByLabel('Finaler Auftragstext',{exact:true}).fill('Mach die Karte kleiner');await p.getByRole('button',{name:'Finalen Auftrag prüfen',exact:true}).click();await p.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  async function click(label,suffix){const [r]=await Promise.all([p.waitForResponse(r=>r.url().endsWith('/context-projection/'+suffix)),rec.getByRole('button',{name:label,exact:true}).click()]);assert.equal(r.status(),200,suffix);return r;}
+  const snap=await click('LIVE laden','snapshot');const live=JSON.parse((await snap.json()).snapshotBytes);
+  const done=live.events.find(e=>e.kind==='INTENT_COMPLETED'&&e.taskId.startsWith('invocation:'));assert.ok(done);
+  const source=await snap.request().allHeaders();const inbox=await f.workspace.pairedExistingInbox(done.seq);inbox.import(source);const {eventId}=inbox.read(source);
+  f.workspace.stageExistingReceipt(done.seq,eventId,invitation);
+  await rec.getByLabel('Aufgezeichnete Ownersequenz').selectOption(String(done.seq));await click('Historie lesen','read');
+  await rec.getByText('HISTORIE · Sequenz '+done.seq,{exact:true}).waitFor();await rec.getByText('Aufgezeichnete Schritte',{exact:true}).click();
+  assert.deepEqual(await (await click('KS-Empfängersitzung für diesen Beleg prüfen','ks-invitation')).json(),{eventId,invitationId:waiting.value.invitationId});
+  assert.equal(owner.readInvited(headers(invited)).status,202);
+  assert.deepEqual(await (await click('Genau diesen Beleg für diese KS-Sitzung bestätigen','ks-confirm')).json(),{status:'CONFIRMED',eventId});
+  await rec.getByText('Ausgewählten Beleg bestätigt.',{exact:true}).waitFor();
+  assert.equal(owner.readInvited(headers(invited)).value.eventId,eventId);assert.throws(()=>owner.readInvited(headers(other)),/RECEIVER_SESSION_DENIED/);
+  assert.equal(f.business(),before);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });

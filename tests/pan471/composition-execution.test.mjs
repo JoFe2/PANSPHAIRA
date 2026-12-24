@@ -513,7 +513,7 @@ os.execv(${JSON.stringify(compiler)},[${JSON.stringify(compiler)},'-I',${JSON.st
     process.env.PATH=own+delimiter+originalPATH;
     const api=await import(entry.href);
     const report=await api.probePan471CompositionIsolation();
-    assert.equal(report.observed.landlockABI,8);
+    assert.ok(Number.isInteger(report.observed.landlockABI) && report.observed.landlockABI >= 8, 'Landlock ABI 8 or later required');
     assert.equal(report.observed.protectedRead,'EACCES');
     assert.equal(report.observed.asyncProtectedRead,'EACCES');
     assert.equal(report.observed.symlinkEscape,'EACCES');

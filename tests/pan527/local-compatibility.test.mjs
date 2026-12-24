@@ -43,6 +43,14 @@ const espoRetentionPins = Object.freeze({
 function retentionPredecessor(path, bytes) {
   if (path === 'demo/install.sh') {
     // PORT-AC03: remove only the carrier preflight delta, then apply every historical check below.
+    assert.equal(digest(bytes), '99362b6d599433fa1e7614591db0da7417a04eb1231a640aaf22ad490a4b5d43', 'Only the exact retained-webroot successor plus engine identity check is admitted');
+    bytes = Buffer.from(bytes.toString('utf8')
+      .replace("engine_info=$(docker info --format '{{.OSType}}/{{.Architecture}}|{{.OperatingSystem}}|{{.KernelVersion}}') || fail \"Docker daemon is unavailable\"\nIFS='|' read -r engine_platform engine_os engine_kernel <<< \"$engine_info\"\n", "engine_platform=$(docker info --format '{{.OSType}}/{{.Architecture}}') || fail \"Docker daemon is unavailable\"\n")
+      .replace("carrier=unidentified\nhost_os=$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null || true)\nhost_os=${host_os#\\\"}; host_os=${host_os%\\\"}\nif [[ -n \"$host_os\" && \"$engine_os\" == \"$host_os\" && -n \"$engine_kernel\" && \"$engine_kernel\" == \"$(uname -r)\" ]]; then carrier=native; fi\ncase \"$engine_os:$engine_kernel\" in *[Dd]ocker\\ [Dd]esktop*|*linuxkit*) carrier=desktop;; esac\n", 'carrier=native\n'));
+    assert.equal(digest(bytes), 'a0755ffc15aad5cbe4ba01879248c6cada6ca427dafc06c16eec66f29857603b', 'Only the exact retained-webroot successor plus updated carrier preflight is admitted');
+    bytes = Buffer.from(bytes.toString('utf8')
+      .replace('|native:Linux/aarch64:linux/aarch64|native:Linux/aarch64:linux/arm64)', ')')
+      .replace('(%s; shell %s/%s; engine %s). Continuing; native Linux amd64 and arm64 are verified in CI, not Docker Desktop/WSL2.\\n\' "$carrier"', '(shell %s/%s; engine %s). Continuing; only Linux x86_64 is verified. Platform qualification is not implied.\\n\''));
     assert.equal(digest(bytes), '2572d1649352b91f43e2b8c5d3822b0c258ba010ce8a2c9c78c2722799dc1a62', 'Only the exact retained-webroot successor plus carrier preflight is admitted');
     const oldPreflight = [
       '[ "$(uname -s)" = Linux ] || fail "Linux is required"',

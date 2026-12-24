@@ -105,6 +105,8 @@ test("public release staging accepts an isolated Git worktree control file", asy
       "src/pan542/source-compatibility-catalog-v3.json",
       "docs/architecture/erv-human-source-compatibility-v3.md",
       "src/pan542/source-compatibility-catalog-v4.json",
+      "src/pan542/source-compatibility-catalog-v5.json",
+      "src/pan542/source-compatibility-catalog-v6.json",
       "docs/architecture/erv-human-source-compatibility-v4.md",
       "src/pan542/ks-price-variance-query.mjs",
       "tests/pan542/ks-price-variance-query.test.mjs",
@@ -135,7 +137,7 @@ test("public release staging accepts an isolated Git worktree control file", asy
     const { readdir, stat } = await import("node:fs/promises");
     const stagedBuilder = path.join(output, "scripts/build-public-release.sh");
     const neighbors = [
-      "src/pan542/source-compatibility-catalog-v5.json",
+      "src/pan542/source-compatibility-catalog-v7.json",
       "docs/architecture/erv-human-source-compatibility-v5.md",
       "src/pan542/source-compatibility-catalog-v4-neighbor.json",
       "docs/architecture/erv-human-source-compatibility-v4-neighbor.md",

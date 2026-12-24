@@ -7,6 +7,7 @@ import {
   verify,
 } from "node:crypto";
 import {
+  closeSync, fsyncSync, openSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -54,6 +55,7 @@ const ENTRY_STATES = new Set([
   "REVOKED",
 ]);
 const TRANSITIONS = new Set([
+  "CONTACT_ENABLED", "CONTACT_REVOKED", "CONTACT_DISPATCH",
   "DRAFTED",
   "VALIDATED",
   "SIMULATED",
@@ -603,6 +605,7 @@ export class PolicyLifecycleManager {
     if (
       typeof recordPath !== "string"
       || recordPath.length === 0
+      || typeof policyFence?.withWriter !== "function"
       || typeof policyFence?.activate !== "function"
       || typeof policyFence?.assertUseBinding !== "function"
       || typeof trustStore !== "function"
@@ -635,21 +638,24 @@ export class PolicyLifecycleManager {
   }
 
   _load() {
-    if (this._record === null) return null;
     let parsed;
     try {
       parsed = JSON.parse(readFileSync(this.recordPath, "utf8"));
     } catch (error) {
+      if(error?.code==='ENOENT'&&this._record===null)return null;
       if (error?.code === "ENOENT" || error instanceof SyntaxError) {
         deny("POLICY_LIFECYCLE_RECORD_INVALID_DENIED");
       }
       throw error;
     }
-    this._record = validateRecord(parsed, this.ownerApprovalToken);
+    const validated=validateRecord(parsed,this.ownerApprovalToken);
+    if(this._record?.entries.some(e=>e.contactRule) && (validated.revision<this._record.revision || validated.receipts[this._record.revision-1]?.receiptDigest!==this._record.receipts.at(-1)?.receiptDigest)) deny('CONTACT_RECORD_ROLLBACK');
+    this._record = validated;
     return this._record;
   }
 
   _persist(record) {
+    if(!this.policyFence.writerHeld)deny('POLICY_WRITER_REQUIRED');
     const core = recordCore(record);
     const signedRecord = {
       ...core,
@@ -662,9 +668,10 @@ export class PolicyLifecycleManager {
       writeFileSync(temp, `${JSON.stringify(signedRecord, null, 2)}\n`, {
         encoding: "utf8",
         flag: "wx",
-        mode: 0o600,
+        mode: 0o600, flush:true,
       });
       renameSync(temp, this.recordPath);
+      const dir=openSync(dirname(this.recordPath),'r');try{fsyncSync(dir);}finally{closeSync(dir);}
     } catch (error) {
       try {
         unlinkSync(temp);
@@ -728,12 +735,15 @@ export class PolicyLifecycleManager {
     return verified;
   }
 
-  draft(artifact, { operationId }) {
+  draft(artifact, options) {
+    return this.policyFence.withWriter(()=>this.#draft(artifact, options));
+  }
+  #draft(artifact, { operationId }) {
     const verified = verifyArtifact(artifact, this.trustStore());
     const now = this.now();
     assertTime(now, "POLICY_LIFECYCLE_CLOCK_INVALID_DENIED");
     assertArtifactWindow(artifact, now);
-    const current = this._record === null ? null : this._load();
+    const current = this._load();
     if (current?.entries.some(({ generation }) => generation === artifact.generation)) {
       deny("POLICY_LIFECYCLE_GENERATION_REPLAY_DENIED");
     }
@@ -776,7 +786,10 @@ export class PolicyLifecycleManager {
     return receipt;
   }
 
-  validate(generation, { operationId }) {
+  validate(generation, options) {
+    return this.policyFence.withWriter(()=>this.#validate(generation, options));
+  }
+  #validate(generation, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "DRAFT") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -811,7 +824,10 @@ export class PolicyLifecycleManager {
     return { receipt, diff: structuredClone(diff), diffDigest };
   }
 
-  simulate(generation, { operationId }) {
+  simulate(generation, options) {
+    return this.policyFence.withWriter(()=>this.#simulate(generation, options));
+  }
+  #simulate(generation, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "VALIDATED") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -841,7 +857,10 @@ export class PolicyLifecycleManager {
     return { receipt, simulation, simulationDigest };
   }
 
-  approve(generation, approval, { operationId }) {
+  approve(generation, approval, options) {
+    return this.policyFence.withWriter(()=>this.#approve(generation, approval, options));
+  }
+  #approve(generation, approval, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "SIMULATED") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -872,7 +891,10 @@ export class PolicyLifecycleManager {
     return receipt;
   }
 
-  stage(generation, { operationId }) {
+  stage(generation, options) {
+    return this.policyFence.withWriter(()=>this.#stage(generation, options));
+  }
+  #stage(generation, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "APPROVED") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -894,7 +916,10 @@ export class PolicyLifecycleManager {
     return receipt;
   }
 
-  activate(generation, { operationId }) {
+  activate(generation, options) {
+    return this.policyFence.withWriter(()=>this.#activate(generation, options));
+  }
+  #activate(generation, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "STAGED") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -959,7 +984,10 @@ export class PolicyLifecycleManager {
     return { receipt, active };
   }
 
-  retire(generation, { operationId }) {
+  retire(generation, options) {
+    return this.policyFence.withWriter(()=>this.#retire(generation, options));
+  }
+  #retire(generation, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (entry.state !== "SUPERSEDED") deny("POLICY_LIFECYCLE_TRANSITION_INVALID_DENIED");
@@ -977,7 +1005,10 @@ export class PolicyLifecycleManager {
     return receipt;
   }
 
-  revoke(generation, { operationId, reasonCode }) {
+  revoke(generation, options) {
+    return this.policyFence.withWriter(()=>this.#revoke(generation, options));
+  }
+  #revoke(generation, { operationId, reasonCode }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (!["ACTIVE", "STAGED", "SUPERSEDED"].includes(entry.state)) {
@@ -1017,7 +1048,10 @@ export class PolicyLifecycleManager {
     return receipt;
   }
 
-  reportRollout(generation, workerGenerations, { operationId }) {
+  reportRollout(generation, workerGenerations, options) {
+    return this.policyFence.withWriter(()=>this.#reportRollout(generation, workerGenerations, options));
+  }
+  #reportRollout(generation, workerGenerations, { operationId }) {
     const current = this._load();
     const entry = entryFor(current, generation);
     if (
@@ -1051,6 +1085,83 @@ export class PolicyLifecycleManager {
     );
     this._persist({ ...record, dispatch: "FROZEN" });
     return { frozen: true, receipt };
+  }
+
+  // This child can narrow one already admitted synthetic contact operation only.
+  // Its state and dispatch records live inside the existing authenticated generation.
+  readContactRule() {
+    return this.policyFence.withWriter(()=>this.#readContactRule());
+  }
+  #verifyContactCheckpoint(record) {
+    const last=record.receipts.findLast(r=>r.transition.startsWith('CONTACT_'));
+    let anchor=null;
+    try{anchor=readFileSync(this.recordPath+'.contact-head','utf8');}catch(e){if(e.code!=='ENOENT')throw e;}
+    if(anchor!==(last?.receiptDigest??null))deny('CONTACT_RECORD_ROLLBACK');
+  }
+
+  #readContactRule() {
+    const record=this._load();
+    if (!record || record.dispatch!=='ACTIVE' || !record.activeGeneration) deny('CONTACT_GENERATION_INACTIVE');
+    this.#verifyContactCheckpoint(record);
+    const entry=entryFor(record,record.activeGeneration), verified=this._trustAndTime(entry);
+    validateAdminAiPocPolicy(verified.policy);
+    if(verified.policy.rules[0].requestKind!=='SYNTHETIC_ESPOCRM_CONTACT_CREATE'||verified.policy.rules[0].outcome!=='AUTO_GRANT') deny('CONTACT_NOT_PERMITTED');
+    this.assertUseBinding({tenant:TENANT,policyId:POLICY_ID,policyGeneration:entry.generation,policySourceDigest:sha256(verified.bytes)});
+    const scope={actor:'agent:admin-ai-poc',tenant:TENANT,provider:'espocrm',entity:'Contact',operation:'CREATE_IF_ABSENT',capability:'customer.contact.create',adapterVersion:'1.0.0',purpose:'synthetic-contact-verification',maxUses:3,objectsPerUse:1,amount:0};
+    const stored=entry.contactRule??{state:'NONE',ruleVersion:0,uses:[]};
+    const view={...stored,scope,generation:entry.generation,artifactDigest:entry.artifactDigest,expiresAtMs:entry.artifact.expiresAtMs,revision:record.revision};
+    return {...view,digest:sha256(canonicalJson(view))};
+  }
+
+  // Historical receipts confer no use binding. The protected caller checks the
+  // current session/context, not the actor who originally performed the effect.
+  readContactHistory(generation) {
+    return this.policyFence.withWriter(()=>this.#readContactHistory(generation));
+  }
+  #readContactHistory(generation) {
+    assertGeneration(generation,'CONTACT_HISTORY_GENERATION_DENIED');
+    const record=this._load();if(!record)deny('CONTACT_HISTORY_UNAVAILABLE');
+    this.#verifyContactCheckpoint(record);
+    const entry=entryFor(record,generation);
+    return {generation,policyDigest:entry.artifact.policySourceDigest,uses:structuredClone(entry.contactRule?.uses??[])};
+  }
+
+  contactApprovalChallenge(operation,digest) {
+    const v=this.readContactRule();
+    if(v.digest!==digest || !(operation==='ENABLE'&&v.state==='NONE'||operation==='REVOKE'&&v.state==='ACTIVE')) deny('CONTACT_DECISION_STALE');
+    return {generation:v.generation,artifactDigest:v.artifactDigest,diffDigest:sha256(canonicalJson({schema:'pan.contact-child/v1',operation,digest})),simulationDigest:v.digest,allowWidening:false};
+  }
+
+  decideContactRule(operation,digest,approval) {
+    return this.policyFence.withWriter(()=>this.#decideContactRule(operation,digest,approval));
+  }
+  #decideContactRule(operation,digest,approval) {
+    const challenge=this.contactApprovalChallenge(operation,digest), v=this.readContactRule();
+    if(approval?.allowWidening!==false) deny('CONTACT_APPROVAL_DENIED');
+    validateApproval(approval,{...challenge,diff:{authorityWidening:false}},this.ownerApprovalToken,this.now());
+    this.#writeContact(v,{uses:v.uses,state:operation==='ENABLE'?'ACTIVE':'REVOKED',ruleVersion:v.ruleVersion+1},operation==='ENABLE'?'CONTACT_ENABLED':'CONTACT_REVOKED',{challenge,approvalBinding:approval.binding});
+  }
+
+  recordContactDispatch(digest,action) {
+    return this.policyFence.withWriter(()=>this.#recordContactDispatch(digest,action));
+  }
+  #recordContactDispatch(digest,action) {
+    const v=this.readContactRule(),s=v.scope;
+    if(digest!==v.digest||v.state!=='ACTIVE'||v.uses.length>=s.maxUses||action.actor!==s.actor||action.actionType!=='PROVIDER_MUTATION'||canonicalJson(action.scope)!==canonicalJson({actor:s.actor,tenant:s.tenant,provider:s.provider,entity:s.entity,operation:s.operation})||action.replayKey!==`admin-ai:poc:contact-rule:${v.digest}`||action.payload.method!=='POST'||action.payload.path!=='/Contact'||canonicalJson(action.payload.body)!==canonicalJson({description:'PanSphaira Admin AI deterministic PoC contact',emailAddress:'admin-ai-poc@example.invalid',firstName:'Avery',lastName:'Admin AI PoC'})) deny('CONTACT_DISPATCH_DENIED');
+    const use={ruleVersion:v.ruleVersion,generation:v.generation,actionDigest:sha256(canonicalJson(action)),replayKey:action.replayKey};
+    this.#writeContact(v,{state:v.state,ruleVersion:v.ruleVersion,uses:[...v.uses,use]},'CONTACT_DISPATCH',use);
+  }
+
+  #writeContact(v,child,transition,details) {
+    const record=this._load(),entry=entryFor(record,v.generation);
+    if(record.revision!==v.revision||entry.state!=='ACTIVE') deny('CONTACT_DECISION_STALE');
+    const next=this._nextRecord(record,{...entry,contactRule:child},{operationId:'contact:'+v.digest,transition,fromState:'ACTIVE',toState:'ACTIVE',details});
+    // Claim this exact predecessor once. A crash between anchor and record freezes
+    // the child rather than reviving an unused budget or a revoked decision.
+    const anchor=this.recordPath+'.contact-head', claim=anchor+'.'+v.digest;
+    writeFileSync(claim,next.receipt.receiptDigest,{flag:'wx',mode:0o600,flush:true});
+    const tmp=anchor+'.tmp-'+randomUUID();writeFileSync(tmp,next.receipt.receiptDigest,{flag:'wx',mode:0o600,flush:true});renameSync(tmp,anchor);
+    this._persist(next.record);
   }
 
   assertUseBinding(binding) {

@@ -1,6 +1,104 @@
 import test from 'node:test';import assert from'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';import{join}from'node:path';
 import{processBrowserFixture562,capture562}from'./browser-process-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('565 regular owner CLI registers one pinned route; browser selection does not contact the target',async()=>{
+ const {createServer}=await import('node:net'),{createHash}=await import('node:crypto'),{connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ let contacts=0,digest,id,f;const sink=createServer(socket=>{contacts++;socket.destroy();});await new Promise(ok=>sink.listen(0,'127.0.0.1',ok));
+ try{
+  f=await processBrowserFixture562({modelRouteDigest:()=>digest,prepareInstance({root,identity}){
+   const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,connectionId:'connection:local-preview',provider:'provider:local-preview',model:'model:local-preview',evidenceClass:'OWNER_BOUND_NOT_QUALIFIED'});id=summary.connectionId;
+   const {tenantId,instanceId,generation}=identity,bytes=JSON.stringify({schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId:'owner:local-demo',purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port:sink.address().port,summary,pricing:null,productGrant:null});
+   writeFileSync(join(root,'workspace-model-route-owner-v1.json'),bytes,{mode:0o600,flag:'wx'});digest=createHash('sha256').update(bytes).digest('hex');
+  }});
+  const p=f.page,path='/t/tenant-a/workspace/model-connection',read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();await Promise.all([read(),open()]);await p.locator('#pan565-connection-choice').selectOption(id);
+  await Promise.all([read(),p.getByRole('button',{name:'Genau diese Referenz setzen',exact:true}).click()]);await p.reload();const [r]=await Promise.all([read(),open()]);const result=await r.json();
+  assert.equal(result.reason,'REFERENCE_ONLY');assert.equal(result.inferenceOffer,null);assert.equal(result.connections[0].model,'model:local-preview');assert.ok(Object.values(result.connections[0].availability).every(x=>x===false));
+  for(const phase of Object.keys(result.checks))assert.equal(await p.locator('#pan565-probe-'+phase).isDisabled(),true);
+  assert.equal(result.selectedConnectionId,id);assert.equal(result.consent,'NOT_GRANTED');assert.equal(result.readyForInference,false);assert.ok(Object.values(result.checks).every(c=>c.state==='NOT_RUN'));assert.equal(contacts,0);
+ }finally{await f?.close();await new Promise(ok=>sink.close(ok));}
+});
+test('565 AC01 regular starter assigns only the existing private file reference; reload, rotation and explicit reassignment',async()=>{
+ const {connectionOptions565,syntheticCredential565}=await import('../pan565/native-fixture.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const subjectId='owner:local-demo',handle='credential-handle:synthetic-model-v1';let file,id;
+ function prepareInstance({root,identity}){
+  file=join(root,'workspace-model-synthetic-reference-v1');writeFileSync(file,syntheticCredential565,{mode:0o600,flag:'wx'});
+  const {summary}=connectionOptions565({origin:'unused'},file,{grant:false});id=summary.connectionId;
+  writeFileSync(join(root,'workspace-model-reference-owner-v1.json'),JSON.stringify({schemaVersion:'pansphaira.workspace-model/synthetic-file-reference/v1',tenantId:identity.tenantId,subjectId,instanceId:identity.instanceId,generation:identity.generation,summary}),{mode:0o600,flag:'wx'});
+ }
+ const path='/t/tenant-a/workspace/model-connection';
+ // The same files alone must not enable anything in the ordinary starter.
+ const off=await processBrowserFixture562({prepareInstance});try{
+  const p=off.page;await login(p,off,off.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [response]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET'),p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click()]);assert.equal(response.status(),200);assert.deepEqual((await response.json()).connections,[]);
+ }finally{await off.close();}
+ const f=await processBrowserFixture562({syntheticModelReference:true,prepareInstance});try{
+  const p=f.page,read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [first]=await Promise.all([read(),open()]);const initial=await first.json();assert.deepEqual(initial.connections.map(c=>c.secretReference),[handle]);assert.equal(initial.revision,0);assert.equal(initial.binding.subjectId,subjectId);assert.equal(initial.binding.tenantId,f.identity.tenantId);
+  await p.locator('#pan565-connection-choice').selectOption(id);assert.ok(await p.locator('#pan565-choice-capabilities').getByText(handle,{exact:true}).isVisible());
+  const [write,independent]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname===path+'/select'),read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);assert.equal(write.status(),200);assert.deepEqual(write.request().postDataJSON(),{schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:id});assert.equal((await independent.json()).revision,1);
+  const reload=async(revision=1)=>{await p.reload();const [resp]=await Promise.all([read(),open()]);assert.equal(resp.status(),200);const r=await resp.json();assert.equal(r.revision,revision);assert.equal(r.consent,'NOT_GRANTED');assert.equal(r.inferenceOffer,null);assert.equal(r.readyForInference,false);assert.ok(Object.values(r.checks).every(c=>c.state==='NOT_RUN'));return r;};
+  const saved=await reload();assert.equal(saved.selectedConnectionId,id);assert.equal(saved.connections[0].secretReference,handle);await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();
+  const db=new DatabaseSync(join(f.root,'existing-product','browser-profiles.sqlite'),{readOnly:true});try{const rows=db.prepare('SELECT tenant,subject,revision,state FROM workspace_model_connections').all();assert.equal(rows.length,1);assert.equal(rows[0].tenant,f.identity.tenantId);assert.equal(rows[0].subject,subjectId);assert.equal(rows[0].revision,1);assert.equal(JSON.parse(rows[0].state).connectionId,id);for(const data of [rows[0].state,JSON.stringify(saved),await p.locator('body').innerText(),...f.stdout,...f.stderr])for(const forbidden of [file,syntheticCredential565])assert.ok(!data.includes(forbidden));}finally{db.close();}
+  writeFileSync(file,'SYNTHETIC_ROTATED_NOT_A_REAL_CREDENTIAL');const r=await reload();assert.equal(r.selectedConnectionId,null);assert.equal(r.identityDigest,null);assert.equal(r.connections[0].selectable,true);await p.locator('#pan565-confirmed-reference').filter({hasText:'keine persistierte Referenz bestätigt'}).waitFor();
+  await p.locator('#pan565-connection-choice').selectOption(id);const [second]=await Promise.all([read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);assert.equal((await second.json()).revision,2);assert.equal((await reload(2)).selectedConnectionId,id);await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();
+  assert.deepEqual(f.requests.filter(r=>r.path.startsWith(path)&&r.method==='POST').map(r=>r.path),[path+'/select',path+'/select']);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('565 AC04 revised owner configuration can be explicitly reassigned after protected restart',async()=>{
+ const {connectionOptions565,syntheticCredential565}=await import('../pan565/native-fixture.mjs');
+ let manifest,record;
+ const f=await processBrowserFixture562({syntheticModelReference:true,prepareInstance({root,identity}){
+  const file=join(root,'workspace-model-synthetic-reference-v1');writeFileSync(file,syntheticCredential565,{mode:0o600});
+  const {summary}=connectionOptions565({origin:'unused'},file,{grant:false});
+  manifest=join(root,'workspace-model-reference-owner-v1.json');record={schemaVersion:'pansphaira.workspace-model/synthetic-file-reference/v1',tenantId:identity.tenantId,subjectId:'owner:local-demo',instanceId:identity.instanceId,generation:identity.generation,summary};writeFileSync(manifest,JSON.stringify(record),{mode:0o600});
+ }});
+ try{
+  const p=f.page,path='/t/tenant-a/workspace/model-connection',id=record.summary.connectionId;
+  const read=()=>p.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='GET');
+  async function enter(){await login(p,f,f.grants.at(-1).grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();const [r]=await Promise.all([read(),p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click()]);return r.json();}
+  async function assign(){await p.locator('#pan565-connection-choice').selectOption(id);const [r]=await Promise.all([read(),p.getByRole('button',{name:'Diese Secretreferenz zuordnen'}).click()]);return r.json();}
+  await enter();const first=await assign();assert.equal(first.selectedConnectionId,id);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.stop();
+  record.summary.identity.configurationRevision=2;writeFileSync(manifest,JSON.stringify(record));await f.restart();
+  const changed=await enter();assert.equal(changed.selectedConnectionId,null);assert.equal(changed.identityDigest,null);assert.equal(changed.revision,first.revision);assert.deepEqual(changed.connections.map(c=>[c.connectionId,c.identity.configurationRevision]),[[id,2]]);
+  await p.locator('#pan565-connection-choice').selectOption(id);
+  assert.match(await p.locator('#pan565-choice-capabilities').innerText(),/Konfigurationsrevision\s+2\b/);
+  for(const [width,zoom] of [[1280,1],[390,2]]){await p.setViewportSize({width,height:900});await p.evaluate(z=>{document.body.style.zoom=String(z);},zoom);await p.locator('#pan565-choice-capabilities').screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`565-revised-reference-${width}-${zoom}.png`)});}
+  const saved=await assign();assert.equal(saved.revision,first.revision+1);assert.equal(saved.selectedConnectionId,id);assert.notEqual(saved.identityDigest,first.identityDigest);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.readyForInference,false);assert.ok(Object.values(saved.checks).every(c=>c.state==='NOT_RUN'));
+  assert.deepEqual(f.requests.filter(r=>r.path.startsWith(path)&&r.method==='POST').map(r=>r.path),[path+'/select',path+'/select']);
+  await p.getByRole('button',{name:'Abmelden',exact:true}).click();await p.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();await f.stop();
+  record.summary.identity.configurationRevision=3;record.summary.identity.deploymentId='different-synthetic-deployment';writeFileSync(manifest,JSON.stringify(record));await f.restart();
+  const unrelated=await enter();assert.deepEqual(unrelated.connections,[]);assert.equal(unrelated.revision,saved.revision);assert.equal(unrelated.readyForInference,false);assert.ok(await p.locator('#pan565-connection-choice').isDisabled());
+ }finally{await f.close();}
+});
+test('605 AC04: explicitly place own second window on a selected virtual display',async()=>{
+ const f=await processBrowserFixture562(); let c;
+ try {
+  const {chromium}=await import(process.env.PAN527_BROWSER_MODULE);
+  c=await chromium.launchPersistentContext(f.root+'/placement-profile',{headless:true,channel:'chromium',viewport:null,env:{...process.env,HOME:f.root+'/isolated-browser-home'},args:['--no-proxy-server','--disable-background-networking']});
+  await c.route('**/*',r=>new URL(r.request().url()).origin===f.tls.origin?r.continue():r.abort());
+  const p=c.pages()[0], d=await c.newCDPSession(p); p.setDefaultTimeout(6000);
+  const primary=(await d.send('Emulation.getScreenInfos')).screenInfos[0];
+  const {screenInfo:target}=await d.send('Emulation.addScreen',{left:primary.left+primary.width,top:0,width:1600,height:1000,label:'AC04 Virtual Right'});
+  await p.goto(f.tls.origin+'/t/tenant-a/bootstrap');await p.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(f.grants[0].grant.proof);await p.locator('form button').press('Enter');await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();
+  const a=p.locator('.workspace-surfaces');await a.getByRole('link',{name:'Arbeitsplatz-Adresse für das zweite Fenster'}).waitFor();
+  const state=()=>p.evaluate(async()=>({capability:typeof window.getScreenDetails,extended:screen.isExtended,permission:(await navigator.permissions.query({name:'window-management'})).state}));
+  const before=await state();console.log({primary,target,before});assert.deepEqual(before,{capability:'function',extended:true,permission:'prompt'});
+  const consent=a.getByRole('button',{name:'Bildschirmauswahl erlauben',exact:true}); assert.ok(await consent.isVisible(),'surface owner missing explicit placement consent');
+  // Accept the browser permission only for this synthetic origin/profile, not a native prompt UI test.
+  await d.send('Browser.setPermission',{permission:{name:'window-management'},setting:'granted',origin:f.tls.origin});
+  assert.equal((await state()).permission,'granted');assert.equal(await a.getByLabel('Zielbildschirm',{exact:true}).isVisible(),false);await consent.click();
+  const pick=a.getByLabel('Zielbildschirm',{exact:true});await pick.waitFor();assert.equal(await pick.inputValue(),'');assert.equal(c.pages().length,1);await pick.selectOption({label:'AC04 Virtual Right'});
+  const [q]=await Promise.all([c.waitForEvent('page'),a.getByRole('button',{name:'Persönliches Fenster auf Zielbildschirm öffnen',exact:true}).click()]);await q.locator('.workspace-surfaces').getByRole('link',{name:'Arbeitsplatz-Adresse für das zweite Fenster'}).waitFor();
+  const bounds=async page=>(await (await c.newCDPSession(page)).send('Browser.getWindowForTarget'));const parent=await bounds(p),child=await bounds(q);
+  const observed=await q.evaluate(async()=>{const s=(await window.getScreenDetails()).currentScreen;return {label:s.label,x:screenX,y:screenY,w:outerWidth,h:outerHeight,noOpener:opener===null};});console.log(JSON.stringify({version:c.browser().version(),parent,child,observed}));
+  assert.notEqual(parent.windowId,child.windowId);assert.ok(parent.bounds.left<target.left);assert.equal(q.url(),f.tls.origin+'/t/tenant-a/workspace');assert.equal(observed.label,target.label);assert.ok(observed.noOpener);assert.equal(child.bounds.left,observed.x);assert.equal(child.bounds.top,observed.y);assert.ok(observed.w>0&&observed.h>0&&observed.x>=target.left&&observed.y>=target.top&&observed.x+observed.w<=target.left+target.width&&observed.y+observed.h<=target.top+target.height);
+ } finally {await c?.close();await f.close();}
+});
+
 test('540 saved draft: stale verify gives manual recovery only; reload, administration and Back reread revision one',async()=>{
  const f=await processBrowserFixture562();try{
   const p=f.page, button=name=>p.getByRole('button',{name,exact:true}), panel=p.locator('[id="shell.agent-panel"]');
@@ -60,6 +158,7 @@ test('595 cold manual agent panel opens the separate monitor and rereads its one
   await locked.waitFor();assert.equal(await locked.isDisabled(),true);
   const open=panel.getByRole('button',{name:/Einrichtungsmonitor öffnen/i});assert.equal(await open.isVisible(),true,'no visible entry from locked panel to separate monitor');await open.scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-locked-panel-monitor-entry.png')});await open.click();
   const area=p.locator('.workspace-surfaces'),intent=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await intent.waitFor();assert.ok(await intent.evaluate(e=>document.activeElement===e));
+  assert.equal(await p.locator('.workspace-invocations,[id="shell.module-view"],.workspace-context-projection').count(),0);
   const acceptCount=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;assert.equal(acceptCount(),0);
   const [target]=await Promise.all([f.context.waitForEvent('page'),area.getByRole('button',{name:'Zweite Browserfläche öffnen'}).click()]);await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
   await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
@@ -324,6 +423,10 @@ test('P0 regular bootstrap: read original model-free monitor task and revision a
   await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});await area.getByRole('button',{name:'Flächen und Quellen aktualisieren'}).click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
   const response=op=>p.waitForResponse(res=>res.url().endsWith('/workspace/surfaces/'+op),{timeout:5000});
   const entry=area.getByLabel('Auftrag für den Einrichtungsmonitor',{exact:true});await entry.fill('Dokument versenden');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Kein passender Monitorauftrag'}).waitFor();
+  const pickerTarget=area.getByLabel('Zielfläche',{exact:true});await pickerTarget.selectOption(await target.locator('.workspace-surfaces').getAttribute('data-surface-id'));
+  const textOrder=area.locator('[id="surface.monitor-intent"]');await textOrder.fill('Zeige das ausgewählte Dokument rechts');await textOrder.press('Enter');
+  assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');await area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click();
+  assert.equal(await area.getAttribute('data-state'),'SURFACE_SELECTION_STALE');await textOrder.fill('');
   await entry.fill('Einrichtungsstatus anzeigen');await entry.press('Enter');await area.locator('[role="status"]').first().filter({hasText:'Noch nicht gesendet'}).waitFor();assert.equal(f.requests.filter(req=>req.path.endsWith('/surfaces/accept')).length,0);
   const [accepted]=await Promise.all([response('accept'),area.getByRole('button',{name:'Auf Zielfläche anzeigen'}).click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
   assert.equal(original.routeId,'pan.setup.monitor.v2');await target.locator('.workspace-surfaces[data-delivery="RENDERED"]').waitFor();
@@ -377,6 +480,468 @@ test('P0 prepared monitor order refuses a reconnected target until a new visible
   await prepare.click();await status.filter({hasText:/Noch nicht gesendet:.*Verbindung 2/}).waitFor();const [accepted]=await Promise.all([response('accept'),send.click()]);const original=(await accepted.json()).originalCommand;assert.equal(original.targetConnectionEpoch,2);
   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length,1);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
+});
+async function withRegularInvoiceSurfaces(check,viewport){
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ let native;
+ const f=await processBrowserFixture562({async prepareInstance(options){
+  const demo=await prepareDemoInvoice562(options);native=demo.native;
+  writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});
+ }});
+
+ try{
+  const a=f.page;if(viewport)await a.setViewportSize(viewport);
+  await login(a,f,f.grants[0].grant);
+  await a.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  await a.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
+  assert.ok(await a.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});return r.ok&&!!(await r.json()).sessionId;}));
+  const routes=a.getByLabel('Native Referenz',{exact:true});
+  // Pairing becomes ready before the asynchronous native route catalog is rendered.
+  await routes.getByRole('option',{name:`DOCUMENT · ${native.invoiceId} · Datenrevision ${native.revision}`,exact:true}).waitFor({state:'attached'});
+  const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
+  const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
+  const [erv]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  assert.equal(erv.status(),200);assert.equal((await erv.json()).invoiceId,native.invoiceId);
+  await a.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.erv"]').waitFor({state:'attached'});
+  await a.getByRole('button',{name:'Aktuellen ERV-Vorgang wählen',exact:true}).click();
+  await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);
+  const area=a.locator('.workspace-surfaces'),button=name=>area.getByRole('button',{name,exact:true}), count=()=>f.requests.filter(r=>r.path.endsWith('/surfaces/accept')).length;
+  const [target]=await Promise.all([f.context.waitForEvent('page'),button('Zweite Browserfläche öffnen').click()]);target.setDefaultTimeout(10000);
+  target.on('pageerror',e=>f.errors.push(e.message));const right=target.locator('.workspace-surfaces');await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const id=await right.getAttribute('data-surface-id');assert.ok(id);
+  await button('Flächen und Quellen aktualisieren').click();await area.locator('[id="surface.target"] option').first().waitFor({state:'attached'});
+  const targets=area.getByLabel('Zielfläche',{exact:true}),send=button('Auf Zielfläche anzeigen');
+  const choose=async()=>{await button('Aktuellen ERV-Vorgang wählen').click();await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();};
+  const stale=async()=>{await send.click();await a.locator('.workspace-surfaces[data-state="SURFACE_SELECTION_STALE"]').waitFor({timeout:3000});assert.equal(count(),0);};
+  const intent=area.locator('[id="surface.monitor-intent"]'),feedback=area.locator('[id="surface.delivery-status"]');
+  const prepare=async()=>{await intent.fill('Zeige das ausgewählte Dokument rechts');await intent.press('Enter');};
+  await area.getByText(/Zeige das ausgewählte Dokument rechts/).waitFor();
+  await check({a,f,native,routes,area,button,count,target,id,targets,send,choose,stale,intent,feedback,prepare});
+ }finally{await f.close();}
+}
+test('595 regular invoice text prepares an explicit target without sending until confirmed, then rereads the same command',()=>
+ withRegularInvoiceSurfaces(async({a,f,native,routes,area,button,count,target,id,targets,send,choose,stale,intent,feedback,prepare})=>{
+  await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');assert.equal(count(),0);
+  await targets.selectOption(id);await choose();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);assert.equal(count(),0);
+  await prepare();assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  assert.ok((await feedback.innerText()).includes(native.invoiceId));assert.ok((await feedback.innerText()).includes(id));
+  assert.ok((await feedback.innerText()).includes('Quellenrevision '+native.revision));
+  await intent.fill('Zeige ein anderes Dokument');await stale();
+  await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await intent.fill('');assert.equal(await intent.inputValue(),'');
+  await send.click();assert.equal(await area.getAttribute('data-state'),'SURFACE_SELECTION_STALE');
+  const [other]=await Promise.all([f.context.waitForEvent('page'),button('Zweite Browserfläche öffnen').click()]);
+  await other.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const otherId=await other.locator('.workspace-surfaces').getAttribute('data-surface-id');assert.notEqual(otherId,id);
+  await button('Flächen und Quellen aktualisieren').click();await targets.locator(`option[value="${otherId}"]`).waitFor({state:'attached'});
+  await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await targets.selectOption(otherId);await stale();await targets.selectOption(id);await stale();
+  await other.close();
+  await prepare();await routes.selectOption({label:await routes.locator('option').filter({hasText:'MONITOR ·'}).first().textContent()});await stale();
+  await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');
+  await choose();await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  await target.reload();await target.locator('.workspace-surfaces[data-connection-epoch="2"] [id="surface.route"] option').first().waitFor({state:'attached'});
+  await stale();await prepare();assert.equal(await area.getAttribute('data-state'),'SURFACE_INTENT_UNAVAILABLE');
+  await targets.selectOption(id);
+  // Only negative probes alter a real catalog response, never the identity or the positive path.
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  for(const change of ['revision','ambiguous','missing']){
+   await prepare();assert.match(await feedback.innerText(),/Noch nicht gesendet:.*Verbindung 2/);
+   await a.route('**/workspace/surfaces/catalog',async route=>{
+    const actual=await forward549(f,route);assert.equal(actual.status,200);
+    const catalog=JSON.parse(actual.body),doc=catalog.routes.find(r=>r.objectId===native.invoiceId);
+    assert.equal(doc.dataRevision,native.revision);
+    if(change==='revision')doc.dataRevision++;
+    if(change==='ambiguous')catalog.routes.push(doc);
+    if(change==='missing')catalog.routes=catalog.routes.filter(r=>r!==doc);
+    await route.fulfill({status:200,json:catalog});
+   },{times:1});
+   await stale();await choose();
+  }
+  await prepare();assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet:.*Verbindung 2/);
+  const response=op=>a.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');
+  const [accepted]=await Promise.all([response('accept'),button('Auf Zielfläche anzeigen').click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
+  assert.equal(original.objectId,native.invoiceId);assert.equal(original.expectedRevision,native.revision);assert.equal(original.targetSurfaceId,id);assert.equal(original.targetConnectionEpoch,2);
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  assert.deepEqual(JSON.parse(await target.locator('.surface-content').textContent()),native);
+  await target.locator('[data-readable-native="DOCUMENT"]').waitFor();
+  await a.reload();await area.locator('[id="surface.original"] option').first().waitFor({state:'attached'});
+  await feedback.filter({hasText:original.commandId}).waitFor();
+  const [fresh]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);assert.equal(fresh.status(),200);
+  const row=await fresh.json();assert.deepEqual(row.originalCommand,original);assert.equal(row.task.commandId,original.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.executionAuthorityGranted,false);assert.equal(row.render.dataRevision,native.revision);assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')).length,0);assert.deepEqual(f.errors,[]);
+  assert.equal(row.task.model,'NOT_RUN');assert.equal(row.render.surfaceId,id);assert.equal(row.render.objectId,native.invoiceId);assert.deepEqual(row.task.result,row.render);
+  await feedback.filter({hasText:'Task COMPLETED'}).filter({hasText:original.commandId}).filter({hasText:native.invoiceId+' · Quellenrevision '+native.revision}).waitFor();
+  // The target stays open: logging out the shared session must retire its live projection too.
+  const rendered=target.locator('[data-readable-native="DOCUMENT"]');assert.ok(await rendered.isVisible());
+  // A hint without a server-side sign-out is not authority to close a valid session.
+  const [check]=await Promise.all([
+   target.waitForResponse(r=>r.url().endsWith('/workspace/context')&&r.request().method()==='GET'),
+   a.evaluate(()=>{const bus=new BroadcastChannel('pan.workspace.session-change/v1:'+location.pathname.replace(/\/workspace$/,''));bus.postMessage('recheck');bus.close();})
+  ]);
+  assert.equal(check.status(),200);await check.finished();assert.ok(await rendered.isVisible());
+  const [logout]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/workspace/logout')),a.getByRole('button',{name:'Abmelden',exact:true}).click()]);
+  assert.equal(logout.status(),200);await a.getByRole('heading',{name:'Abgemeldet',exact:true}).waitFor();
+  assert.equal(await target.evaluate(async()=>(await fetch(location.pathname+'/context',{cache:'no-store'})).status),401);
+  await rendered.waitFor({state:'detached',timeout:5000});
+  await target.getByRole('heading',{name:'Sitzung nicht mehr bestätigt',exact:true}).waitFor();
+  assert.equal(await target.locator('.surface-content,.workspace-surfaces,[data-surface-object-id]').count(),0);
+  assert.equal(await target.evaluate(id=>document.body.textContent.includes(id),native.invoiceId),false);
+  assert.ok(await target.getByRole('button',{name:'Abmelden',exact:true}).isDisabled());
+  assert.equal(count(),1);assert.equal(f.requests.filter(r=>r.path.endsWith('/workspace/logout')).length,1);assert.deepEqual(f.errors,[]);
+ }));
+
+for(const [action,first,next] of [
+ ['Main-Vertragssnapshot fixieren','snapshot','prepare'],
+ ['Abschluss und Delta unabhängig lesen','reconcile','snapshot'],
+ ['Abschluss und Delta unabhängig lesen','snapshot','reconcile']
+])test(`612 regular invoice: stopping a held ${first} prevents ${next} until an explicit new action`,()=>
+ withRegularInvoiceSurfaces(async({a,f,count})=>{
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  const press=name=>a.getByRole('button',{name,exact:true}).click();
+  const panel=a.locator('.workspace-context-projection'),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const path=op=>'/t/tenant-a/workspace/context-projection/'+op;
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  await a.route('**'+path(first),async route=>{
+   try{
+    const response=await forward549(f,route);
+    assert.equal(response.status,200);assert.equal(response.tlsAuthorized,true);
+    held.resolve();await release.promise;
+    await route.fulfill({status:200,body:response.body,contentType:'application/json'});
+   }catch(error){held.reject(error);await route.abort();}
+  },{times:1});
+  try{
+   const operations=from=>f.requests.slice(from).map(r=>r.path).filter(p=>p.includes(path('')));
+   const from=f.requests.length;await press(action);
+   const {setTimeout:delay}=await import('node:timers/promises');
+   await Promise.race([held.promise,delay(5000,null,{ref:false}).then(()=>{throw Error('Missing native '+first+' response');})]);
+   if(next==='reconcile')assert.deepEqual(operations(from),[path('snapshot')]);
+   await press('Lokalen Checkpoint anhalten');await text.focus();
+   assert.equal(await panel.getAttribute('data-state'),'LOCAL_STOPPED');
+   const before=f.requests.length,returned=a.waitForResponse(r=>r.url().endsWith(path(first)));
+   release.resolve();assert.equal(await (await returned).finished(),null);
+   // Bound only the observation of a forbidden follow-up to the real, completed response.
+   await a.waitForTimeout(500);
+   assert.deepEqual(operations(before),[]);
+   assert.equal(await panel.getAttribute('data-state'),'LOCAL_STOPPED');
+   assert.equal(await panel.getAttribute('data-snapshot-digest'),'');
+   assert.ok(await text.evaluate(el=>document.activeElement===el));
+   const [fresh]=await Promise.all([a.waitForResponse(r=>r.url().endsWith(path(next))),press(action)]);
+   assert.equal(fresh.status(),200);assert.equal(f.requests.slice(before).filter(r=>r.path.endsWith(path(next))).length,1);
+   const state=next==='prepare'?'PREPARED':'INDEPENDENT_READBACK';
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();
+   // A delayed bootstrap token must not prime the next independent read.
+   if(next==='reconcile')assert.deepEqual(operations(before),[path('snapshot'),path('reconcile'),path('snapshot')]);
+   assert.equal(count(),0);assert.deepEqual(f.errors,[]);
+  }finally{release.resolve();}
+ }));
+
+for(const stage of ['prepared','pending','loading'])test(`595 peer revocation retires a ${stage} invoice checkpoint without replay`,()=>
+ withRegularInvoiceSurfaces(async({a,f,target,count})=>{
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  const path=op=>'/t/tenant-a/workspace/context-projection/'+op;
+  const button=(page,name)=>page.getByRole('button',{name,exact:true});
+  const panel=a.locator('.workspace-context-projection'),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const include=button(a,'Fixierte Requestbytes lokal prüfen'),prepare=button(a,'Main-Vertragssnapshot fixieren');
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  const delayed=stage!=='prepared',cold=stage==='loading';
+  await a.route('**'+path(cold?'snapshot':'prepare'),async route=>{
+   try{
+    const response=await forward549(f,route);assert.equal(response.status,200);assert.equal(response.tlsAuthorized,true);
+    held.resolve({request:route.request(),turn:JSON.parse(response.body)});if(delayed)await release.promise;
+    await route.fulfill({status:200,body:response.body,contentType:'application/json'});
+   }catch(error){held.reject(error);await route.abort();}
+  },{times:1});
+  try{
+   await prepare.click();
+   const {setTimeout:delay}=await import('node:timers/promises');
+   const {request,turn}=await Promise.race([held.promise,delay(5000,null,{ref:false}).then(()=>{throw Error('Missing native response');})]);
+   assert.equal(JSON.parse(turn.snapshotBytes).constraints.noSend,true);if(!cold)assert.equal(turn.model,'NOT_RUN');
+   if(!delayed){await a.locator('.workspace-context-projection[data-state="PREPARED"]').waitFor();assert.ok(await include.isEnabled());assert.equal(await panel.getAttribute('data-snapshot-digest'),turn.snapshotDigest);}
+   await text.fill('Mein neuer Entwurf');await text.focus();
+   const [r]=await Promise.all([target.waitForResponse(r=>new URL(r.url()).pathname===path('revoke')),button(target,'Kontextprojektion entziehen').click()]);
+   assert.equal(r.status(),200);const receipt=await r.json();assert.equal(receipt.revoked,true);assert.equal(receipt.cachedProjectionBytesRetained,0);assert.equal(receipt.model,'NOT_RUN');
+   await target.locator('.workspace-context-projection[data-state="PRIVACY_REVOKED"]').waitFor();
+   await a.getByRole('region',{name:'Taskverlauf'}).getByText(/LIVE erneut laden/).waitFor({state:'attached'});
+   if(delayed){const returned=a.waitForResponse(r=>r.request()===request);release.resolve();assert.equal(await (await returned).finished(),null);await a.waitForTimeout(500);}
+   assert.equal(await panel.getAttribute('data-snapshot-digest'),'','Revoked invoice snapshot must not be usable in the other window');
+   assert.ok(await include.isDisabled());assert.ok(await prepare.isDisabled());assert.equal(await text.inputValue(),'Mein neuer Entwurf');assert.ok(await text.evaluate(el=>document.activeElement===el));
+   assert.equal(f.requests.filter(r=>r.path===path('prepare')).length,cold?0:1);
+   const [reset]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname===path('session')||new URL(r.url()).pathname===path('snapshot')&&r.status()!==200),button(a,'Neue lokale Vertragsession').click()]);
+   assert.equal(new URL(reset.url()).pathname,path('session'),'The explicit session action must work after revocation');
+   assert.equal(reset.status(),200);const resumed=await reset.json();assert.equal(resumed.oldProjectionBytesRetained,0);assert.equal(resumed.modelProviderCreated,false);
+   await a.locator('.workspace-context-projection[data-state="READY"]').waitFor();assert.ok(await include.isDisabled());
+   const [fresh]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname===path('prepare')),prepare.click()]);
+   assert.equal(fresh.status(),200);const next=await fresh.json();if(!cold)assert.notEqual(next.requestId,turn.requestId);assert.notEqual(next.snapshotDigest,turn.snapshotDigest);
+   assert.equal(JSON.parse(next.snapshotBytes).privacyEpoch,resumed.privacyEpoch);assert.equal(JSON.parse(next.promptBytes).modelDispatch,false);
+   await a.locator('.workspace-context-projection[data-state="PREPARED"]').waitFor();assert.ok(await include.isEnabled());
+   assert.equal(f.requests.filter(r=>r.path===path('request')||r.path.includes('/agent-run/')).length,0);assert.equal(count(),0);assert.deepEqual(f.errors,[]);
+  }finally{release.resolve();}
+ }));
+
+test('595 regular confirmed invoice and reversible personal card share the same local no-send context',()=>
+ withRegularInvoiceSurfaces(async({a,f,native,button,count,target,id,targets,choose,feedback,prepare})=>{
+  const press=label=>a.getByRole('button',{name:label,exact:true}).click(),text=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const received=(path,method='POST')=>a.waitForResponse(r=>r.url().endsWith('/workspace/'+path)&&r.request().method()===method);
+  const phase=async(label,op,state)=>{
+   const [r]=await Promise.all([received('context-projection/'+op),press(label)]);assert.equal(r.status(),200);
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();return r;
+  };
+  await choose();await targets.selectOption(id);
+  // Hold a real local checkpoint across both short actions. No model is dispatched.
+  const turn=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const first=await turn.json(),initial=turn.request().postDataJSON();
+  assert.equal(initial.boundary,'TURN');assert.equal(initial.previousRequestId,null);
+  assert.equal(JSON.parse(first.snapshotBytes).constraints.noSend,true);
+  assert.equal(JSON.parse(first.promptBytes).modelDispatch,false);
+  await prepare();
+  assert.equal(count(),0);assert.match(await feedback.innerText(),/Noch nicht gesendet/);
+  assert.ok((await feedback.innerText()).includes(native.invoiceId));assert.ok((await feedback.innerText()).includes(id));
+  assert.ok((await feedback.innerText()).includes('Quellenrevision '+native.revision));
+  await feedback.scrollIntoViewIfNeeded();assert.ok(await feedback.evaluate(el=>el.clientWidth>=el.scrollWidth&&el.getBoundingClientRect().right<=innerWidth));
+  await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-display-check-390.png')});
+  const response=op=>a.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/'+op)&&r.request().method()==='POST');
+  const [accepted]=await Promise.all([response('accept'),button('Auf Zielfläche anzeigen').click()]);assert.equal(accepted.status(),200);const original=(await accepted.json()).originalCommand;
+  assert.equal(original.objectId,native.invoiceId);assert.equal(original.expectedRevision,native.revision);assert.equal(original.targetSurfaceId,id);assert.equal(original.targetConnectionEpoch,1);
+  await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+original.commandId+'"]').waitFor();
+  assert.deepEqual(JSON.parse(await target.locator('.surface-content').textContent()),native);
+  await target.locator('[data-readable-native="DOCUMENT"]').waitFor();
+  await target.locator('[data-readable-native="DOCUMENT"]').scrollIntoViewIfNeeded();
+  await target.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-rendered-invoice.png')});
+  const [delivery]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);
+  const display=await delivery.json();assert.deepEqual(display.originalCommand,original);assert.equal(display.task.state,'COMPLETED');
+  assert.deepEqual(display.task.result,display.render);assert.equal(display.task.model,'NOT_RUN');assert.equal(display.render.surfaceId,id);
+  assert.equal(display.render.objectId,native.invoiceId);assert.equal(display.render.dataRevision,native.revision);
+  const editor=a.locator('[id="shell.module-view"]'),card=a.getByLabel('Native Karte für Auftrag',{exact:true});
+  assert.equal(await editor.count(),1,'The regular workspace has no personal invoice view for the selected, readable invoice');
+  assert.equal(await card.count(),1,'No native card to select');
+  const details=a.locator('[id="workspace.module-editor-details"]');
+  if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();
+  const invoice=editor.locator('[data-instance="invoice-value"]'),invocations=a.locator('.workspace-invocations');
+  await invoice.waitFor();assert.equal(await invoice.getAttribute('data-size'),'regular');
+  assert.equal(await editor.getAttribute('data-revision'),'0');
+  assert.deepEqual(await card.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','invoice-value','invoice-table']);
+  assert.equal(await a.locator('[data-instance="native-review"],[id="invocation.target"]').count(),0);
+  const requests=path=>f.requests.filter(r=>r.path.endsWith('/'+path)).length;
+  // Probe forbidden fields against the same valid context, not a missing tab proof.
+  const {forward549}=await import('../pan549/browser-fixture.mjs');
+  await a.route('**/workspace/module-view/data',async route=>{
+   for(const field of ['erv.human.reviewState','erv.invoice.orderReference']){
+    const denied=await forward549(f,route,q=>{q.fieldIds.push(field);});
+    assert.equal(denied.status,403);assert.equal(JSON.parse(denied.body).error,'DATA_FIELD_DENIED');
+   }
+   await route.continue();
+  },{times:1});
+  const [data]=await Promise.all([received('module-view/data'),card.selectOption('invoice-value')]);
+  const row=await data.json();assert.equal(row.objectId,original.objectId);assert.deepEqual(row.sourceRevisions,{erv:original.expectedRevision});
+  assert.deepEqual(row.components,['VALUE','TABLE']);assert.equal(row.budgets.maximumNativeObjects,1);
+  assert.deepEqual(row.fields.map(f=>f.fieldId),['erv.invoice.amountMinor','erv.invoice.currency','erv.invoice.liabilityStatus']);
+  assert.deepEqual(Object.fromEntries(row.cells.map(c=>[c.fieldId,c.value])),{'erv.invoice.amountMinor':native.invoiceAmountMinor,'erv.invoice.currency':native.currency,'erv.invoice.liabilityStatus':native.status});
+  assert.ok(row.cells.every(c=>c.source==='ERV_NATIVE'&&c.sourceRevision===native.revision&&c.leadingStore===native.leadingStore));
+  await a.locator('[id="shell.context-selection"][data-selection="pan.erv.module-card"]').waitFor({state:'attached'});
+  await a.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"] [data-instance="invoice-value"][data-selected="true"]').waitFor();
+  // Even with a real destination, the card form must not offer a display executable.
+  await a.route('**/workspace/invocations/resolve',async route=>{
+   const denied=await forward549(f,route,q=>{q.targetSurfaceId=id;});
+   assert.equal(denied.status,200);assert.equal(JSON.parse(denied.body).set,null);assert.equal(JSON.parse(denied.body).outcome,'NONE');
+   await route.continue();
+  },{times:1});
+  await text.fill('Zeige das ausgewählte Dokument rechts');await text.press('Enter');
+  await a.locator('.workspace-invocations[data-state="NONE"]').waitFor();
+  assert.equal(requests('invocations/admit'),0);assert.equal(count(),1);
+  await invocations.getByText(/die Anzeige separat bestätigen/).scrollIntoViewIfNeeded();
+  await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'595-display-refused-390.png')});
+  const geometry=[{width:1280,zoom:1},{width:390,zoom:2},{width:390,zoom:1}];
+  async function measureCard(phase){
+   for(const sample of geometry){
+    const {width,zoom}=sample;
+    await a.setViewportSize({width,height:900});await a.evaluate(z=>{document.body.style.zoom=String(z);},zoom);
+    await invoice.scrollIntoViewIfNeeded();
+    const box=await invoice.evaluate(async el=>{
+     await document.fonts.ready;
+     const {left,right,width,height}=el.getBoundingClientRect();
+     return {selected:el.dataset.selected,width,height,fits:left>=0&&right<=innerWidth};
+    });
+    assert.equal(box.selected,'true');assert.ok(box.fits&&box.height>0);
+    if(phase==='before')sample.cardWidth=box.width;
+    assert.equal(box.width,sample.cardWidth);sample[phase]=box.height;
+    if(phase==='preview')await a.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`595-invoice-preview-${width}-${zoom}.png`)});
+   }
+  }
+  await measureCard('before');
+  await text.fill('Mach die Karte kleiner');
+  const [effect]=await Promise.all([received('invocations/execute'),press('Finalen Auftrag prüfen')]);
+  await a.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  const {invocationId,result}=await effect.json();assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  assert.equal(result.phase,'PREVIEW_VALIDATED');assert.equal(result.personalProfileSaved,false);
+  assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
+  const confirm='Genau diese persönliche View bestätigen und speichern';
+  await measureCard('preview');
+  // A directly confirmed PAN597 display has no invocation parent. Its real proof
+  // and the preview can be checked in CONTEXT, not asserted as a RULES pair.
+  const receiver=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(receiver.request().postData(),first.promptBytes);
+  assert.equal((await receiver.json()).observedRequestDigest,first.promptDigest);
+  const baseline=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(baseline.requestId,first.requestId);assert.equal(baseline.decision,'CONTINUE_LOCAL_NO_SEND');
+  assert.equal(baseline.realModelAcceptance,false);
+  const tool=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const next=tool.request().postDataJSON();
+  assert.equal(next.boundary,'TOOL');assert.equal(next.previousRequestId,first.requestId);assert.equal(next.cursor,baseline.cursor);
+  const prepared=await tool.json(),snapshot=JSON.parse(prepared.snapshotBytes);
+  assert.notEqual(prepared.requestId,first.requestId);
+  assert.notEqual(prepared.snapshotDigest,first.snapshotDigest);
+  assert.ok(snapshot.streamHead.seq>baseline.cursor);
+  const earlier=JSON.parse(first.snapshotBytes).tasks.map(t=>t.taskId);
+  assert.ok(!earlier.includes(original.commandId)&&!earlier.includes(invocationId));
+  assert.equal(prepared.realModelAcceptance,false);assert.equal(prepared.checkpointRequestSent,false);assert.equal(snapshot.constraints.noSend,true);
+  assert.equal(JSON.parse(prepared.promptBytes).modelDispatch,false);assert.equal(prepared.model,'NOT_RUN');assert.equal(prepared.executionAuthorityGranted,false);
+  const tasks=[original.commandId,invocationId].map(id=>snapshot.tasks.find(t=>t.taskId===id));
+  assert.deepEqual(tasks.map(t=>t.resultPhase),['DOCUMENT_RENDERED','PREVIEW_VALIDATED']);
+  assert.ok(tasks.every(t=>t.state==='COMPLETED'&&t.independentTargetEffectVerified&&t.resourceRefs.objectRef.objectId===native.invoiceId&&t.constraints.noSend&&!t.proof.personalViewPersistenceProduced));
+  assert.equal(tasks[0].sourceBinding,null);assert.equal(tasks[0].resourceRefs.documentRef.dataRevision,native.revision);
+  assert.equal(tasks[0].resourceRefs.target.surfaceId,id);assert.equal(tasks[1].resourceRefs.objectRef.instanceId,'invoice-value');
+  const included=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(included.request().postData(),prepared.promptBytes);assert.equal((await included.json()).observedRequestDigest,prepared.promptDigest);
+  const checked=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(checked.decision,'CONTINUE_LOCAL_NO_SEND');assert.equal(checked.requestId,prepared.requestId);
+  assert.equal(checked.contractResultAccepted,true);assert.equal(checked.realModelAcceptance,false);assert.equal(checked.constraints.noSend,true);
+  for(const task of tasks)assert.ok(checked.independentlyChecked.some(p=>p.taskId===task.taskId&&p.proofRef===task.proof.proofRef&&p.kind===task.proof.issuerKind));
+  assert.equal(requests('module-view/confirm'),0);
+  const profile=[];
+  async function save(candidate,revision,size){
+   const button=editor.getByRole('button',{name:confirm,exact:true});await button.focus();assert.ok(await button.evaluate(e=>document.activeElement===e));
+   const [write,read]=await Promise.all([received('module-view/confirm'),received('module-view','GET'),button.press('Enter')]);
+   assert.equal(write.status(),200);assert.equal(read.status(),200);
+   const receipt=await write.json(),fresh=await read.json();assert.equal(receipt.kind,candidate.kind);assert.equal(receipt.independentReadbackRequired,true);
+   assert.equal(receipt.confirmedCandidateDigest,candidate.candidateDigest);assert.equal(fresh.confirmedCandidateDigest,candidate.candidateDigest);
+   assert.equal(fresh.viewDigest,candidate.afterDigest);assert.equal(fresh.independentNativeRead,true);assert.equal(fresh.revision,revision);
+   assert.equal(fresh.view.instances.find(i=>i.instanceId==='invoice-value').size,size);
+   await a.locator('[id="shell.module-view"][data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"][data-revision="'+revision+'"]').waitFor();
+   assert.equal(await invoice.getAttribute('data-size'),size);assert.equal(requests('module-view/confirm'),revision);
+   profile.push({kind:receipt.kind,revision:fresh.revision,digest:fresh.viewDigest,size:await invoice.getAttribute('data-size')});
+  }
+  const compare=async(saved,proposed)=>{await editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true}).click();assert.equal(await invoice.getAttribute('data-size'),saved);assert.ok(await editor.getByRole('button',{name:confirm,exact:true}).isDisabled());await editor.getByRole('button',{name:'Zur Vorschau wechseln',exact:true}).click();assert.equal(await invoice.getAttribute('data-size'),proposed);};
+  await compare('regular','compact');await save(result.preview,1,'compact');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+  assert.match(await invocations.innerText(),/Vorschau beendet/);
+  assert.doesNotMatch(await invocations.innerText(),/Kartenvorschau tatsächlich gerendert/);
+  assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  const [reread]=await Promise.all([received('module-view','GET'),press('Neu lesen — Entwurf behalten')]);
+  const current=await reread.json();assert.equal(current.revision,1);assert.equal(current.viewDigest,result.preview.afterDigest);
+  await a.locator('[id="shell.module-view"][data-state="CURRENT_NATIVE_VIEW"][data-revision="1"]').waitFor();
+  const [undo]=await Promise.all([received('module-view/undo-preview'),press('Letzten gespeicherten Viewstand zurückholen')]);
+  const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,result.preview.beforeDigest);
+  await a.locator('[id="shell.module-view"][data-state="PREVIEW_ONLY"]').waitFor();assert.equal(requests('module-view/confirm'),1);
+  await compare('compact','regular');
+  // Withhold the recipient's revoke before it reaches the owner. Its displayed
+  // document must disappear now, independently of the sender's pending undo.
+  let entered,release;const held=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  await target.route('**/workspace/surfaces/revoke',async route=>{entered();await gate;await route.continue();},{times:1});
+  const revoke=target.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/revoke'));
+  try{await target.getByRole('button',{name:'Diese Fläche widerrufen',exact:true}).click();await held;assert.equal(await target.locator('[data-readable-native="DOCUMENT"],.surface-content').count(),0);assert.equal(await target.locator('[id="shell.main"]').getAttribute('data-surface-object-id'),null);await save(previous,2,'regular');}finally{release();}
+  assert.equal((await revoke).status(),200);await target.locator('.workspace-surfaces[data-state="SURFACE_REVOKED"]').waitFor();
+  const [history]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);const former=await history.json();assert.deepEqual(former.originalCommand,original);assert.deepEqual(former.render,display.render);assert.equal(await target.locator('[data-readable-native="DOCUMENT"]').count(),0);
+  assert.equal(await editor.getAttribute('data-effect-phase'),'RESTORED');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+  await measureCard('undo');
+  for(const {width,zoom,before,preview,undo} of geometry){
+   assert.equal(undo,before,`Undo must restore the selected card height at ${width}px zoom ${zoom}`);
+   assert.ok(preview<before,`Compact must shrink the selected card at ${width}px zoom ${zoom}: ${before} → ${preview} → ${undo}`);
+  }
+  assert.equal(count(),1);assert.equal(requests('invocations/execute'),1);assert.equal(requests('invocations/admit'),1);
+  assert.equal(f.requests.filter(r=>r.path.includes('/agent-run/')||r.path.includes('/erv-human/')).length,0);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(process.env.PAN562_BROWSER_EVIDENCE,'595-regular-invoice.json'),JSON.stringify({
+   invoiceId:display.render.objectId,revision:display.render.dataRevision,surfaceId:display.render.surfaceId,displayTask:original.commandId,previewTask:invocationId,
+   resumedFrom:first.requestId,continuedAt:prepared.requestId,decision:checked.decision,
+   displaySourceBinding:tasks[0].sourceBinding,phases:tasks.map(t=>t.resultPhase),checkpoint:checked.phase,noSend:checked.constraints.noSend,model:checked.model,
+   verified:checked.independentlyChecked.map(p=>({task:p.taskId,kind:p.kind})),displayAccepts:count(),executions:requests('invocations/execute'),profile,geometry
+  },null,2)+'\n');
+ },{width:390,height:844}));
+test('540 regular setup opens the selected bound native invoice through the search owner',async()=>{
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');let expected;
+ const f=await processBrowserFixture562({async prepareInstance(options){const demo=await prepareDemoInvoice562(options);expected=demo.native;writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});}});
+ try{
+  const p=f.page;await login(p,f,f.grants[0].grant);await p.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen',exact:true}).click();await p.locator('[data-backend="configuration"]').waitFor();
+  const search=p.getByRole('searchbox',{name:'Native Vorgangs-ID suchen',exact:true});await search.fill(expected.invoiceId);await p.getByRole('button',{name:'Native Rechnungen suchen',exact:true}).click();
+  const response=op=>p.waitForResponse(r=>r.url().endsWith('/workspace/invoice-navigation/'+op)&&r.request().method()==='POST');
+  const [read,ack]=await Promise.all([response('read'),response('ack'),p.locator('.invoice-navigation-candidates').getByRole('button',{name:new RegExp(expected.invoiceId)}).click()]);
+  assert.equal(read.status(),200);assert.equal(ack.status(),200);const receipt=await read.json(),acknowledged=await ack.json();assert.deepEqual(receipt.invoice,expected);assert.equal(acknowledged.requestHandle,receipt.requestHandle);
+  await p.locator('[id="shell.invoice-navigation"][data-state="BROWSER_RENDERED_AND_ACK_REPORTED"]').waitFor();assert.match(await p.locator('[id="shell.main"]').innerText(),new RegExp(expected.invoiceId));
+  const details=p.locator('[id="workspace.module-editor-details"]');if(await details.getAttribute('open')===null)await details.locator(':scope > summary').click();
+  const editor=p.locator('[id="shell.module-view"]'),button=name=>editor.getByRole('button',{name,exact:true});await button('View bearbeiten').click();await p.locator('#pan546-instance-size').selectOption('compact');
+  const received=(op,method)=>p.waitForResponse(r=>r.url().endsWith('/workspace/module-view'+op)&&r.request().method()===method);
+  const [preview]=await Promise.all([received('/preview','POST'),button('Vorher/Nachher prüfen').click()]);const proposed=await preview.json();assert.equal(proposed.persistenceProduced,false);
+  const [written,fresh]=await Promise.all([received('/confirm','POST'),received('','GET'),button('Genau diese persönliche View bestätigen und speichern').click()]);assert.equal(written.status(),200);const saved=await fresh.json();assert.equal(saved.revision,1);assert.equal(saved.confirmedCandidateDigest,proposed.candidateDigest);assert.equal(saved.viewDigest,proposed.afterDigest);assert.equal(saved.independentNativeRead,true);
+  const other='AP-PAN516-PARTIAL-01';assert.notEqual(expected.invoiceId,other);await search.fill(other);await p.getByRole('button',{name:'Native Rechnungen suchen',exact:true}).click();
+  const [next,nextAck]=await Promise.all([response('read'),response('ack'),p.locator('.invoice-navigation-candidates').getByRole('button',{name:new RegExp(other)}).click()]);const invoice=(await next.json()).invoice,render=(await nextAck.json()).rendered;
+  assert.equal(invoice.invoiceId,other);assert.equal(render.objectId,other);assert.equal(render.dataRevision,invoice.revision);const main=p.locator('[id="shell.main"]');await main.getByRole('heading',{name:'Eingangsrechnungsprüfung',exact:true}).waitFor();await main.locator('.erv-workspace-subtitle:visible').getByText('Aktuelle Eingangsrechnung · '+other,{exact:true}).waitFor();
+  const back=p.getByRole('button',{name:'Zurück zur persönlichen Rechnungsansicht',exact:true});await back.waitFor({state:'visible'});
+  await search.fill(expected.invoiceId);await search.press('Enter');const hit=p.locator('.invoice-navigation-candidates').getByRole('button',{name:new RegExp(expected.invoiceId)});await hit.waitFor();
+  await search.fill('ABSENT-123');assert.equal(await hit.count(),0,'editing the search must retire results for the previous ID');await search.press('Enter');await p.locator('[id="shell.invoice-navigation"][data-state="NO_NATIVE_MATCH"]').waitFor();assert.equal(await back.isVisible(),true,'searching without navigating must preserve the way back');
+  const [backRead,backAck,view]=await Promise.all([response('read'),response('ack'),received('','GET'),back.click()]);assert.deepEqual((await backRead.json()).invoice,expected);assert.equal((await backAck.json()).rendered.objectId,expected.invoiceId);const restored=await view.json();assert.equal(restored.viewDigest,saved.viewDigest);assert.equal(restored.revision,saved.revision);await main.locator('.erv-workspace-subtitle:visible').getByText('Aktuelle Eingangsrechnung · '+expected.invoiceId,{exact:true}).waitFor();assert.equal(f.requests.filter(r=>r.path.endsWith('/module-view/confirm')).length,1);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+test('605 regular owner pairs one explicitly bound demo invoice, renders only approved fields and revokes access',async()=>{
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ let native;
+ const f=await processBrowserFixture562({async prepareInstance(options){
+  const demo=await prepareDemoInvoice562(options);native=demo.native;
+  writeFileSync(demo.file,JSON.stringify(demo.binding),{mode:0o600,flag:'wx'});
+ }});
+ let second;
+ try{
+  const a=f.page,open=async page=>{
+   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+   await page.locator('.surface-browser-pairing[data-state="PAIR_READY"]').waitFor();
+   return page.evaluate(async()=>{const r=await fetch(location.pathname+'/context',{cache:'no-store'});if(!r.ok)throw Error('Missing session');return (await r.json()).sessionId;});
+  };
+  await login(a,f,f.grants[0].grant);const firstSession=await open(a);
+  second=await f.newSeparateProfile({width:980,height:850});const b=second.pages()[0];b.setDefaultTimeout(8000);
+  await b.goto(await a.getByRole('link',{name:'Arbeitsplatz-Adresse für ein separat angemeldetes Profil'}).getAttribute('href'));
+  await b.locator('[data-bootstrap-status][data-state="INITIALIZED"]').waitFor();
+  await b.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill((await f.resumeForSeparateProfile()).proof);
+  await b.getByRole('button',{name:'Geschützt wieder anmelden'}).click();await b.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+  const secondSession=await open(b);assert.ok(firstSession&&secondSession&&firstSession!==secondSession);
+  const routes=a.getByLabel('Native Referenz',{exact:true});
+  const documents=await routes.locator('option').evaluateAll(ns=>ns.map(n=>JSON.parse(n.value)).filter(v=>v.kind==='DOCUMENT'));
+  const wanted=documents.find(d=>d.objectId===native.invoiceId);assert.ok(wanted,'Bound invoice missing from the regular workspace');assert.equal(wanted.dataRevision,native.revision);
+  const [erv]=await Promise.all([a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  assert.equal(erv.status(),200);assert.equal((await erv.json()).invoiceId,native.invoiceId);
+  await a.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"][data-module="pan.erv"]').waitFor({state:'attached'});
+  await a.getByRole('button',{name:'Aktuellen ERV-Vorgang wählen',exact:true}).click();
+  await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();
+  assert.equal(JSON.parse(await routes.inputValue()).objectId,native.invoiceId);
+  const press=(page,name)=>page.getByRole('button',{name,exact:true}).click();
+  const paired=state=>Promise.all([a,b].map(p=>p.locator('.surface-browser-pairing[data-state="'+state+'"]').waitFor()));
+  await press(a,'Kopplungscode für Dokument erzeugen');await a.locator('.surface-browser-pairing[data-state="PAIR_OFFERED"]').waitFor();
+  const input=b.getByLabel('Code aus dem anderen Browserprofil',{exact:true});
+  await input.fill(await a.getByLabel('Einmaliger Code für das andere Browserprofil',{exact:true}).inputValue());await input.press('Enter');
+  await paired('PAIR_CLAIMED');await press(a,'Empfänger und Referenz bestätigen');await paired('PAIR_PAIRED');
+  assert.equal(await b.locator('.native-display-frame').count(),0);
+  const display=(p,op)=>p.waitForResponse(r=>r.url().endsWith('/workspace/surfaces/display-session-v1')&&r.request().postDataJSON()?.operation===op);
+  const [offer]=await Promise.all([display(a,'offer'),press(a,'Begrenzte native Dokumentpräsentation freigeben')]);
+  assert.equal(offer.status(),200);const grant=await offer.json();
+  const allow=['invoiceId','revision','currency','invoiceAmountMinor','status'];assert.deepEqual(grant.grant.fields,allow);
+  const accept=b.getByRole('button',{name:'Begrenzte Dokumentanzeige als Empfänger bestätigen',exact:true});
+  const [stream,ack]=await Promise.all([b.waitForRequest(r=>r.url()===grant.displayOrigin+'/display/events'),b.waitForResponse(r=>r.url()===grant.displayOrigin+'/display/ack'&&r.request().postDataJSON()?.sessionId===grant.sessionId),accept.click()]);
+  assert.equal(ack.status(),200);
+  const frame=b.frameLocator('.native-display-frame');await frame.locator('body[data-state="DISPLAY_RENDERED"]').waitFor();
+  assert.equal(await frame.locator('[data-field]').count(),allow.length);
+  const fields=await frame.locator('[data-field]').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.field,n.textContent])));
+  assert.deepEqual(fields,Object.fromEntries(allow.map(k=>[k,String(native[k])])));
+  const [wire]=await Promise.all([display(a,'revoke'),press(a,'Dokumentpräsentation widerrufen')]);
+  assert.equal(wire.status(),200);assert.equal((await wire.json()).state,'REVOKED');assert.ok(Date.now()<grant.expiresAtMs);
+  await b.locator('.native-display-frame').waitFor({state:'detached'});assert.equal(await b.locator('.native-display-host').textContent(),'');
+  const headers=await stream.allHeaders();assert.ok(headers.authorization&&!headers.cookie);
+  const {get}=await import('node:https');
+  const status=await new Promise((ok,no)=>{
+   const req=get(stream.url(),{ca:readFileSync(f.tls.options.tls.certPath),headers:{origin:grant.displayOrigin,authorization:headers.authorization}},res=>{ok(res.statusCode);res.destroy();});
+   req.on('error',no);req.setTimeout(3000,()=>req.destroy(Error('Display read timeout')));
+  });
+  assert.equal(status,403);assert.deepEqual(f.errors,[]);
+ }finally{try{await second?.close();}finally{await f.close();}}
 });
 test('605 separate profile follows the public sign-in address, uses its own resume proof and can log out independently',async()=>{
  const f=await processBrowserFixture562(),profiles=[];try{
@@ -515,6 +1080,15 @@ test('P0 module navigation: regular workspace identifies the active administrati
   assert.ok(f.requests.some(r=>r.path.includes('/workspace/administration/')&&r.operation==='READ'));
   assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Administration');assert.equal(await p.locator('[id="workspace.sidebar-context"]').textContent(),'Administration');
   for(const width of [1440,390]){await p.setViewportSize({width,height:900});await p.getByRole('button',{name:'Administration — geschützt',exact:true}).scrollIntoViewIfNeeded();await capture562(p,'active-administration-'+width,{route:'/workspace/administration',operation:'READ'});}
+  await p.setViewportSize({width:1440,height:900});
+  const description=p.locator('.product-brand p'),adminDescription=await description.innerText();
+  assert.equal(adminDescription,'Geschützte Einrichtung, Freigaben und Wiederaufnahme');
+  await p.evaluate(()=>{location.hash='/workspace/not-registered';});
+  await p.getByRole('heading',{name:'Deep Link verweigert',exact:true}).waitFor();
+  assert.equal(await description.isVisible(),true);assert.equal(await description.innerText(),'Gemeinsamer Arbeitsplatz · native Fachansichten','refused route still advertises administration');
+  await capture562(p,'refused-route-after-administration',{operation:'DENIED'});
+  const reread=p.waitForResponse(r=>isRead(r.request())&&r.status()===200);await p.goBack();await reread;
+  await p.locator('[data-backend="administration"][data-outcome="READBACK_RECEIVED"]').waitFor();assert.equal(await description.innerText(),adminDescription);
   await go('Einrichtung und Betriebszustand','setup');assert.equal(await p.locator('[id="workspace.section-name"]').textContent(),'Einrichtung');assert.ok(!f.requests.some(r=>r.operation==='RUN_SYNTHETIC_SETUP'));assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
@@ -625,4 +1199,68 @@ test('701 AC02 selected offer preparation shows its recorded policy reason, sepa
   await seek(pair[0]);await reason.getByText('Für diesen Schritt ist keine Begründung belegt.',{exact:true}).waitFor();assert.equal(await rec.getByText(proposal.reasonCodes[0],{exact:true}).count(),0);assert.equal(fs.readFileSync(file,'utf8'),original);assert.equal(fs.existsSync(join(dir,'offer-draft-line-v1.json')),false);
   fs.unlinkSync(file);await rec.getByLabel('Aufgezeichnete Ownersequenz').selectOption(String(pair[1].seq));await rec.getByRole('button',{name:'Historie lesen',exact:true}).click();await rec.getByText('Schritt nicht verfügbar.',{exact:true}).waitFor();assert.equal(await rec.getByText(proposal.reasonCodes[0],{exact:true}).count(),0);assert.equal(fs.existsSync(file),false);
  }finally{await f.close();}
+});
+
+test('565 AC02 regular connection dialog explains owner availability without setting a reference',async()=>{
+ const {nativeFixture527,request527}=await import('../pan527/helpers.mjs');
+ const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {launch549}=await import('../pan549/browser-fixture.mjs');
+ const {mkdirSync}=await import('node:fs');
+ const tls=await nativeFixture527(),tenantId='tenant-a',subjectId='owner:local-demo';let app,b;
+ try {
+  await new Promise(r=>tls.gateway.server.close(r));const root=join(tls.root,'reference-only');mkdirSync(root,{mode:0o700});
+  const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});
+  Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
+  app=createProtectedBrowserBootstrapV1({optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId,proofTtlMs:60000,sessionTtlMs:180000,modelReference:{tenantId,subjectId,summary}});await app.listen();
+  b=await launch549({tls,issue:()=>app.sessions.issueOwnerSession({subjectId,role:'reader',expiresAtMs:Date.now()+120000})});
+  const p=b.context.pages()[0],writes=[],base='/t/tenant-a/workspace/model-connection';
+  p.on('request',r=>{if(new URL(r.url()).pathname.startsWith(base)&&r.method()!=='GET')writes.push(r.method());});
+  await p.goto(tls.origin+app.workspacePath);await p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  await p.locator('#pan565-connection-choice').selectOption(summary.connectionId);
+  const panel=p.locator('#pan565-choice-capabilities');await panel.waitFor({timeout:3000});
+  const {createHash}=await import('node:crypto');
+  const response=await request527(tls,base,{origin:tls.origin,cookie:b.who.cookieHeader,'x-pan565-session':'session:'+createHash('sha256').update(b.who.cookieHeader).digest('hex')});assert.equal(response.status,200);
+  const saved=JSON.parse(response.body);assert.equal(saved.connections.length,1);const [c]=saved.connections;
+  assert.equal(c.connectionId,summary.connectionId);assert.deepEqual(c.availability,summary.availability);assert.equal(c.authMethod,'NONE_LOCAL');
+  assert.equal(saved.selectedConnectionId,null);assert.equal(saved.revision,0);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.readyForInference,false);
+  assert.deepEqual(await panel.locator('dt').allTextContents(),['Runtime','Provider','Authverfahren','Modell','Funktionen']);
+  assert.equal(saved.reason,'REFERENCE_ONLY');assert.ok(Object.values(saved.checks).every(check=>check.state==='NOT_RUN'));
+  assert.deepEqual(await panel.locator('dd').allTextContents(),['Nicht geprüft',c.provider+' · Nicht geprüft','Keine Anmeldung (lokal) · Nicht geprüft',c.model+' · Nicht geprüft','Nicht geprüft']);
+  assert.ok(await panel.getByText('Referenz ohne Transport. Die tatsächliche Verfügbarkeit wurde nicht geprüft.',{exact:true}).isVisible());
+  for(const [width,zoom] of [[1280,1],[390,1],[390,2]]){await p.setViewportSize({width,height:900});await p.evaluate(z=>{document.body.style.zoom=String(z);},zoom);await panel.scrollIntoViewIfNeeded();assert.ok(await panel.evaluate(el=>[...el.querySelectorAll('dt,dd')].every(x=>x.offsetHeight>0&&x.scrollWidth<=x.clientWidth+1)));await panel.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,`565-ac02-${width}-${zoom}.png`)});}
+  await p.locator('#pan565-connection-choice').selectOption('');assert.equal(await panel.isVisible(),false);assert.deepEqual(writes,[]);
+ } finally {await b?.context.close();await app?.close();await tls.close();}
+});
+
+test('565 regular bootstrap selects only the owner-mapped synthetic reference and rereads it without a transport',async()=>{
+ const {nativeFixture527,request527}=await import('../pan527/helpers.mjs');
+ const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {mkdirSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const {launch549}=await import('../pan549/browser-fixture.mjs');
+ const tls=await nativeFixture527();let app,b;
+ const tenantId='tenant-a',subjectId='owner:local-demo',base='/t/tenant-a/workspace/model-connection';
+ const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});
+ Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null,availability:{runtime:false,provider:false,auth:false,model:false,functions:false}});
+ const id=summary.connectionId;
+ try {
+  await new Promise(r=>tls.gateway.server.close(r));const root=join(tls.root,'reference-only');mkdirSync(root,{mode:0o700});
+  app=createProtectedBrowserBootstrapV1({optIn:true,origin:tls.origin,tls:tls.options.tls,identity:tls.tenants[0].identity,root,subjectId,proofTtlMs:60000,sessionTtlMs:180000,modelReference:{tenantId,subjectId,summary}});await app.listen();
+  const issue=(s,who)=>s.issueOwnerSession({subjectId:who,role:'reader',expiresAtMs:Date.now()+120000});
+  b=await launch549({tls,issue:()=>issue(app.sessions,subjectId)});const p=b.context.pages()[0];p.setDefaultTimeout(7500);
+  const open=()=>p.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+  const independent=()=>p.waitForResponse(r=>new URL(r.url()).pathname===base&&r.request().method()==='GET');
+  const writes=[];p.on('request',r=>{if(r.url().includes(base)&&r.method()==='POST')writes.push(new URL(r.url()).pathname);});
+  await p.goto(tls.origin+app.workspacePath);const [first]=await Promise.all([independent(),open()]);const available=await first.json();assert.deepEqual(available.connections.map(c=>c.connectionId),[id]);assert.equal(available.selectedConnectionId,null);
+  await p.locator('#pan565-connection-choice').selectOption(id);assert.deepEqual(writes,[]);
+  const [persisted]=await Promise.all([independent(),p.getByRole('button',{name:'Genau diese Referenz setzen',exact:true}).click()]);assert.equal((await persisted.json()).revision,1);
+  await p.reload();const [fresh]=await Promise.all([independent(),open()]);const saved=await fresh.json();assert.equal(fresh.status(),200);assert.equal(saved.binding.subjectId,subjectId);assert.equal(saved.selectedConnectionId,id);assert.equal(saved.persisted,true);assert.equal(saved.revision,1);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.inferenceOffer,null);assert.equal(saved.readyForInference,false);assert.ok(Object.values(saved.checks).every(c=>c.state==='NOT_RUN'));await p.locator('#pan565-confirmed-reference').filter({hasText:id}).waitFor();assert.equal(await p.locator('#pan565-probe-REACHABILITY').isDisabled(),true);assert.deepEqual(writes,[base+'/select']);
+  await p.locator('#pan565-confirmed-reference').scrollIntoViewIfNeeded();await p.screenshot({path:join(process.env.PAN562_BROWSER_EVIDENCE,'565-reference-only.png')});
+  const select={schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:id};
+  const call=(issued,path,body)=>request527(tls,path,{cookie:issued.cookieHeader,origin:tls.origin,'x-pan565-session':'session:'+createHash('sha256').update(issued.cookieHeader).digest('hex')},body?'POST':'GET',body);
+  const other=issue(app.sessions,'synthetic:other');const visible=JSON.parse((await call(other,base)).body);assert.deepEqual(visible.connections,[]);assert.equal(visible.selectedConnectionId,null);assert.equal((await call(other,base+'/select',select)).status,409);assert.equal((await call(other,base+'/select',{...select,subjectId,tenantId})).status,400);assert.equal(JSON.parse((await call(other,base)).body).revision,0);
+  const foreign=issue(tls.gateway.sessionAdapter('tenant-b'),subjectId);for(const [path,body] of [[base,undefined],[base+'/select',select]]){const r=await call(foreign,path,body);assert.ok([401,403].includes(r.status));assert.ok(!r.body.includes(id));}
+  const denied=await call(b.who,base+'/probe',{schemaVersion:'pansphaira.workspace-model-connection/probe/v1',expectedRevision:1,identityDigest:saved.identityDigest,phase:'REACHABILITY'});assert.equal(denied.status,400);assert.equal(JSON.parse((await call(b.who,base)).body).revision,1);
+ } finally {await b?.context.close();await app?.close();await tls.close();}
 });

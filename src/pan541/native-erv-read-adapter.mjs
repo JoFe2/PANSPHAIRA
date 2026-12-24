@@ -23,13 +23,28 @@ function exact(value, keys, reason) {
 // Owner-local composition on the existing P02 leading SQLite target. No new
 // store, browser writer, rematcher, booking/payment grant or external provider.
 export function createNativeErvReadAdapterV1(options) {
+  return nativeReader(options, false);
+}
+
+// Only the regular demo launcher uses this narrower, read-only path. Reuse
+// the existing synthetic scope and binding check; no new source or grant.
+export function createLocalDemoInvoiceReaderV1(options, expectedDigest) {
+  const reader = nativeReader(options, true);
+  if (ks321SyntheticBinding(reader) !== expectedDigest) throw new Error("BROWSER_BOOTSTRAP_ERV_OWNER_DENIED");
+  return reader;
+}
+
+function nativeReader(options, localOwnerOnly) {
   exact(options, ["tenantId", "root"], "ERV_NATIVE_OWNER_BINDING_DENIED");
   if (typeof options.tenantId !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(options.tenantId) || typeof options.root !== "string") throw new Error("ERV_NATIVE_OWNER_BINDING_DENIED");
   const { tenantId, root } = options;
   const initial = readPan516Procurement({ root });
   const initialBinding = JSON.stringify(initial.binding);
   const reader = Object.freeze({
-    read(request) {
+    read(request, principal) {
+      if (localOwnerOnly && (principal?.subjectId !== "owner:local-demo" || principal.role !== "reviewer" || principal.tenantId !== tenantId)) {
+        throw new Error("HOSTED_ROLE_DENIED");
+      }
       exact(request, ["tenantId", "objectId", "expectedRevision"], "ERV_READ_REQUEST_DENIED");
       if (request.tenantId !== tenantId) throw new Error("ERV_TENANT_BINDING_DENIED");
       if (!invoiceIds.has(request.objectId)) throw new Error("ERV_OBJECT_BINDING_DENIED");
@@ -73,14 +88,14 @@ export function createNativeErvReadAdapterV1(options) {
         executionAuthorityGranted: false, bookingAuthorityGranted: false, paymentOrderAuthorized: false,
       });
     },
-    search(request) {
+    search(request, principal) {
       exact(request, ["tenantId", "query"], "ERV_SEARCH_REQUEST_DENIED");
       if (request.tenantId !== tenantId) throw new Error("ERV_TENANT_BINDING_DENIED");
       if (typeof request.query !== "string" || !/^[A-Z0-9][A-Z0-9-]{0,63}$/.test(request.query)) throw new Error("ERV_SEARCH_QUERY_DENIED");
       // Enumerate only the existing code-owned authorized native invoice IDs,
       // on the SAME reader/leading state. Search introduces no SQL/filter/URL,
       // source-right, supplier metadata, second database or fabricated result.
-      const invoices = [...invoiceIds].map(objectId => reader.read({ tenantId, objectId, expectedRevision: null }));
+      const invoices = [...invoiceIds].map(objectId => reader.read({ tenantId, objectId, expectedRevision: null }, principal));
       if (new Set(invoices.map(value => value.revision)).size !== 1) throw new Error("ERV_OBJECT_REVISION_STALE");
       return Object.freeze(invoices.filter(value => value.invoiceId.includes(request.query)));
     },

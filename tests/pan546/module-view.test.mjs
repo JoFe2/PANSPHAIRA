@@ -15,6 +15,15 @@ test('DUI-03 module view is data-free and closed: duplicate IDs, code HTML URL i
 test('DUI-01 protected invariant cannot be hidden, rebound or removed through view delta; legacy profile bytes are separate',()=>{
  implementation();const initial=v.defaultWorkspaceModuleViewV1();const legacy={schemaVersion:'pansphaira.browser-profile/v1',items:[{id:'pan.workspace.boundary',version:'1.0.0',visible:false,size:'compact'}]};const bytes=JSON.stringify(legacy);assert.throws(()=>v.reduceWorkspaceModuleViewV1(initial,command([{kind:'SHOW',instanceId:'invoice-value',visible:false}]),fields),/VIEW_MANDATORY_DENIED/);assert.throws(()=>v.reduceWorkspaceModuleViewV1(initial,command([{kind:'BIND',instanceId:'native-review',binding:{fieldIds:['erv.invoice.liabilityStatus'],unit:'LIABILITY_STATE'}}]),fields),/VIEW_BINDING_DENIED/);assert.equal(JSON.stringify(legacy),bytes);assert.throws(()=>v.validateWorkspaceModuleViewV1({...initial,instances:initial.instances.filter(x=>x.instanceId!=='native-review')},fields),/VIEW_MANDATORY_DENIED/);
 });
+test('595 invoice-only catalog cannot substitute or disable the mandatory Human view, or bind its fields',()=>{
+ const invoice=v.invoiceOnlyViewFieldsV1,view=v.defaultWorkspaceModuleViewV1(invoice);
+ assert.deepEqual(v.validateWorkspaceModuleViewV1(view,invoice).instances.map(i=>i.instanceId),['invoice-value','invoice-table']);
+ assert.throws(()=>v.validateWorkspaceModuleViewV1(view,fields),/VIEW_/);
+ assert.throws(()=>v.validateWorkspaceModuleViewV1(v.defaultWorkspaceModuleViewV1(),invoice),/VIEW_/);
+ assert.throws(()=>v.reduceWorkspaceModuleViewV1(view,command([{kind:'RESIZE',instanceId:'native-review',size:'compact'}]),invoice),/VIEW_INSTANCE_DENIED/);
+ for(const field of ['erv.human.reviewState','erv.invoice.orderReference'])assert.throws(()=>v.reduceWorkspaceModuleViewV1(view,command([{kind:'BIND',instanceId:'invoice-table',binding:{fieldIds:[field],unit:'PER_FIELD'}}]),invoice),/VIEW_BINDING_DENIED/);
+ assert.throws(()=>v.reduceWorkspaceModuleViewV1(view,command([{kind:'SHOW',instanceId:'invoice-value',visible:false}]),invoice),/VIEW_MANDATORY_DENIED/);
+});
 test('DUI-03 arrays/accessors and operation bounds reject before caller code can execute or produce partial reduced effects',()=>{
  implementation();const initial=v.defaultWorkspaceModuleViewV1();let getter=0;const bad={kind:'MOVE',instanceId:'native-review',get position(){getter++;return 0;}};assert.throws(()=>v.reduceWorkspaceModuleViewV1(initial,command([bad]),fields),/VIEW_/);assert.equal(getter,0);assert.throws(()=>v.reduceWorkspaceModuleViewV1(initial,command(Array.from({length:17},()=>({kind:'MOVE',instanceId:'native-review',position:0}))),fields),/VIEW_/);assert.throws(()=>v.reduceWorkspaceModuleViewV1(initial,command([{kind:'MOVE',instanceId:'native-review',position:99}]),fields),/VIEW_/);assert.equal(initial.instances[0].instanceId,'invoice-value');
 });

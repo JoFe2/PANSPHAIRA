@@ -2,8 +2,8 @@ import {createHash,randomBytes} from 'node:crypto';
 import {isProtectedSessionAdapterV1} from '../pan527/origin-session-adapter.mjs';
 import {isNativeWorkspaceModuleViewContextSelectionV1} from '../pan548/native-context-selection.mjs';
 import {isWorkspaceModuleViewStoreV1} from '../pan543/profile-store.mjs';
-import {isNativeWorkspaceDataCatalogV1,nativeWorkspaceViewFieldsV1} from './native-data-catalog.mjs';
-import {reduceWorkspaceModuleViewV1,validateWorkspaceModuleViewV1} from '../../dist/packages/contracts/src/workspace-module-view-v1.js';
+import {isNativeWorkspaceDataCatalogV1,nativeViewCatalogFieldsV1} from './native-data-catalog.mjs';
+import {invoiceOnlyViewFieldsV1,reduceWorkspaceModuleViewV1,validateWorkspaceModuleViewV1} from '../../dist/packages/contracts/src/workspace-module-view-v1.js';
 const owned=new WeakMap(),hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function exact(value,keys,code){if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)throw new Error(code);const ds=Object.getOwnPropertyDescriptors(value);if(Reflect.ownKeys(ds).length!==keys.length||keys.some(k=>!Object.hasOwn(ds,k))||Object.values(ds).some(d=>!d.enumerable||!('value'in d)))throw new Error(code);}
 function frozen(value){if(value&&typeof value==='object'){for(const v of Object.values(value))frozen(v);Object.freeze(value);}return value;}
@@ -13,6 +13,7 @@ export function createNativeWorkspaceViewOwnerV1(options){
  exact(options,['sessions','contextSelection','dataCatalog','store'],'VIEW_NATIVE_OWNER_DENIED');
  const {sessions,contextSelection,dataCatalog,store}=options;
  if(!isProtectedSessionAdapterV1(sessions,sessions?.binding?.tenantId)||!isNativeWorkspaceModuleViewContextSelectionV1(contextSelection,sessions.binding,store)||!isNativeWorkspaceDataCatalogV1(dataCatalog,sessions.binding,contextSelection)||!isWorkspaceModuleViewStoreV1(store))throw new Error('VIEW_NATIVE_OWNER_DENIED');
+ const fields=nativeViewCatalogFieldsV1(dataCatalog);
  const candidates=new Map();let closed=false;
  function leading(headers,verification,mutation=false){
   if(closed)throw new Error('VIEW_NATIVE_CLOSED');
@@ -27,12 +28,16 @@ export function createNativeWorkspaceViewOwnerV1(options){
   return {principal,context,catalog};
  }
  function scopedRead(headers,verification){const a=leading(headers,verification),current=store.read(a.principal);contextSelection.verify(headers,verification);return {catalog:a.catalog,view:frozen({...current,moduleId:a.context.moduleId,viewId:a.context.viewId,binding:a.context.binding,contextHandle:a.context.contextHandle,independentNativeRead:true})};}
- function issue(headers,command,undo){
+ function project(headers,command,undo){
   exact(command,['schemaVersion','context',undo?'targetRevision':'delta'],'VIEW_PREVIEW_COMMAND_DENIED');
   if(command.schemaVersion!==(undo?'pansphaira.workspace-module-view/undo-preview/v1':'pansphaira.workspace-module-view/preview/v1'))throw new Error('VIEW_PREVIEW_COMMAND_DENIED');
   const a=leading(headers,command.context),before=store.read(a.principal);
-  const after=undo?validateWorkspaceModuleViewV1(store.historical(a.principal,command.targetRevision).view,nativeWorkspaceViewFieldsV1):reduceWorkspaceModuleViewV1(before.view,command.delta,nativeWorkspaceViewFieldsV1);
+  const after=undo?validateWorkspaceModuleViewV1(store.historical(a.principal,command.targetRevision).view,fields):reduceWorkspaceModuleViewV1(before.view,command.delta,fields);
   contextSelection.verify(headers,command.context);
+  return {a,before,after};
+ }
+ function issue(headers,command,undo){
+  const {a,before,after}=project(headers,command,undo);
   const at=Date.now();for(const[id,c]of candidates)if(c.expiresAtMs<=at)candidates.delete(id);
   // Replacing the same tab's preview never writes a view or native fact.
   for(const[id,c]of candidates)if(c.core.binding.sessionId===a.context.binding.sessionId&&c.core.binding.tabId===a.context.binding.tabId)candidates.delete(id);
@@ -83,15 +88,22 @@ export function createNativeWorkspaceViewOwnerV1(options){
  const contextProof=Object.freeze({verifyPreview(headers,argumentsBytes,preview){
   if(closed)throw Error('VIEW_OWNER_CLOSED');const command=JSON.parse(argumentsBytes);exact(command,['schemaVersion','context','delta'],'VIEW_CONTEXT_ARGUMENT_BYTES_DENIED');
   const a=leading(headers,command.context),issued=candidates.get(preview?.candidateHandle);if(!issued||issued.expiresAtMs<=Date.now())throw Error('VIEW_CONTEXT_CANDIDATE_DENIED');
-  const before=store.read(a.principal),after=reduceWorkspaceModuleViewV1(before.view,command.delta,nativeWorkspaceViewFieldsV1);
+  const before=store.read(a.principal),after=reduceWorkspaceModuleViewV1(before.view,command.delta,fields);
   if(issued.core.contextHandle!==a.context.contextHandle||JSON.stringify(issued.core.binding)!==JSON.stringify(a.context.binding)||issued.core.expectedRevision!==before.revision||issued.core.beforeDigest!==before.viewDigest||issued.core.afterDigest!==hash(after)||issued.candidateDigest!==preview.candidateDigest||hash(issued.core.afterView)!==preview.afterDigest)throw Error('VIEW_CONTEXT_TARGET_BYTES_DENIED');
   return frozen({issuer:'PAN546_NATIVE_CANDIDATE_OWNER',scope:issued.core.binding,sourceDigest:issued.core.sourceDigest,resultRevision:before.revision,beforeDigest:before.viewDigest,afterDigest:issued.core.afterDigest,candidateDigest:issued.candidateDigest,validationEffect:true,clientReportedDomCommit:false,personalViewPersistenceProduced:false,businessEffectProduced:false});
- }});owned.set(owner,{binding:sessions.binding,contextSelection,contextProof,dataCatalog,scopedRead});return owner;
+ }});owned.set(owner,{binding:sessions.binding,contextSelection,contextProof,dataCatalog,scopedRead,project});return owner;
+}
+// Passive proposals use the same scoped reducer, but must not issue or replace a tab's confirmation handle.
+export function nativeWorkspaceViewProposalV1(owner,dataCatalog,headers,command){
+ const entry=owned.get(owner);if(!entry||entry.dataCatalog!==dataCatalog)throw Error('VIEW_CATALOG_OWNER_DENIED');
+ const {before,after}=entry.project(headers,command,false);
+ return frozen({beforeView:before.view,afterView:after,beforeDigest:before.viewDigest,afterDigest:hash(after),expectedRevision:before.revision});
 }
 // Compose a fresh internal read; never accept caller-supplied catalog facts or cache a prior grant.
 export function nativeWorkspaceViewCatalogReadV1(owner,dataCatalog,headers,verification){
  const entry=owned.get(owner);if(!entry||entry.dataCatalog!==dataCatalog)throw Error('VIEW_CATALOG_OWNER_DENIED');
  return entry.scopedRead(headers,verification);
 }
+export const isInvoiceOnlyViewOwnerV1=owner=>nativeViewCatalogFieldsV1(owned.get(owner)?.dataCatalog)===invoiceOnlyViewFieldsV1;
 export const isNativeWorkspaceViewOwnerV1=(owner,binding,contextSelection)=>owned.has(owner)&&JSON.stringify(owned.get(owner).binding)===JSON.stringify(binding)&&(contextSelection===undefined||owned.get(owner).contextSelection===contextSelection);
 export function nativeWorkspaceViewContextProofConnectionV1(owner,binding,contextSelection){if(!isNativeWorkspaceViewOwnerV1(owner,binding,contextSelection))throw Error('VIEW_CONTEXT_OWNER_DENIED');return owned.get(owner).contextProof;}

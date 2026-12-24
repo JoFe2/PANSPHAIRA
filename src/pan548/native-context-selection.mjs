@@ -75,7 +75,7 @@ export function createNativeWorkspaceContextSelectionV1(options){
    if(target.primaryObjectId!==null)throw new Error('CONTEXT_NATIVE_OBJECT_DENIED');
    selections=[{elementId:'pan.setup.progress',rowId:null,label:'Abgeschlossene Einrichtungsstufen'},{elementId:'pan.setup.health',rowId:null,label:'Aktueller Health-Zustand'},...setup.stages.map(s=>({elementId:'pan.setup.stage',rowId:s.stageId,label:'Einrichtungsstufe: '+s.label}))];
   }else if(target.primaryObjectId!==null){
-   const invoice=nativeReader.read({tenantId:a.principal.tenantId,objectId:target.primaryObjectId,expectedRevision:null});
+   const invoice=nativeReader.read({tenantId:a.principal.tenantId,objectId:target.primaryObjectId,expectedRevision:null},a.principal);
    primaryObject={objectId:invoice.invoiceId,revision:invoice.revision};
    selections=[{elementId:'pan.erv.amount',rowId:null,label:'Rechnungsbetrag in EUR'},{elementId:'pan.erv.status',rowId:null,label:'Aktueller fachlicher Rechnungsstatus'},{elementId:'pan.erv.summary',rowId:invoice.invoiceId,label:'Zusammenfassung der Rechnung '+invoice.invoiceId}];
    // Membership comes from the SAME authenticated, validated native personal

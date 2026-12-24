@@ -13,6 +13,7 @@ function options(f){return {sessions:f.sessions,identity:f.tls.tenants[0].identi
 test('DUI-03 native context association rejects callback/store facades and a different genuine database but accepts independent connections to same file and scope',async()=>{
  const f=await nativeViewFixture546(),foreignRoot=join(f.tls.root,'pan546-actual-other-personal-database');let store,context,data;
  try{
+  assert.throws(()=>createNativeWorkspaceDataCatalogV1({sessions:f.sessions,contextSelection:f.context,nativeReader:f.reader,invoiceOnly:true}),/DATA_CATALOG_OWNER_DENIED/);
   assert.equal(sameWorkspaceModuleViewStoreV1(f.store,f.otherStore),true);assert.equal(sameWorkspaceModuleViewStoreV1(f.store,{...f.store}),false);
   assert.throws(()=>createNativeWorkspaceContextSelectionV1({...options(f),moduleViewStore:{...f.store}}),/CONTEXT_NATIVE_OWNER_DENIED/);
   assert.throws(()=>createNativeWorkspaceContextSelectionV1({...options(f),readModuleViewRevision:()=>0}),/CONTEXT_NATIVE_OWNER_DENIED/);

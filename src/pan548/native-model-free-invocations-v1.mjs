@@ -4,12 +4,14 @@ import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {canonicalJson} from '../../dist/packages/contracts/src/canonical-json.js';
 import {isNativeWorkspaceContextSelectionV1} from './native-context-selection.mjs';
 import {nativeWorkspaceUiTaskOwnerConnectionV2,createNativeWorkspaceUiTaskReadbackV2,uiTaskClosedV2,uiTaskDigestV2} from './native-ui-task-projection-v2.mjs';
-import {isNativeWorkspaceViewOwnerV1,nativeWorkspaceViewContextProofConnectionV1} from '../pan546/native-view-owner.mjs';
+import {isInvoiceOnlyViewOwnerV1,isNativeWorkspaceViewOwnerV1,nativeWorkspaceViewContextProofConnectionV1} from '../pan546/native-view-owner.mjs';
 import {nativeWorkspaceSurfaceInvocationConnectionV1} from '../pan597/native-surfaces-v2.mjs';
 import {modelFreeUiBudgetBindingV1,modelFreeUiBudgetOperationV1,modelFreeUiTaskReservationV1,readModelFreeUiTaskBudgetV1} from './native-ui-task-budget-v1.mjs';
 import {nativeUiContextTaskCoreV1} from './native-context-journal-v1.mjs';
 import {parseModelFreeFinalTextV1} from './model-free-final-text-v1.mjs';
 import {executeNativeWorkspaceInvocationV1} from './native-invocation-executor-v1.mjs';
+import {createRouterArgsSpecialistV1} from './router-args-specialist-v1.mjs';
+const routerArgsSpecialistV1=createRouterArgsSpecialistV1();
 const owned=new WeakMap();
 const constraints=Object.freeze({localOnly:true,noSend:true,personalSave:false,sharedPublish:false});
 const capabilities=Object.freeze(['pan.workspace.view.preview/v1','pan.workspace.document.display/v2']);
@@ -138,6 +140,8 @@ export function createNativeWorkspaceInvocationsV1(options){
    if(verification&&Object.values(verification).some(v=>typeof v!=='string'))throw Error('INVOCATION_CONTEXT_INPUT_DENIED');
    const request=copy({...raw,input,context:verification}),a=leading(headers);
    if(parsed.outcome!=='RESOLVE')return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:parsed.outcome,reason:parsed.reason,set:null,...noEffects});
+   // In the regular launcher only PAN597's separate confirmation sends a document.
+   if(isInvoiceOnlyViewOwnerV1(viewOwner)&&parsed.intent==='DISPLAY_SELECTED_DOCUMENT')return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:'NONE',reason:'SEPARATE_SURFACE_CONFIRMATION_REQUIRED',set:null,...noEffects});
    if(request.context===null)return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome:'CLARIFY',reason:'NATIVE_CONTEXT_REQUIRED',set:null,...noEffects});
    const context=contextSelection.verify(headers,request.context),snapshot=surface.snapshot(headers),expiresAtMs=Math.min(context.lease.expiresAtMs,snapshot.binding.expiresAtMs,Date.now()+60000),invocationId='invocation:'+randomBytes(16).toString('hex'),setId='set:'+randomBytes(16).toString('hex');
    const candidates=[],scope=freeze({binding:copy(snapshot.binding),source:copy(snapshot.source),contextHandle:context.contextHandle});
@@ -152,6 +156,7 @@ export function createNativeWorkspaceInvocationsV1(options){
      const target=peer.surface,deadline=Math.min(expiresAtMs,peer.binding.expiresAtMs),source=snapshot.source;
      const args={schemaVersion:'pansphaira.workspace-surface/display-command/v2',commandId:'display:'+invocationId.slice('invocation:'.length),sourceSurfaceId:source.surfaceId,sourceConnectionEpoch:source.connectionEpoch,sourceContextEpoch:source.contextEpoch,sourceRevisionDigest:source.revisionDigest,targetSurfaceId:target.surfaceId,targetConnectionEpoch:target.connectionEpoch,targetContextEpoch:target.contextEpoch,targetRevisionDigest:target.revisionDigest,targetLocalGeneration:target.localGeneration,routeId:doc.routeId,objectId:doc.objectId,expectedRevision:doc.dataRevision,expiresAtMs:deadline};
      surface.validateDisplay(headers,args);
+     surface.gateDisplayCandidate(headers,canonicalJson(args));
      candidates.push(candidate({invocationId,capability:capabilities[1],objectRef:{objectId:context.primaryObject.objectId},documentRef:doc,targetRef:{kind:'REGISTERED_BROWSER_SURFACE',surfaceId:target.surfaceId,peer:copy(peer)},revisions:{native:context.revisions,documentRevision:doc.dataRevision,target:peer.binding.revisions},scope,expiresAtMs:deadline},args));
     }
    }
@@ -163,6 +168,21 @@ export function createNativeWorkspaceInvocationsV1(options){
    if(sets.size>=128)throw Error('INVOCATION_SET_CAPACITY_DENIED');
    const setDigest=uiTaskDigestV2(core);sets.set(setId,{core,setDigest,privacyEpoch:t.contextJournal.scope(a).privacy_epoch,request,principalDigest:a.digest,context:copy(context),binding:copy(snapshot.binding),source:copy(snapshot.source)});
    return freeze({schemaVersion:'pansphaira.workspace-invocation/resolution/v1',outcome,reason:selected.length===1?'ONE_COMPLETE_SELECTED_CANDIDATE':missing?'SELECTION_REQUIRED':outcome==='NONE'?'NO_ELIGIBLE_EFFECT':'SELECTION_NOT_UNAMBIGUOUS',set:{...core,setDigest},...noEffects});
+  },
+  // PAN #611: free-value gate in front of the existing owners. The lease /
+  // revision envelope is taken ONLY from a freshly verified context
+  // selection; this owner has no admitted generative adapter, so the
+  // specialist stays disabled here (adapter:null, resolver never binds) and
+  // only known complete candidates can yield a preview, otherwise
+  // CLARIFY/MAIN. Never grants send/draft/builder authority.
+  routerArgumentPreview(headers,value){
+   const c=uiTaskClosedV2(value,['schemaVersion','context','field','knownCompleteCandidates','measuredNeed','specialistEnabled','maxAdapterCalls','maxEffortUnits','usedEffortUnits'],'ROUTER_ARGUMENT_PREVIEW_DENIED');
+   if(c.schemaVersion!=='pansphaira.workspace-invocation/router-argument-preview/v1'||typeof c.specialistEnabled!=='boolean'||!Number.isSafeInteger(c.maxAdapterCalls)||!Number.isSafeInteger(c.maxEffortUnits)||!Number.isSafeInteger(c.usedEffortUnits))throw Error('ROUTER_ARGUMENT_PREVIEW_DENIED');
+   leading(headers);
+   const verified=contextSelection.verify(headers,c.context);
+   const sourceRevision=Number.isSafeInteger(verified.primaryObject?.revision)?verified.primaryObject.revision:Number.isSafeInteger(verified.revisions?.domainRevision)?verified.revisions.domainRevision:verified.revisions?.hostRevision;
+   if(!Number.isSafeInteger(sourceRevision)||sourceRevision<1||!Number.isSafeInteger(verified.revisions?.hostRevision)||!Number.isSafeInteger(verified.lease?.expiresAtMs))throw Error('ROUTER_ARGUMENT_PREVIEW_DENIED');
+   return routerArgsSpecialistV1.resolve({schemaVersion:'pansphaira.router-args/request/v1',requestId:'router-args:'+randomBytes(16).toString('hex'),context:{leaseId:verified.binding.sessionId,expiresAtMs:verified.lease.expiresAtMs,contextRevision:verified.revisions.hostRevision,sourceRevision,maxAdapterCalls:c.maxAdapterCalls,maxEffortUnits:c.maxEffortUnits,usedEffortUnits:c.usedEffortUnits},field:c.field,knownCompleteCandidates:c.knownCompleteCandidates,measuredNeed:c.measuredNeed,specialistEnabled:false,adapter:null,resolver:()=>null,nowMs:Date.now()});
   },
   admit(headers,value){
    const c=uiTaskClosedV2(value,selectKeys,'INVOCATION_ADMISSION_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-invocation/admit/v1')throw Error('INVOCATION_ADMISSION_INPUT_DENIED');

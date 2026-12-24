@@ -630,3 +630,18 @@ After the published navigation-generator V115, the separately pinned PAN548 v2 m
 mechanical scan finds 1320 files and 355 import sites in 354 files. The
 ledger contains 2890 distinct paths; the legacy release manifest and historical
 base obligations remain unchanged.
+
+## PR813: checkout-only CI tooling
+
+Compared with `523e378441827e8a35f8dbde36695a9308c02b97`, the checksum
+ledger at `ca879451635f29ea9c2795ef53aaeb893f7d5c8d` adds these four paths:
+
+- `.github/ci-tools/nss/MPL-2.0`
+- `.github/ci-tools/nss/README.md`
+- `.github/ci-tools/nss/copyright`
+- `.github/ci-tools/nss/libnss3-tools_3.98-1ubuntu0.2_amd64.deb`
+
+No path was removed or duplicated: 2892 distinct entries became 2896.
+The scanner still admits the same 1321 files; `.github/` is outside its roots.
+No pinned canonical profile or historical byte obligation changed, so no
+profile-version migration is needed.

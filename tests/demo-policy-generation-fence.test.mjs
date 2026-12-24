@@ -156,6 +156,12 @@ function runtimeHarness({ fence, active, profileGeneration, label }) {
   };
 }
 
+test('a separately opened operator freezes the newly active generation, not its cached predecessor',()=>{
+ const t=tempPath('concurrent-operator');try{const options={activationPath:t.path,ownerActivationToken,now:()=>5000},primary=new PolicyGenerationFence(options);
+ activate(primary,candidate(policyBytesV1,1));const operator=new PolicyGenerationFence(options);activate(primary,candidate(policyBytesV2,2));operator.freezeDispatch('OPERATOR_ROLLBACK');
+ const after=new PolicyGenerationFence(options).record;assert.equal(after.active.generation,2);assert.equal(after.dispatch.status,'FROZEN');
+ }finally{rmSync(t.directory,{recursive:true,force:true});}
+});
 test("Owner-authorized monotonic activation persists active and explicit last-safe state", () => {
   const target = tempPath("positive");
   try {

@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+import { closeSync, fsyncSync, openSync } from 'node:fs';
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   mkdirSync,
@@ -350,16 +352,39 @@ export class PolicyGenerationFence {
     return this._record === null ? null : structuredClone(this._record);
   }
 
-  persist(record) {
+  #writerHeld = false;
+  get writerHeld() { return this.#writerHeld; }
+
+  // One persistent lock inode per activation record. SQLite releases the OS
+  // writer lock on close or process death; never unlink this database. JSON is
+  // still the authenticated authority. This is exclusion, not JSON rollback.
+  withWriter(operation) {
+    if(this.#writerHeld) return operation();
+    mkdirSync(dirname(this.activationPath),{recursive:true});
+    const db=new DatabaseSync(this.activationPath+'.writer.sqlite');
+    try {
+      db.exec('PRAGMA busy_timeout=2000; BEGIN IMMEDIATE');
+      this.#writerHeld=true;
+      try {
+        this._record=validateRecord(JSON.parse(readFileSync(this.activationPath,'utf8')),this).record;
+      } catch(e) { if(e.code!=='ENOENT'||this._record!==null) throw e; }
+      const result=operation();
+      if(result && typeof result.then==='function') throw Error('POLICY_WRITER_SYNCHRONOUS_ONLY');
+      db.exec('COMMIT');return result;
+    } finally { this.#writerHeld=false;db.close(); }
+  }
+
+  #persist(record) {
     mkdirSync(dirname(this.activationPath), { recursive: true });
     const temp = `${this.activationPath}.tmp-${process.pid}-${randomUUID()}`;
     try {
       writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, {
         encoding: "utf8",
         flag: "wx",
-        mode: 0o600,
+        mode: 0o600, flush: true,
       });
       renameSync(temp, this.activationPath);
+      const directory=openSync(dirname(this.activationPath),'r');try{fsyncSync(directory);}finally{closeSync(directory);}
     } catch (error) {
       try {
         unlinkSync(temp);
@@ -371,6 +396,9 @@ export class PolicyGenerationFence {
   }
 
   activate(candidate, authorization) {
+    return this.withWriter(()=>this.#activate(candidate,authorization));
+  }
+  #activate(candidate, authorization) {
     const validated = validatePolicyActivationCandidate(candidate, this);
     validateAuthorization(authorization, candidate, this.ownerActivationToken);
     const current = this._record;
@@ -423,7 +451,7 @@ export class PolicyGenerationFence {
     };
     const record = { ...core, recordBinding: signRecord(core, this.ownerActivationToken) };
     validateRecord(record, this);
-    this.persist(record);
+    this.#persist(record);
     this._record = record;
     return this.activePolicy();
   }
@@ -444,6 +472,9 @@ export class PolicyGenerationFence {
   }
 
   freezeDispatch(reasonCode) {
+    return this.withWriter(()=>this.#freezeDispatch(reasonCode));
+  }
+  #freezeDispatch(reasonCode) {
     if (this._record === null || !FREEZE_REASONS.has(reasonCode)) {
       throw new Error("POLICY_DISPATCH_FREEZE_INVALID_DENIED");
     }
@@ -462,7 +493,7 @@ export class PolicyGenerationFence {
     };
     const record = { ...core, recordBinding: signRecord(core, this.ownerActivationToken) };
     validateRecord(record, this);
-    this.persist(record);
+    this.#persist(record);
     this._record = record;
     return this.record;
   }

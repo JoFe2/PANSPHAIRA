@@ -5,7 +5,7 @@ import { validateWorkspaceContextTabBootstrapV1, validateWorkspaceContextSnapsho
   type WorkspaceContextSnapshotV1, type WorkspaceContextReadbackV1, type WorkspaceContextSelectionEntryV1 } from "../../contracts/src/workspace-context-selection-v1.js";
 import { text } from "./api-v1.js";
 
-export type WorkspaceModuleViewRequestV1 = "READ" | "CATALOG" | "DATA" | "PREVIEW" | "UNDO_PREVIEW" | "CONFIRM" | "CANCEL" | "HUMAN_READ" | "HUMAN_DECIDE" | "HUMAN_RECONCILE" | "AGENT_PLAN" | "AGENT_START" | "AGENT_READ" | "NAV_SEARCH" | "NAV_REQUEST" | "NAV_READ" | "NAV_ACK" | "CONFIGURATION_READ" | "CONFIGURATION_APP_READ" | "CONFIGURATION_APP_COMMAND" | "ADMIN_APPROVAL_READ" | "ADMIN_APPROVAL_COMMAND" | "ADMIN_READ" | "ADMIN_COMMAND" | "KNOWLEDGE_READ" | "KNOWLEDGE_PREFLIGHT";
+export type WorkspaceModuleViewRequestV1 = "READ" | "CATALOG" | "DATA" | "PREVIEW" | "UNDO_PREVIEW" | "CONFIRM" | "CANCEL" | "HUMAN_READ" | "HUMAN_DECIDE" | "HUMAN_RECONCILE" | "AGENT_VOICE" | "AGENT_PLAN" | "AGENT_START" | "AGENT_READ" | "NAV_SEARCH" | "NAV_REQUEST" | "NAV_READ" | "NAV_ACK" | "CONFIGURATION_READ" | "CONFIGURATION_APP_READ" | "CONFIGURATION_APP_COMMAND" | "ADMIN_APPROVAL_READ" | "ADMIN_APPROVAL_COMMAND" | "ADMIN_READ" | "ADMIN_COMMAND" | "KNOWLEDGE_READ" | "KNOWLEDGE_PREFLIGHT";
 export type WorkspaceModuleViewResponseV1 =
   { readonly outcome: "CURRENT_MODULE_VIEW_RESPONSE"; readonly value: unknown; readonly context: WorkspaceContextReadbackV1 }
   | { readonly outcome: "STALE_MODULE_VIEW_RESPONSE" | "MODULE_VIEW_DENIED" | "MODULE_VIEW_WRITE_OUTCOME_UNKNOWN"; readonly error: string };
@@ -33,6 +33,10 @@ export function createWorkspaceContextSelectionV1(options: {
   const heading = text("h2", "Aktueller nativer Seitenkontext"), scope = text("p", ""), status = text("p", "");
   heading.id = "shell.context-selection.heading"; status.setAttribute("role", browserWorkspaceStringValuesV1[22] as string);
   function open() { if (closed || options.signal.aborted) throw new Error(browserWorkspaceStringValuesV1[65]); }
+  function sameSession() {
+    const binding = options.context();
+    return binding.sessionId === initial.sessionId && binding.tenantId === initial.tenantId;
+  }
   function localLive(c: WorkspaceContextReadbackV1, capturedEpoch: number) {
     const session = options.context();
     return !closed && !options.signal.aborted && epoch === capturedEpoch && current?.context.contextHandle === c.contextHandle
@@ -87,6 +91,7 @@ export function createWorkspaceContextSelectionV1(options: {
     }
     await bootstrap.promise;
   }
+  let pendingStart: WorkspaceContextSnapshotV1 | null = null;
   function serialized<T>(operation: () => Promise<T>): Promise<T> {
     const result = queue.then(operation); queue = result.catch(() => {}); return result;
   }
@@ -159,17 +164,31 @@ export function createWorkspaceContextSelectionV1(options: {
       open();await boot(options.signal);open();if(!proof||!tabId||!current||!['snapshot','delta'].includes(operation))throw Error('EVENT_UI_NATIVE_CONTEXT_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('EVENT_UI_SCOPE_REVOKED');
       const response=await fetch(base+'/workspace/readonly-events/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{...jsonTabHeaders()},body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error(response.status===401||response.status===403?'EVENT_UI_SCOPE_REVOKED':response.status===409?'EVENT_UI_RESYNC_REQUIRED':'EVENT_UI_SOURCE_DISCONNECTED');return response.json();
     },
-    async contextProjectionTransportV1(operation:string,payload:unknown):Promise<unknown>{
-      if(!['snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('CONTEXT_PROJECTION_BROWSER_SCOPE_DENIED');
-      const send=async(op:string,value:unknown)=>{const headers:Record<string,string>={...jsonTabHeaders(),...(contextProjectionCsrf?{'x-pan527-csrf':contextProjectionCsrf}:{})};const body=op==='request'?(typeof value==='string'?value:(()=>{throw Error('CONTEXT_PROJECTION_RAW_REQUEST_BYTES_REQUIRED');})()):JSON.stringify(value);const response=await fetch(base+'/workspace/context-projection/'+op,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body,signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('CONTEXT_PROJECTION_SERVER_DENIED_'+response.status);const result=await response.json() as Record<string,unknown>;if(op==='snapshot'&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;return result;};
-      if(!['snapshot','proof','audit','read'].includes(operation)&&!contextProjectionCsrf){await send('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'});if(!contextProjectionCsrf)throw Error('CONTEXT_PROJECTION_REVIEWER_CSRF_REQUIRED');}return send(operation,payload);
+    async contextProjectionTransportV1(operation:string,payload:unknown,active:()=>boolean,sessionRead?:unknown):Promise<unknown>{
+      if(!['ks-invitation','ks-confirm','snapshot','prepare','rules','request','result','reconcile','proof','audit','correction','revoke','session','read'].includes(operation))throw Error('CONTEXT_PROJECTION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');
+      // A cold operation may need a snapshot first. Check the original action
+      // both before each dispatch and before adopting any returned token.
+      const requireActive=()=>{open();if(!active()||!sameSession())throw Error('CONTEXT_PROJECTION_BROWSER_SCOPE_DENIED');};
+      const send=async(op:string,value:unknown)=>{
+        requireActive();
+        const headers:Record<string,string>={...jsonTabHeaders(),...(contextProjectionCsrf?{'x-pan527-csrf':contextProjectionCsrf}:{})};const body=op==='request'?(typeof value==='string'?value:(()=>{throw Error('CONTEXT_PROJECTION_RAW_REQUEST_BYTES_REQUIRED');})()):JSON.stringify(value);const response=await fetch(base+'/workspace/context-projection/'+op,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body,signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('CONTEXT_PROJECTION_SERVER_DENIED_'+response.status);const result=await response.json() as Record<string,unknown>;
+        requireActive();
+        if((op==='snapshot'||operation==='session'&&op==='read')&&typeof result.mutationCsrf==='string'&&/^[a-f0-9]{64}$/.test(result.mutationCsrf))contextProjectionCsrf=result.mutationCsrf;
+        return result;
+      };
+      if(!['snapshot','proof','audit','read'].includes(operation)&&!contextProjectionCsrf){
+        if(operation==='session')await send('read',sessionRead);
+        else await send('snapshot',{schemaVersion:'pansphaira.workspace-context-projection/snapshot-request/v1',audience:'MAIN_CONTRACT'});
+        if(!contextProjectionCsrf)throw Error('CONTEXT_PROJECTION_REVIEWER_CSRF_REQUIRED');
+      }
+      return send(operation,payload);
     },
     async surfaceTransportV2(operation:string,payload:unknown,capability?:Readonly<{surfaceId:string;surfaceProof:string}>):Promise<unknown>{
-      if(!['register','list','catalog','state','accept','events','load','before-dom','ack','read','revoke','browser-pair-v1','labels-v1','display-session-v1'].includes(operation))throw Error('SURFACE_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('SURFACE_BROWSER_SCOPE_DENIED');
+      if(!['register','list','catalog','state','accept','events','load','before-dom','ack','read','revoke','browser-pair-v1','labels-v1','display-session-v1'].includes(operation))throw Error('SURFACE_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');if(!sameSession())throw Error('SURFACE_BROWSER_SCOPE_DENIED');
       const headers:Record<string,string>={...jsonTabHeaders(),...(capability?{'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof}:{})};const response=await fetch(base+'/workspace/surfaces/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200){const denial=await response.json().catch(()=>null) as {error?:unknown}|null;if(denial&&typeof denial.error==='string'&&/^(?:SURFACE|DISPLAY)_[A-Z0-9_]{1,80}$/.test(denial.error)&&response.status>=400&&response.status<500)throw Object.assign(Error(denial.error),{nativeSurfaceDenied:true,nativeStatus:response.status,nativeCode:denial.error});throw Error('SURFACE_SERVER_DENIED_'+response.status);}return response.json();
     },
     async invocationTransportV1(operation:string,payload:unknown,capability:Readonly<{surfaceId:string;surfaceProof:string}>):Promise<unknown>{
-      if(!['resolve','admit','execute','read'].includes(operation))throw Error('INVOCATION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');const binding=options.context();if(binding.sessionId!==initial.sessionId||binding.tenantId!==initial.tenantId)throw Error('INVOCATION_BROWSER_SCOPE_DENIED');
+      if(!['resolve','admit','execute','read'].includes(operation))throw Error('INVOCATION_OPERATION_DENIED');open();await boot(options.signal);open();if(!proof||!tabId)throw Error('CURRENT_NATIVE_TAB_REQUIRED');if(!sameSession())throw Error('INVOCATION_BROWSER_SCOPE_DENIED');
       const headers:Record<string,string>={...jsonTabHeaders(),'x-pan597-surface':capability.surfaceId,'x-pan597-proof':capability.surfaceProof};const response=await fetch(base+'/workspace/invocations/'+operation,{method:'POST',headers,credentials:'same-origin',cache:'no-store',body:JSON.stringify(payload),signal:AbortSignal.any([options.signal,AbortSignal.timeout(5000)])});open();if(response.status!==200)throw Error('INVOCATION_SERVER_DENIED_'+response.status);return response.json();
     },
     adoptSurfaceContextV2(routeId:string,objectId:string){epoch++;invalidate();pending('Versionierter Surfacekontext: '+routeId+' · '+objectId+'. V1-Aufträge sind verworfen; keine Ausführungsfreigabe.',true);surfaceModeV2=true;root.dataset.state='CURRENT_SURFACE_CONTEXT_V2';root.dataset.module=routeId;root.dataset.selection=objectId;},
@@ -190,12 +209,12 @@ export function createWorkspaceContextSelectionV1(options: {
     },
     // Trusted shell composition only: callers never receive the session/tab
     // proof, choose a free URL, replace context or create mutation authority.
-    async moduleViewRequest(operation: WorkspaceModuleViewRequestV1, payload?: Readonly<Record<string, unknown>>, csrfProof?: string, requestTransportMs?: number): Promise<WorkspaceModuleViewResponseV1> {
-      const suffixes: Readonly<Record<WorkspaceModuleViewRequestV1, string>> = { READ: "", CATALOG: "/catalog", DATA: "/data", PREVIEW: "/preview", UNDO_PREVIEW: "/undo-preview", CONFIRM: "/confirm", CANCEL: "/cancel", HUMAN_READ: "/read", HUMAN_DECIDE: "/decide", HUMAN_RECONCILE: browserWorkspaceStringValuesV1[122] as string, AGENT_PLAN: "/plan", AGENT_START: "/start", AGENT_READ: "/read", NAV_SEARCH: "/search", NAV_REQUEST: "/request", NAV_READ: "/read", NAV_ACK: "/ack", CONFIGURATION_READ:"", CONFIGURATION_APP_READ:"", CONFIGURATION_APP_COMMAND:"", ADMIN_APPROVAL_READ:"/approval", ADMIN_APPROVAL_COMMAND:"/approval", ADMIN_READ:"/read", ADMIN_COMMAND:"/read", KNOWLEDGE_READ:"/read", KNOWLEDGE_PREFLIGHT:"/read" };
+    async moduleViewRequest(operation: WorkspaceModuleViewRequestV1, payload?: Readonly<Record<string, unknown>>, csrfProof?: string, requestTransportMs?: number, stillAdmitted?:()=>boolean): Promise<WorkspaceModuleViewResponseV1> {
+      const suffixes: Readonly<Record<WorkspaceModuleViewRequestV1, string>> = { READ: "", CATALOG: "/catalog", DATA: "/data", PREVIEW: "/preview", UNDO_PREVIEW: "/undo-preview", CONFIRM: "/confirm", CANCEL: "/cancel", HUMAN_READ: "/read", HUMAN_DECIDE: "/decide", HUMAN_RECONCILE: browserWorkspaceStringValuesV1[122] as string, AGENT_VOICE: "/voice", AGENT_PLAN: "/plan", AGENT_START: "/start", AGENT_READ: "/read", NAV_SEARCH: "/search", NAV_REQUEST: "/request", NAV_READ: "/read", NAV_ACK: "/ack", CONFIGURATION_READ:"", CONFIGURATION_APP_READ:"", CONFIGURATION_APP_COMMAND:"", ADMIN_APPROVAL_READ:"/approval", ADMIN_APPROVAL_COMMAND:"/approval", ADMIN_READ:"/read", ADMIN_COMMAND:"/read", KNOWLEDGE_READ:"/read", KNOWLEDGE_PREFLIGHT:"/read" };
       if (!Object.hasOwn(suffixes, operation) || !current || !proof || !tabId || closed) return { outcome: browserWorkspaceStringValuesV1[47], error: "CURRENT_NATIVE_CONTEXT_REQUIRED" };
       if (payload && (Object.getPrototypeOf(payload) !== Object.prototype || Reflect.ownKeys(payload).some(k => typeof k !== "string" || k === browserWorkspaceStringValuesV1[64]) || Object.values(Object.getOwnPropertyDescriptors(payload)).some(d => !d.enumerable || !("value" in d)))) return { outcome: browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_PAYLOAD_DENIED" };
       const captured = current, capturedEpoch = epoch, capturedLifetime = lifetime;
-      const live = () => !closed && epoch === capturedEpoch && lifetime === capturedLifetime && current === captured && localLive(captured.context, capturedEpoch);
+      const live = () => (!stillAdmitted || stillAdmitted()) && !closed && epoch === capturedEpoch && lifetime === capturedLifetime && current === captured && localLive(captured.context, capturedEpoch);
       // RUN55: the actual same-shell read concurrency boundary. The manual
       // read-only AGENT_READ and the CATALOG readback its result validation
       // needs must reach the native server even while one admitted AGENT_START
@@ -203,9 +222,9 @@ export function createWorkspaceContextSelectionV1(options: {
       // write only observes that write's transport timeout, never a genuine
       // RUNNING. This closed allowlist is a direct call, not a second queue:
       // the operation body re-enters nothing queue-serialized (verify/select/
-      // bind/retire are separate closures; every other operation, including
-      // AGENT_PLAN/AGENT_START, DATA/PREVIEW/CONFIRM/CANCEL and all CAS
-      // writes, mutation/CAS/plan/start semantics stay effect-queue serialized).
+      // bind/retire are separate closures). While START occupies the queue,
+      // the local invocation preview must also read its current DATA cells.
+      // PREVIEW, CONFIRM, CANCEL, plan/start and CAS stay serialized.
       // The read keeps every guard below unchanged: captured context/epoch/
       // lifetime, verify before/after, drift check, no replay, no writeSent.
       // RUN56: operation-specific bounded START transport. ONLY the admitted
@@ -218,36 +237,40 @@ export function createWorkspaceContextSelectionV1(options: {
       // reads, plan, verify, all CAS writes — keeps the unchanged 5000ms
       // window. No global timeout was raised or removed, no retry was added,
       // and a still-lost START reply keeps writeSent → UNKNOWN (no replay).
-      const transportMs = operation === "AGENT_START" && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
+      const start = operation === "AGENT_START", configRead = operation === "CONFIGURATION_READ";
+      const transportMs = operation === "AGENT_VOICE" && payload?.action === "transcribe" ? 50000 : start && Number.isSafeInteger(requestTransportMs) && (requestTransportMs as number) > 0 && (requestTransportMs as number) <= 600_000 ? (requestTransportMs as number) + 5_000 : 5_000;
       const runOperation = async (): Promise<WorkspaceModuleViewResponseV1> => {
         let writeSent = false;
+        const stale = (): WorkspaceModuleViewResponseV1 => ({ outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string });
         try {
-          if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
-          await verify(captured.context, undefined, operation === "CONFIGURATION_READ");
-          if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          if (!live()) return stale();
+          await verify(captured.context, undefined, configRead);
+          if (!live()) return stale();
           const verification = { schemaVersion: browserWorkspaceStringValuesV1[78], tabId: captured.context.binding.tabId, contextHandle: captured.context.contextHandle };
           const headers: Record<string, string> = { "x-pan548-session": initial.sessionId, "x-pan548-tab": proof!, "x-pan548-tab-id": tabId!, "x-pan546-context": captured.context.contextHandle };
           if ((operation === browserWorkspaceStringValuesV1[168] || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND") && csrfProof !== undefined) headers["x-pan527-csrf"] = csrfProof;
           if (operation === browserWorkspaceStringValuesV1[127]) { if (typeof payload?.runId !== "string" || !/^operation:ui-[a-f0-9]{48}$/.test(payload.runId)) throw Error("AGENT_RUN_ID_DENIED"); headers["x-pan548-run"] = payload.runId; }
-          const body = operation === "READ" || operation === "CONFIGURATION_READ" || operation === browserWorkspaceStringValuesV1[127] ? undefined : operation === browserWorkspaceStringValuesV1[62] ? verification : { ...payload, context: verification };
+          const body = operation === "READ" || configRead || operation === browserWorkspaceStringValuesV1[127] ? undefined : operation === browserWorkspaceStringValuesV1[62] ? verification : { ...payload, context: verification };
           if (body !== undefined) headers[browserWorkspaceStringValuesV1[141]] = browserWorkspaceStringValuesV1[31] as string;
-          writeSent = operation === browserWorkspaceStringValuesV1[63] || operation === browserWorkspaceStringValuesV1[168] || operation === "AGENT_START" || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND";
-          const response = await fetch(base + (operation.startsWith("CONFIGURATION_APP_") ? "/workspace/configuration-application" : operation === "CONFIGURATION_READ" ? "/workspace/configuration" : operation.startsWith("ADMIN_") ? "/workspace/administration" : operation.startsWith("KNOWLEDGE_") ? "/workspace/knowledge" : operation.startsWith("NAV_") ? "/workspace/invoice-navigation" : operation.startsWith("AGENT_") ? "/workspace/agent-run" : operation.startsWith("HUMAN_") ? "/workspace/erv-human" : "/workspace/module-view") + suffixes[operation], { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], headers, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }), signal: AbortSignal.any([options.signal, AbortSignal.timeout(transportMs)]) });
-          if (!live()) return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          writeSent = operation === browserWorkspaceStringValuesV1[63] || operation === browserWorkspaceStringValuesV1[168] || start || operation === "ADMIN_COMMAND" || operation === "ADMIN_APPROVAL_COMMAND" || operation === "CONFIGURATION_APP_COMMAND";
+          if (start) pendingStart = captured;
+          const response = await fetch(base + (operation.startsWith("CONFIGURATION_APP_") ? "/workspace/configuration-application" : configRead ? "/workspace/configuration" : operation.startsWith("ADMIN_") ? "/workspace/administration" : operation.startsWith("KNOWLEDGE_") ? "/workspace/knowledge" : operation.startsWith("NAV_") ? "/workspace/invoice-navigation" : operation.startsWith("AGENT_") ? "/workspace/agent-run" : operation.startsWith("HUMAN_") ? "/workspace/erv-human" : "/workspace/module-view") + suffixes[operation], { credentials: browserWorkspaceStringValuesV1[6], cache: browserWorkspaceStringValuesV1[7], headers, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }), signal: AbortSignal.any([options.signal, AbortSignal.timeout(transportMs)]) });
+          if (!live()) return stale();
           if (response.status !== 200) return { outcome: browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_SERVER_DENIED_" + response.status };
           const value: unknown = await response.json();
-          if (!live()) return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string };
+          if (!live()) return stale();
           // A successful CAS deliberately invalidates the prior view revision.
           // It is only a write receipt: the consumer must refresh and GET the
           // authoritative target separately, never replay CONFIRM automatically.
-          if (!writeSent) { await verify(captured.context, undefined, operation === "CONFIGURATION_READ"); if (!live()) return { outcome: browserWorkspaceStringValuesV1[57], error: browserWorkspaceStringValuesV1[27] as string }; }
+          if (!writeSent) { await verify(captured.context, undefined, configRead); if (!live()) return stale(); }
           return { outcome: browserWorkspaceStringValuesV1[148], value, context: captured.context };
         } catch (error) {
           if (error === staleDraftContext && live()) return { outcome: "MODULE_VIEW_DENIED", error: "CONTEXT_REVISION_STALE" };
           return { outcome: writeSent ? browserWorkspaceStringValuesV1[107] : browserWorkspaceStringValuesV1[47], error: "MODULE_VIEW_RESPONSE_NOT_CONFIRMED" };
-        }
+        } finally { if (start) pendingStart = null; }
       };
-      return operation === "AGENT_READ" || operation === "CATALOG" ? runOperation() : serialized(runOperation);
+      return operation === "AGENT_VOICE" || operation === "AGENT_READ" || operation === "CATALOG" || (operation === "DATA" && pendingStart === captured)
+        ? runOperation() : serialized(runOperation);
     },
     async refreshModuleViewContext(source?: WorkspaceContextReadbackV1): Promise<boolean> {
       const captured = current?.context ?? source;

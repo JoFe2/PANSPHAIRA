@@ -1,6 +1,137 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync}from'node:fs';import{join}from'node:path';
 import {bootstrapFixture562,claimBody562}from'./bootstrap-fixture.mjs';
 const entry='/t/tenant-a/bootstrap';
+test('605 demo invoice needs a private matching binding and the actual authenticated local owner',async()=>{
+ const {writeFileSync,chmodSync,unlinkSync}=await import('node:fs');
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ const f=await bootstrapFixture562();
+ try{
+  const {binding,file,native}=await prepareDemoInvoice562(f.options);
+  const read=(subjectId,role='reviewer')=>{
+   const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role,expiresAtMs:Date.now()+60000});
+   return f.request('/t/tenant-a/workspace/erv?objectId='+native.invoiceId,{origin:f.tls.origin,cookie});
+  };
+  await f.restart();assert.equal((await read(binding.subjectId)).status,503,'A database alone must not grant access');
+  const save=delta=>writeFileSync(file,JSON.stringify({...binding,...delta}),{mode:0o600});
+  for(const delta of [{tenantId:'tenant-b'},{instanceId:'other'},{generation:binding.generation+1},{subjectId:'reader:other'},{bindingDigest:'0'.repeat(64)},{root:f.root}]){
+   save(delta);await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_(ERV_)?OWNER_DENIED/);
+  }
+  save({});chmodSync(file,0o644);await assert.rejects(f.restart(),/HOSTED_AUTH_UNAVAILABLE/);chmodSync(file,0o600);
+  await f.restart();assert.equal((await read(binding.subjectId)).status,200);
+  assert.equal((await read('reader:other')).status,403,'A different user in the same tenant must not inherit invoice access');
+  assert.equal((await read(binding.subjectId,'reader')).status,403);
+  // Even a current session and its own valid tab are not a grant to another owner's card.
+  const {createHash}=await import('node:crypto'),workspace='/t/tenant-a/workspace';
+  for(const [subjectId,role,allowed] of [[binding.subjectId,'reviewer',true],['reader:other','reviewer',false],[binding.subjectId,'reader',false]]){
+   const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role,expiresAtMs:Date.now()+60000});
+   const headers={origin:f.tls.origin,cookie,'x-pan548-session':'session:'+createHash('sha256').update(cookie).digest('hex')};
+   const boot=await f.request(workspace+'/context-selection/tab',headers,'POST',{});assert.equal(boot.status,200);
+   const {tabProof,snapshot:{context:c}}=JSON.parse(boot.body),tabId=c.binding.tabId;
+   const tab={...headers,'x-pan548-tab':tabProof,'x-pan548-tab-id':tabId};
+   const search=await f.request(workspace+'/invoice-navigation/search',tab,'POST',{schemaVersion:'pansphaira.workspace-invoice-search/v1',context:{schemaVersion:'pansphaira.workspace-context/verify/v1',tabId,contextHandle:c.contextHandle},query:native.invoiceId});
+   assert.equal(search.status,allowed?200:403);if(allowed)assert.deepEqual(JSON.parse(search.body).candidates.map(x=>x.objectId),[native.invoiceId]);else assert.ok(!search.body.includes(native.invoiceId));
+   const claim=await f.request(workspace+'/context-selection',tab,'POST',{schemaVersion:'pansphaira.workspace-context/claim/v1',tabId,moduleId:'pan.erv',viewId:'pan.erv.view',primaryObjectId:native.invoiceId,selection:null,expected:{...c.revisions,domainRevision:native.revision,epoch:c.binding.epoch}});
+   assert.equal(claim.status,allowed?200:403);
+   if(!allowed)assert.equal(JSON.parse(claim.body).error,'HOSTED_ROLE_DENIED');
+   const context=allowed?JSON.parse(claim.body).context:c;
+   const view=await f.request(workspace+'/module-view',{...tab,'x-pan546-context':context.contextHandle});
+   assert.equal(view.status,allowed?200:403);
+   if(allowed){
+    const preview=await f.request(workspace+'/module-view/preview',tab,'POST',{schemaVersion:'pansphaira.workspace-module-view/preview/v1',context:{schemaVersion:'pansphaira.workspace-context/verify/v1',tabId,contextHandle:context.contextHandle},delta:{schemaVersion:'pansphaira.workspace-module-view/delta/v1',operations:[{kind:'RESIZE',instanceId:'native-review',size:'compact'}]}});
+    assert.equal(preview.status,400);assert.equal(JSON.parse(preview.body).error,'VIEW_INSTANCE_DENIED');
+   }
+  }
+  unlinkSync(file);await f.restart();assert.equal((await read(binding.subjectId)).status,503);
+ }finally{await f.close();}
+});
+test('548 scoped invoice task requires a separate native grant and live assignment for this owner',async()=>{
+ const {writeFileSync,unlinkSync}=await import('node:fs');
+ const {createHash}=await import('node:crypto');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');
+ const {prepareDemoInvoice562}=await import('./bootstrap-fixture.mjs');
+ const f=await bootstrapFixture562(),base='/t/tenant-a/workspace/model-connection';
+ try{
+  const {binding,file}=await prepareDemoInvoice562(f.options);
+  writeFileSync(file,JSON.stringify(binding),{mode:0o600,flag:'wx'});
+  const {tenantId,instanceId,generation,subjectId}=binding,port=65534;
+  const connection=connectionOptions565({origin:'http://127.0.0.1:'+port},null);
+  Object.assign(connection.summary,{authMethod:'NONE_LOCAL',secretReference:null});
+  connection.productGrant.allowedPurposes=['purpose:ui-view-proposal'];
+  const assignment={schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId,purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port,summary:connection.summary,pricing:null,productGrant:null};
+  const bytes=JSON.stringify(assignment),manifest=join(f.root,'workspace-model-route-owner-v1.json');
+  writeFileSync(manifest,bytes,{mode:0o600,flag:'wx'});
+  const digest=createHash('sha256').update(bytes).digest('hex');
+  f.options.modelRouteDigest=digest;
+  const scope={tenantId,instanceId,generation,subjectId,manifestDigest:digest,connection};
+  f.options.viewTaskOwner=()=>scope;
+  await f.restart();
+  const headers=subjectId=>{const {cookieHeader:cookie}=f.sessions.issueOwnerSession({subjectId,role:'reader',expiresAtMs:Date.now()+60000});return {origin:f.tls.origin,cookie,'x-pan565-session':'session:'+createHash('sha256').update(cookie).digest('hex')};};
+  const own=headers(subjectId),other=headers('reader:other');
+  const html=await f.request('/t/tenant-a/workspace',own);
+  assert.equal(html.status,200);assert.match(html.body,/data-owner-agent-runs="true"/);
+  const read=await f.request(base,own),model=JSON.parse(read.body);assert.equal(read.status,200,model.error);
+  assert.deepEqual(model.connections,[connection.summary]);assert.equal(model.selectedConnectionId,null);
+  assert.equal(model.readyForInference,false);assert.equal(model.consent,'NOT_GRANTED');
+  assert.equal((await f.request(base,other)).status,403);
+  const start=await f.request(base+'/select',own,'POST',{schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:connection.summary.connectionId});
+  assert.equal(start.status,200);assert.equal(JSON.parse((await f.request(base,own)).body).inferenceOffer,null);
+  unlinkSync(manifest);assert.equal((await f.request(base,own)).status,403);
+  writeFileSync(manifest,bytes,{mode:0o600,flag:'wx'});
+  for(const delta of [{subjectId:'reader:other'},{tenantId:'tenant-b'},{instanceId:'other'},{generation:generation+1},{manifestDigest:'0'.repeat(64)},
+   {connection:{...connection,productGrant:null}},{connection:{...connection,productGrant:{...connection.productGrant,allowedPurposes:['purpose:ui-connection-probe']}}},
+   {connection:{...connection,target:{...connection.target,origin:'http://127.0.0.1:65533'}}},
+   {connection:{...connection,summary:{...connection.summary,model:'model:different'}}}]){
+   f.options.viewTaskOwner=()=>({...scope,...delta});await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  }
+  f.options.viewTaskOwner=scope;
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  f.options.viewTaskOwner=()=>scope;delete f.options.modelRouteDigest;
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  f.options.modelRouteDigest=digest;unlinkSync(file);
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+ }finally{await f.close();}
+});
+test('565 owner registers an externally supplied scoped route without authorizing use',async()=>{
+ const {writeFileSync,unlinkSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const {connectionOptions565}=await import('../pan565/native-fixture.mjs');const sha=b=>createHash('sha256').update(b).digest('hex');
+ const f=await bootstrapFixture562(),base='/t/tenant-a/workspace/model-connection',subjectId=f.options.subjectId;
+ const headers=(subject,s=f.sessions)=>{const {cookieHeader:cookie}=s.issueOwnerSession({subjectId:subject,role:'reader',expiresAtMs:Date.now()+60000});return {origin:f.tls.origin,cookie,'x-pan565-session':'session:'+sha(cookie)};};
+ try{
+  const {summary}=connectionOptions565({origin:'unused'},null,{grant:false});Object.assign(summary,{authMethod:'NONE_LOCAL',secretReference:null});
+  const {tenantId,instanceId,generation}=f.options.identity;
+  const record={schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId,purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+60000,port:65534,summary,pricing:null,productGrant:null};
+  const file=join(f.root,'workspace-model-route-owner-v1.json'),bytes=JSON.stringify(record);writeFileSync(file,bytes,{mode:0o600});
+  const get=async h=>JSON.parse((await f.request(base,h)).body),select=h=>f.request(base+'/select',h,'POST',{schemaVersion:'pansphaira.workspace-model-connection/select/v1',expectedRevision:0,connectionId:summary.connectionId});
+  assert.deepEqual((await get(headers(subjectId))).connections,[]);
+  f.options.modelRouteDigest='0'.repeat(64);await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  for(const delta of [{tenantId:'tenant-b'},{subjectId:'reader:other'},{generation:generation+1},{purpose:'purpose:pan574-composition-feedback'},{expiresAtMs:1},{port:22},{origin:'http://invalid.example'}]){
+   const bad=JSON.stringify({...record,...delta});writeFileSync(file,bad);f.options.modelRouteDigest=sha(bad);
+   await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED|MODEL_CONNECTION_INPUT_DENIED/);
+  }
+  // Valid shape, bounded price, current expiry and matching hash are still not authority.
+  const granted=JSON.stringify({...record,summary:{...summary,evidenceClass:'OWNER_BOUND_NOT_QUALIFIED',provider:'provider:local-owner-test'},pricing:{currency:'EUR',revision:1,inputMicrosPerMillionTokens:0,outputMicrosPerMillionTokens:0},productGrant:{...connectionOptions565({origin:'unused'},null).productGrant,expiresAtMs:record.expiresAtMs,allowedPurposes:[record.purpose]}});
+  writeFileSync(file,granted);f.options.modelRouteDigest=sha(granted);
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  const unpriced=JSON.stringify({...record,productGrant:JSON.parse(granted).productGrant});
+  writeFileSync(file,unpriced);f.options.modelRouteDigest=sha(unpriced);
+  await assert.rejects(f.restart(),/BROWSER_BOOTSTRAP_MODEL_ROUTE_DENIED/);
+  writeFileSync(file,bytes);
+  f.options.modelRouteDigest=sha(bytes);await f.restart();const own=headers(subjectId),other=headers('reader:other');
+  assert.deepEqual((await get(own)).connections.map(x=>x.connectionId),[summary.connectionId]);assert.equal((await select(own)).status,200);
+  const saved=await get(own);assert.equal(saved.selectedConnectionId,summary.connectionId);assert.equal(saved.inferenceOffer,null);assert.equal(saved.consent,'NOT_GRANTED');assert.equal(saved.readyForInference,false);assert.ok(Object.values(saved.checks).every(c=>c.state==='NOT_RUN'));
+  const stale=await select(own);assert.equal(stale.status,409);assert.match(stale.body,/MODEL_CONNECTION_REVISION_CONFLICT/);
+  for(const phase of Object.keys(saved.checks)){
+   const denied=await f.request(base+'/probe',own,'POST',{schemaVersion:'pansphaira.workspace-model-connection/probe/v1',expectedRevision:saved.revision,identityDigest:saved.identityDigest,phase});
+   assert.equal(denied.status,400);assert.match(denied.body,/MODEL_CONNECTION_INPUT_DENIED/);
+  }
+  assert.deepEqual(await get(own),saved);
+  for(const [h,status,code] of [[other,403,'MODEL_CONNECTION_SCOPE_DENIED'],[headers(subjectId,f.tls.gateway.sessionAdapter('tenant-b')),401,'HOSTED_SESSION_DENIED']]){
+   for(const r of [await f.request(base,h),await select(h)]){assert.equal(r.status,status);assert.ok(r.body.includes(code));assert.ok(!r.body.includes(summary.connectionId));}
+  }
+  await f.restart();assert.equal((await get(headers(subjectId))).selectedConnectionId,summary.connectionId);
+  unlinkSync(file);assert.equal((await f.request(base,headers(subjectId))).status,403);
+ }finally{await f.close();}
+});
 test('knowledge manifest rejects the previous edition, other tenant, wider scope and unsafe file before listen',async()=>{
  const {createProtectedBrowserBootstrapV1}=await import('../../src/pan562/native-browser-bootstrap.mjs');const {nativeFixture527}=await import('../pan527/helpers.mjs');
  const {mkdirSync,writeFileSync,chmodSync,unlinkSync,symlinkSync}=await import('node:fs');const tls=await nativeFixture527();try{

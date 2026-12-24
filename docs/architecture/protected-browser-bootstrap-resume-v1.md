@@ -16,6 +16,47 @@ stdout emits only a browserAddress, actual supported runtime observation and sta
 
 The existing operator issueOwnerSession fallback remains available and permanently initializes the same authenticated envelope. Legacy actual authenticated logout migrates that initialized marker before removing the final session. Actual persisted existing setup progress also blocks fresh first possession. Logout, expiry pruning and restart cannot reopen first-user-wins. No browser role/subject field exists.
 
+## Demorechnung im zweiten Browserprofil (#605, Quellcheckout)
+
+Standardmäßig ist keine Rechnungsquelle angeschlossen. Weder eine vorhandene
+Datenbank noch eine Bestandsfreigabe berechtigt zum Rechnungsabruf. Nur der
+Betreiber einer lokalen `SAFE_GUIDED`-Demoinstanz mit `demo.status.read` kann
+vor dem Start die vorhandene **synthetische**, bestätigte PAN516-Quelle unter
+`pan472-owned-v1` im privaten Instanzverzeichnis zum Lesen zuordnen.
+
+Für eine **neue, leere Testinstanz** kann der Betreiber die Beispieldaten mit
+den vorhandenen Befehlen erzeugen. `ROOT` ist der absolute 0700-Instanzpfad.
+Nicht für fremde, bereits befüllte oder produktive Bestände ausführen:
+
+```sh
+node scripts/run-pan515-trade-state.mjs prepare --root "$ROOT/pan472-owned-v1" --owner LOCAL_SYNTHETIC_OWNER --case COMMON-TRADE-01 &&
+node scripts/run-pan521-connected-trade.mjs run-local --root "$ROOT/pan472-owned-v1" --attempt attempt-display --as-of 2026-07-31T23:59:59Z --through FULL_NATIVE
+```
+
+Für die ausgewählte Demoquelle den Bindungswert im gebauten Checkout lesen
+(`TENANT` ist der Mandant der Laufzeitidentität):
+
+```sh
+node --input-type=module -e 'import {createNativeErvReadAdapterV1,ks321SyntheticBinding} from "./src/pan541/native-erv-read-adapter.mjs"; console.log(ks321SyntheticBinding(createNativeErvReadAdapterV1({tenantId:process.argv[1],root:process.argv[2]})))' "$TENANT" "$ROOT/pan472-owned-v1"
+```
+
+Nur nach ausdrücklicher Zuordnung die eigene reguläre Datei
+`workspace-erv-owner-v1.json` (0600, keine Verknüpfungen) im Instanzverzeichnis
+anlegen. Mandant, Instanz und numerische Generation exakt aus der Laufzeitidentität
+übernehmen, `bindingDigest` mit dem ermittelten Wert belegen. Beispielstruktur:
+
+```json
+{"schemaVersion":"pansphaira.workspace-erv/local-synthetic-read/v1","tenantId":"<tenantId>","instanceId":"<instanceId>","generation":1,"subjectId":"owner:local-demo","bindingDigest":"<64 lowercase hex characters>"}
+```
+
+1. Wie oben starten. Über den einmaligen Besitznachweis anmelden und **Fortsetzen** öffnen. Im zweiten Browserprofil die Arbeitsplatz-Adresse aufrufen und mit eigenem Wiederanmeldenachweis anmelden. Beide Sitzungen gehören zum selben lokalen Demo-Owner (`reviewer`). Keine Cookies übertragen.
+2. **Eingangsrechnungsprüfung — nur lesen** → **Aktuellen ERV-Vorgang wählen** → **Kopplungscode für Dokument erzeugen**. Im zweiten Profil den Code eingeben, im ersten Empfänger und Referenz bestätigen. Die Kopplung allein zeigt noch keine Daten an.
+3. Die begrenzte Präsentation freigeben und im zweiten Profil bestätigen. Sichtbar sind nur Rechnungs-ID, Revision, Währung, Betrag in kleinster Währungseinheit und Status in der eingeschränkten Präsentation. **Dokumentpräsentation widerrufen** leert sie und sperrt den bisherigen Anzeigezugriff; dies meldet das zweite Profil nicht ab.
+
+Die optionale Quelle wird beim Start gebunden. Zum Trennen den Prozess beenden,
+die Zuordnungsdatei entfernen und neu starten. Abweichende Zuordnungen verhindern
+den Start. Keine Zahlung, Buchung, Modellinferenz oder Abnahme physischer Geräte.
+
 ## Lokaler synthetischer Angebotsentwurf (#704, nur Quellcheckout)
 
 Nur für eine bestehende `SAFE_GUIDED`-Instanz des Tenants `panskys-zoo-demo` mit bereits gebundenem `demo.governed.effect`. Im **0700-Instanzroot** legt der Betreiber ausdrücklich `workspace-offer-owner-v1.json` als eigene reguläre **0600**-Datei an. Inhalt: `{"schemaVersion":"pansphaira.workspace-offer/local-synthetic-v1","tenantId":"panskys-zoo-demo","instanceId":"…","generation":1}`. `instanceId` und numerische `generation` exakt aus der vorhandenen Identität übernehmen; keine Identität oder Rechte für diesen Einstieg umschreiben. Ohne Datei kein Anschluss. Die Datei enthält weder Zugangsdaten noch die Zustimmung zum Speichern.
@@ -36,9 +77,17 @@ Der öffentliche PAN515-Befehl `prepare` mit `COMMON-TRADE-01` und die PAN516-Op
 
 ## Modellfreier Anzeigeauftrag im regulären Arbeitsplatz
 
+**Rechnung im zweiten Fenster anzeigen:** Mit der oben beschriebenen, ausdrücklich gebundenen synthetischen Rechnung **Fortsetzen** und **Eingangsrechnungsprüfung — nur lesen** öffnen. Unter **Verbundene Browserflächen** die zweite Browserfläche im selben Profil öffnen. Im ersten Fenster **Flächen und Quellen aktualisieren** → **Aktuellen ERV-Vorgang wählen** → **Zielfläche** selbst wählen. Im Auftragsfeld `Zeige das ausgewählte Dokument rechts` eingeben und Enter drücken. „Rechts“ bezeichnet das gewählte Fenster, keine automatische Platzierung. Rechnungs-ID, Quellenrevision und Zielverbindung prüfen. Erst **Auf Zielfläche anzeigen** sendet. Nach Änderungen neu wählen und vorbereiten. Für die manuelle Anzeige das Feld leeren und die Quelle neu wählen. Das Wiederlesen funktioniert wie beim Monitor.
+
 Nach Besitznachweis **Fortsetzen** wählen. Unter **Verbundene Browserflächen** die zweite Browserfläche öffnen und im ersten Fenster **Flächen und Quellen aktualisieren**. Zielfläche auswählen, `Einrichtungsstatus anzeigen` eingeben und **Monitorauftrag vorbereiten**. Der Vorschlag bindet die angezeigte Zielverbindung und die Quellenrevision. Lädt das Zielfenster vor der Bestätigung neu, wird nichts gesendet: den Monitorauftrag für die neue Verbindung erneut vorbereiten und separat bestätigen. Die Vorbereitung wählt nur die vorhandene Monitorreferenz; erst **Auf Zielfläche anzeigen** sendet den Auftrag. Der Zielbrowser liest und rendert den nativen Setupstand. Nach Reload **im ursprünglichen Tab** unter **Gesendeten Auftrag auswählen** eine der letzten acht Original-IDs wählen und mit **Ursprünglichen Befehl wiederlesen** den Taskstatus samt Task- und Quellenrevision beim Owner abfragen. Dabei wird kein Annahmeversuch wiederholt. `COMPLETED` wird nur zusammen mit dem passenden Renderbeleg angezeigt: Das gespeicherte Taskresultat muss mit dem Beleg übereinstimmen, einschließlich Objekt, Revision, Ergebnisdigest und Zielverbindung. Bei Widerspruch bleibt der Status unbestätigt. Ohne passenden Tabmarker oder native Bestätigung ist kein Erfolg nachgewiesen.
 
-Dieser Einstieg verwendet den vorhandenen PAN546-Monitorreader, PAN548-Task und PAN597-Transport. Er startet weder einen Modelllauf noch eine Fachbuchung. Der kalte Bootstrap montiert **keinen** ERV-/Human-Quellbestand für den persönlichen Karteneditor und den PAN548-Viewagenten. Die ERV-Ansicht meldet den fehlenden Anschluss nach authentisiertem Fachread (HTTP 503 und vom Server ausgewiesener unkonfigurierter Reader), auch nach Reload. Der PAN528-Starter liefert einen PAN515-Bestandsledger, das konfigurierte ERV-Referenzresultat ausdrücklich keinen aktiven Beleg. Keines ersetzt den für die Kartenvorschau benötigten PAN516-Rechnungsstand mit bestätigten Konditionen und dem dazugehörigen PAN542-Human-Read derselben Basis und Revision. Auch die Fachrolle fehlt: `owner:local-demo` aus dem regulären Besitznachweis ist im geschlossenen PAN542-Rollenmapping nicht enthalten. Die Sessionrolle `reviewer` ersetzt die Fachrolle nicht. Wiederaufnahme erst mit einer für diese Sitzung tatsächlich berechtigten Quelle; keine Umbenennung des Principals oder Erweiterung der Rollen. Ein erfolgreicher Monitorauftrag ist kein Nachweis dieser separaten ERV-Strecke.
+**Rechnungskarte im ersten Fenster verkleinern:** **Arbeitsfläche anpassen** öffnen. Unter **Schnellauftrag — modellfrei** bei **Native Karte für Auftrag** `invoice-value` wählen, `Mach die Karte kleiner` eingeben und **Finalen Auftrag prüfen**. Unter **Arbeitsfläche anpassen** steht die Vorschau. Sie ändert noch kein Profil. **Vorschau lokal verwerfen** bricht ab. Die Karte nutzt nur Betrag, Währung und Fachstatus der bereits lesbaren Rechnung; Dokumentaufträge sind in diesem Feld gesperrt.
+
+**Optional beide Wirkungen lokal prüfen:** Vor dem Speichern **Main-Vertragssnapshot fixieren** → **Fixierte Requestbytes lokal prüfen** → **Resultat unabhängig prüfen**. CONTEXT prüft die Belege für Anzeige und Vorschau ohne Wiederholung, Modelllauf oder externen Versand. Die direkte PAN597-Anzeige hat keinen übergeordneten Invocation-Auftrag mit Sitzungs- und Tabbindung. Sie ist daher kein RULES-Paar.
+
+**Speichern und rückgängig machen:** Vorher/Nachher vergleichen und **Genau diese persönliche View bestätigen und speichern**. Nach dem separaten nativen Wiederlesen kann man mit **Neu lesen — Entwurf behalten** nochmals prüfen. **Letzten gespeicherten Viewstand zurückholen** zeigt erst eine Vorschau; dieselbe Bestätigung speichert die Rücknahme als neue Profilrevision.
+
+Ohne explizite Bindung bleibt der ERV-Reader beim kalten Start unkonfiguriert (HTTP 503). Keine Buchung oder Zahlung, kein PAN548-Viewagent. `owner:local-demo` hat keine PAN542-Fachrolle; die Sessionrolle `reviewer` ersetzt sie nicht. Die getrennte Rechnungssicht `pansphaira.workspace-data-catalog/invoice-v1` enthält weder Human-Status noch Bestellreferenzen und dient nicht als Ausweichpfad bei verweigertem Human-Zugriff.
 
 ## Browser path and state
 

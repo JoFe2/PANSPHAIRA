@@ -69,7 +69,72 @@ async function confirm(f){await f.page.locator(view).getByRole('button',{name:'G
 // same-origin protocol peer stays the only model-speaking party — no fake
 // native response, no polling), and maxTimeMs raises only this fixture's own
 // already-closed grant limit for the held-window test. Nothing else changes.
-async function connectedFixture({taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false}={}){
+// Real first-owner entry with an in-process task owner, not a CLI-provided grant.
+async function invoiceTaskFixture(connection,referenceFirst){
+ const {bootstrapFixture562,prepareDemoInvoice562}=await import('../pan562/bootstrap-fixture.mjs');
+ const {execFileSync}=await import('node:child_process');
+ const f=await bootstrapFixture562({sessionTtlMs:180000});let browser;
+ const close=async()=>{try{await browser?.close();}finally{await f.close();}};
+ try{
+  const {binding,file,native}=await prepareDemoInvoice562(f.options);
+  writeFileSync(file,JSON.stringify(binding),{mode:0o600,flag:'wx'});
+  const {tenantId,instanceId,generation,subjectId}=binding,port=Number(new URL(connection.target.origin).port);
+  const assignment={schemaVersion:'pansphaira.workspace-model/local-route-assignment/v1',tenantId,instanceId,generation,subjectId,purpose:'purpose:ui-view-proposal',expiresAtMs:Date.now()+120000,port,summary:connection.summary,pricing:null,productGrant:null};
+  const bytes=JSON.stringify(assignment),manifestDigest=hash(bytes);
+  writeFileSync(join(f.root,'workspace-model-route-owner-v1.json'),bytes,{mode:0o600,flag:'wx'});
+  const provision={tenantId,instanceId,generation,subjectId,manifestDigest,connection};let owner=provision;
+  f.options.modelRouteDigest=manifestDigest;if(!referenceFirst)f.options.viewTaskOwner=()=>owner;await f.restart();
+  const home=join(f.root,'isolated-browser-home'),nss=join(home,'.pki/nssdb');mkdirSync(nss,{recursive:true,mode:0o700});
+  execFileSync(process.env.PAN527_CERTUTIL,['-N','--empty-password','-d','sql:'+nss],{stdio:'ignore'});
+  execFileSync(process.env.PAN527_CERTUTIL,['-A','-d','sql:'+nss,'-n','invoice-bootstrap','-t','CT,C,C','-i',f.tls.options.tls.certPath],{stdio:'ignore'});
+  const {chromium}=await import(process.env.PAN527_BROWSER_MODULE);
+  browser=await chromium.launch({headless:true,env:{...process.env,HOME:home},args:['--no-proxy-server','--disable-background-networking']});
+  const page=await browser.newPage({ignoreHTTPSErrors:false,viewport:{width:1440,height:960}});page.setDefaultTimeout(9000);
+  await page.route('**/*',route=>new URL(route.request().url()).origin===f.tls.origin?route.continue():route.abort());
+  const errors=[],requests=[],responses=[],pending=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.includes('/workspace/agent-run/'))requests.push({path,method:r.method()});});
+  page.on('response',r=>{const path=new URL(r.url()).pathname;if(!path.includes('/workspace/agent-run/')||path.endsWith('.js'))return;
+   const entry={path,status:r.status(),method:r.request().method()};responses.push(entry);pending.push(r.json().then(v=>{entry.value=v;},()=>{}));});
+  const grant=f.app.issueFirst();await page.goto(f.tls.origin+f.app.browserPath);
+  await page.locator('[data-bootstrap-status][data-state="PROOF_PENDING"]').waitFor();
+  await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(grant.proof);
+  await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+  await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+  await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+  if(referenceFirst){
+   const connectionRead=()=>page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/model-connection')&&r.request().method()==='GET'&&r.status()===200);
+   const openConnection=()=>page.getByRole('button',{name:'Sichere Modellverbindung öffnen',exact:true}).click();
+   await openConnection();
+   await page.locator('#pan565-connection-choice').selectOption(connection.summary.connectionId);
+   const [picked]=await Promise.all([connectionRead(),page.locator('#pan565-select').click()]);
+   const prior=await picked.json();assert.equal(prior.reason,'REFERENCE_ONLY');assert.equal(prior.selectedConnectionId,connection.summary.connectionId);assert.equal(prior.readyForInference,false);
+   await page.goto('about:blank');await page.context().clearCookies();f.options.viewTaskOwner=()=>owner;await f.restart();
+   const secondGrant=f.app.issueResume();await page.goto(f.tls.origin+f.app.browserPath);
+   await page.locator('[data-bootstrap-status][data-state="INITIALIZED"]').waitFor();
+   await page.getByLabel('Kurzlebiger einmaliger Besitz- oder Wiederanmeldenachweis',{exact:true}).fill(secondGrant.proof);
+   await page.locator('form button').click();await page.locator('[data-bootstrap-entry][data-outcome="SESSION_BOUND"]').waitFor();
+   const freshRead=connectionRead();
+   await page.getByRole('link',{name:'Fortsetzen — gespeicherten Entwurf öffnen'}).click();
+   await page.locator('[id="shell.context-selection"][data-state="CURRENT_CONTEXT"]').waitFor({state:'attached'});
+   const [again]=await Promise.all([freshRead,openConnection()]);const stale=await again.json();
+   assert.notEqual(stale.binding.sessionId,prior.binding.sessionId);assert.equal(stale.reason,'IDENTITY_OR_SECRET_CHANGED');assert.equal(stale.readyForInference,false);assert.equal(stale.consent,'NOT_GRANTED');
+   const area=page.locator('[id="shell.model-connection"][data-state="CURRENT_CONNECTION"]');await area.waitFor();
+   assert.match(await page.locator('#pan565-confirmed-reference').innerText(),/Referenz erneut setzen/);
+   assert.equal(await page.locator('#pan565-select').isEnabled(),true);
+   assert.equal(await page.locator('#pan565-probe-REACHABILITY').isDisabled(),true,'changed route requires a fresh selection before probing');
+   assert.doesNotMatch(await area.innerText(),/Unabhängig bestätigte persistierte Referenz:|Browserauswahl entspricht der unabhängig bestätigten Referenz/);
+  }
+  return {page,tls:{origin:f.tls.origin,gateway:f.app.gateway},native,close,errors,requests,responses,flushResponses:()=>Promise.all(pending),revoke(){owner=null;},restore(){owner=provision;},runRows(){
+   const dir=join(f.app.productRoot,'native-ui-runs');return readdirSync(dir).filter(n=>n.startsWith('ui-view-run-')).flatMap(n=>{
+    const db=new DatabaseSync(join(dir,n,'resource-budget.sqlite'),{readOnly:true});
+    try{return db.prepare('SELECT operation_id,state,runtime_units FROM reservations').all().map(row=>({...row}));}finally{db.close();}
+   });
+  }};
+ }catch(error){await close();throw error;}
+}
+async function connectedFixture({invoiceTask=false,referenceFirst=false,taskPurpose=true,empty=false,unknown=false,holdPeer=false,maxTimeMs=15000,hangInferenceProbeOnce=false,ownerBoundPriced=false,compactProposal=false}={}){
+ const peerModel=referenceFirst?'model:local-controlled-01':'model:synthetic-v1';
  const privateRoot=mkdtempSync(join(tmpdir(),'pan548-browser-native-owner-'));
  const credentialFile=join(privateRoot,'existing-local-test-secret');
  writeFileSync(credentialFile,syntheticCredential565,{mode:0o600});
@@ -83,14 +148,14 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
    const body=bytes?JSON.parse(bytes):null;
    observations.push({method:req.method,credentialPresent:typeof req.headers.authorization==='string',credentialDigest:typeof req.headers.authorization==='string'?hash(req.headers.authorization.slice('Bearer '.length)):null,body});
    // RUN109: the local protocol peer answers only the CURRENT fixture-generated synthetic bearer bytes, exactly like the accepted565 peer; the observation records only the DIGEST, never credential bytes. Without rotation every accepted journey presents syntheticCredential565 and behaves byte-identically.
-   if(req.headers.authorization!=='Bearer '+expectedCredential){res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"minimized-auth-failure"}');return;}
+   if(invoiceTask?!!req.headers.authorization:req.headers.authorization!=='Bearer '+expectedCredential){res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"minimized-auth-failure"}');return;}
    res.writeHead(200,{'content-type':'application/json'});
-   if(req.method==='GET'){res.end(JSON.stringify({data:[{id:'model:synthetic-v1'}]}));return;}
+   if(req.method==='GET'){res.end(JSON.stringify({data:[{id:peerModel}]}));return;}
    posts++;
    if(hangProbeOnce&&posts===1&&!body?.tools?.length){hangProbeOnce=false;return;}
    if(holdPeer&&posts===1){markPeerHeld();await peerGate;}
    // RUN108: a genuine INFERENCE-probe dispatch is a tool-less bounded request, so the local peer answers it exactly like the accepted565 peer: plain synthetic framing with observed usage, no tool_calls. The closed outgoing-wire oracle below applies only to the tool-bearing feedback loop, so every accepted journey (whose only tool-less POST is the deliberately hung first probe) stays byte-identical.
-   if(!body?.tools?.length){res.end(JSON.stringify({model:'model:synthetic-v1',choices:[{message:{content:'Synthetic framing only; not a model.',tool_calls:[]}}],usage:{prompt_tokens:2,completion_tokens:3}}));return;}
+   if(!body?.tools?.length){res.end(JSON.stringify({model:peerModel,choices:[{message:{content:'Synthetic framing only; not a model.',tool_calls:[]}}],usage:{prompt_tokens:2,completion_tokens:3}}));return;}
    // The peer obeys the actual provider framing: like the real server it accepts
    // ONLY the closed wire names it was actually given (declared tools AND the
    // assistant transcript) and rejects any unexpected/dotted name instead of
@@ -99,10 +164,14 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
    for(const m of body?.messages??[])if(m?.role==='assistant'&&Array.isArray(m.tool_calls))for(const c of m.tool_calls)if(typeof c?.function?.name==='string')declared.push(c.function.name);
    assert.ok(declared.length>0&&declared.every(n=>wireNamesPeer548.includes(n)),'PAN548_SYNTHETIC_PEER_OUTGOING_NOT_CLOSED_WIRE:'+JSON.stringify(declared));
    const result=await peer.providerCall({request:body},new AbortController().signal);
+   if(compactProposal){ // Controlled peer response for the connected shrink journey; never a model decision.
+    if(result.toolCalls.length)result.toolCalls.find(c=>c.name==='ui.view.propose').arguments.operations[0].size='compact';
+    else {const final=JSON.parse(result.text);final.text='Synthetische Vorschau: Karte kleiner. Nicht gespeichert.';result.text=JSON.stringify(final);}
+   }
    if(unknown&&!result.toolCalls.length){const final=JSON.parse(result.text);final.answers[0].sum=0;result.text=JSON.stringify(final);}
    // Echo the advertised aliases; call IDs, arguments and content are preserved.
    const echoNames=result.toolCalls.map(c=>{const alias=wireAliasPeer548[c.name];assert.ok(typeof alias==='string','PAN548_SYNTHETIC_PEER_UNEXPECTED_NATIVE_TOOL:'+String(c.name));return alias;});
-   res.end(JSON.stringify({model:'model:synthetic-v1',choices:[{message:{content:result.toolCalls.length?null:result.text,tool_calls:result.toolCalls.map((c,i)=>({id:c.id,type:'function',function:{name:echoNames[i],arguments:JSON.stringify(c.arguments)}}))}}],usage:{prompt_tokens:2,completion_tokens:3}}));
+   res.end(JSON.stringify({model:peerModel,choices:[{message:{content:result.toolCalls.length?null:result.text,tool_calls:result.toolCalls.map((c,i)=>({id:c.id,type:'function',function:{name:echoNames[i],arguments:JSON.stringify(c.arguments)}}))}}],usage:{prompt_tokens:2,completion_tokens:3}}));
   }catch(error){try{console.error('PAN548_SYNTHETIC_PEER_FAILURE',String(error?.message??error));}catch{}res.destroy();}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -111,7 +180,12 @@ async function connectedFixture({taskPurpose=true,empty=false,unknown=false,hold
  if(taskPurpose)options.productGrant.allowedPurposes=['purpose:ui-connection-probe','purpose:ui-view-proposal'];
  // RUN105 (default OFF): the same local peer behind an externally priced owner-bound reference — the only honest way to show a NON-reconcilable retained hold: settlement stays with the qualified owner usage reader, never a fake browser zero-price.
  if(ownerBoundPriced){options.summary.evidenceClass='OWNER_BOUND_NOT_QUALIFIED';options.summary.provider='provider:local-owner-test';options.pricing={currency:'EUR',revision:1,inputMicrosPerMillionTokens:0,outputMicrosPerMillionTokens:0};}
- try{f=await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
+ if(referenceFirst)options.summary.model=peerModel;
+ if(invoiceTask){
+  options.credentialFile=null;Object.assign(options.summary,{authMethod:'NONE_LOCAL',secretReference:null});
+  options.productGrant.allowedPurposes=['purpose:ui-view-proposal'];
+ }
+ try{f=invoiceTask?await invoiceTaskFixture(options,referenceFirst):await nativeViewBrowserFixture546({agentRuns:true,modelConnections:empty?[]:[options]});}
  catch(error){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));rmSync(privateRoot,{recursive:true,force:true});throw error;}
  const nativeNetwork=[];
  f.tls.gateway.server.prependListener('request',(request,response)=>{if(!request.url.includes('/workspace/agent-run/'))return;const entry={path:request.url,method:request.method,receivedAt:Date.now()};nativeNetwork.push(entry);response.once('finish',()=>{entry.finishedAt=Date.now();entry.status=response.statusCode;});response.once('close',()=>{entry.closedAt=Date.now();});});
@@ -140,12 +214,12 @@ async function connect(f){
  }
  await f.flushResponses();assert.equal(f.posts(),0);
 }
-async function boundPlan(f){await showAgentTechnicalUI(f.page);
+async function boundPlan(f,evidenceClass='SYNTHETIC_ONLY'){await showAgentTechnicalUI(f.page);
  await f.page.locator(root).getByRole('button',{name:'Gebundenen Auftrag und Angebot planen',exact:true}).click();
  await state(f,'PLANNED_NOT_DISPATCHED');await f.flushResponses();
  const p=f.responses.filter(r=>r.path.endsWith('/agent-run/plan')&&r.status===200).at(-1).value;
  assert.equal(p.modelMode,'OWNER_BOUND_PROVIDER');assert.equal(p.realModelAcceptance,false);
- assert.equal(p.inferenceConsentOffer.evidenceClass,'SYNTHETIC_ONLY');
+ assert.equal(p.inferenceConsentOffer.evidenceClass,evidenceClass);
  assert.equal(p.inferenceConsentOffer.purpose,'purpose:ui-view-proposal');return p;
 }
 async function connectedCapture(f,name){
@@ -269,14 +343,127 @@ async function runReadJourneyV162(f,name,expectedPhase,expectedFacts){
  const meta={expectedPhase,actualState:await page.locator(root).getAttribute('data-state'),actualRun:await page.locator(root).getAttribute('data-run'),phaseNoticeText:statusEvidence.text,scopeText:await page.locator(root+' [data-agent-scope]').innerText(),explanationText:await page.locator(root+' [data-agent-explanation]').innerText(),lastGenuineNativeReadDTO:lastRead?{runId:lastRead.runId,phase:lastRead.phase,requestDigest:lastRead.requestDigest,sourceDigest:lastRead.sourceDigest,sourceRevisions:lastRead.sourceRevisions,budget:lastRead.budget}:null,expectedFacts,keyboardRoute:{summaryFocused:true,tabReachedIndependentRead:true,returnedToSummary:true,summaryKeyboardFocusVisible},disclosureObservedAtEntry,disclosureNote:'recorded at journey entry before this helper touched open; the host state() helper already called showAgentTechnicalUI beforehand, so no fabricated native-open expectation is asserted',wheelScrollWheels:wheels,rows:{desktop:desktopRows,viewport390:rows390,zoom200:rowsZoom},boundRowViewportEvidence:{desktop:desktopRowEvidence,viewport390:viewport390RowEvidence},evidenceNote:'per-cell hit-tested rectangles after deliberate wheel/scroll reach; readable chunk must cover the whole cell or the complete visible scrollport for longer values; per-row viewport screenshots are bound to the measured rectangles at the same scroll position within 1px; scrollport clip is intended scrolling, header/composer are panel-mounted siblings outside the scrollport',controlledLocalHTTPNotLLM:true,actualModelPosts:f.posts(),pins:Object.fromEntries(['src/pan565/native-model-connection.mjs','src/pan565/connection-transport.mjs','src/pan543/profile-store.mjs','src/pan575/broker-tool-feedback.mjs','packages/contracts/src/workspace-model-connection-v1.ts','packages/browser-workspace/src/workspace-agent-panel-v1.ts','packages/browser-workspace/src/workspace-agent-panel-v1.css'].map(p=>[p,hash(readFileSync(p))]))};
  writeFileSync(join(evidence(),name+'.journey.json'),JSON.stringify(meta,null,2)+'\n');
 }
+async function checkedInvoicePlan(f){
+  const a=f.page;await a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click();
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  await selectConnectedView(f);await connect(f);await a.locator('#pan548-agent-intent').fill('Karte kleiner');
+  const p=await boundPlan(f);await a.locator('#pan548-agent-inference-consent').check();
+  return p;
+}
+test('K1 embedded bootstrap: withdrawal after planning but before start consumes no agent budget',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true});
+ try{
+  const a=f.page;await checkedInvoicePlan(f);
+  f.revoke();
+  const [response]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/agent-run/start')),
+   a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click()]);
+  assert.equal(f.posts(),0);assert.deepEqual(f.runRows(),[]);assert.equal(response.status(),403);
+  assert.equal(count(f,'start'),1);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+ }finally{await f.close();}
+});
+test('K1 embedded bootstrap: identical reassignment after observed withdrawal cannot reactivate a held run',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
+ try{
+  const a=f.page,p=await checkedInvoicePlan(f);
+  const result=a.waitForResponse(r=>r.url().endsWith('/agent-run/start'));
+  await a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click();
+  await Promise.race([f.peerHeld,new Promise((_,no)=>AbortSignal.timeout(8000).addEventListener('abort',()=>no(Error('K1_PEER_NOT_CONTACTED')),{once:true}))]);
+  f.revoke();
+  const [check]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/workspace/model-connection')&&r.request().method()==='GET'),a.locator('#pan565-read').click()]);
+  assert.equal(check.status(),403);f.restore();f.releasePeer();
+  const response=await result;assert.equal(response.status(),200);const denied=await response.json();
+  assert.equal(f.posts(),1);assert.equal(denied.phase,'OUTCOME_UNCONFIRMED');assert.equal(denied.proposal,null);
+  assert.deepEqual(f.runRows(),[{operation_id:p.runId,state:'UNKNOWN_USAGE',runtime_units:3}]);
+  assert.equal(count(f,'start'),1);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+ }finally{f.releasePeer();await f.close();}
+});
+test('K1 embedded bootstrap: withdrawal at the first response blocks tools and redispatch, preserves invoice-only history',async()=>{
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
+ try{
+  const a=f.page,p=await checkedInvoicePlan(f);
+  await a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}).click();
+  await Promise.race([f.peerHeld,new Promise((_,no)=>AbortSignal.timeout(8000).addEventListener('abort',()=>no(Error('K1_PEER_NOT_CONTACTED')),{once:true}))]);
+  await a.reload();await state(f,'RUNNING');await f.flushResponses();
+  const latest=()=>f.responses.filter(r=>r.path.endsWith('/agent-run/read')&&r.status===200).at(-1).value;
+  assert.equal(latest().runId,p.runId);assert.deepEqual(latest().sourceRevisions,{erv:f.native.revision});
+  await a.setViewportSize({width:390,height:844});await showAgentTechnicalUI(a);
+  const progress=a.locator(root+' .agent-technical-details>dl dd').filter({hasText:'Aktuell beobachtet: der nativ gebundene Lauf'});
+  await progress.evaluate(el=>el.scrollIntoView({block:'center'}));
+  assert.ok(await progress.evaluate(el=>{const box=el.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;}));
+  await a.screenshot({path:join(evidence(),'k1-embedded-running-390.png')});
+  f.revoke();
+  const [during]=await Promise.all([a.waitForResponse(r=>r.url().endsWith('/agent-run/read')),
+   a.locator(root).getByRole('button',{name:'Laufstatus unabhängig nativ lesen',exact:true}).click()]);
+  const snapshot=await during.json();assert.equal(snapshot.runId,p.runId);assert.equal(snapshot.phase,'OUTCOME_UNCONFIRMED');
+  assert.equal(snapshot.proposal,null);assert.equal(snapshot.budget.reservations,1);assert.equal(f.posts(),1);
+  await state(f,'OUTCOME_UNCONFIRMED');f.releasePeer();
+  await a.locator(root).getByRole('button',{name:'Laufstatus unabhängig nativ lesen',exact:true}).click();
+  await state(f,'OUTCOME_UNCONFIRMED');await f.flushResponses();
+  const denied=latest();assert.equal(denied.runId,p.runId);assert.equal(denied.sourceDigest,p.sourceDigest);
+  assert.deepEqual(denied.sourceRevisions,p.sourceRevisions);assert.equal(denied.proposal,null);
+  assert.equal(denied.personalViewPersistenceProduced,false);assert.equal(denied.businessEffectProduced,false);
+  assert.equal(denied.budget.reservations,1);assert.equal(f.posts(),1);assert.equal(count(f,'start'),1);
+  assert.equal(await a.locator(view).getAttribute('data-revision'),'0');assert.deepEqual(f.errors,[]);
+ }finally{f.releasePeer();await f.close();}
+});
+test('K1 embedded bootstrap: selected synthetic invoice, task-only consent, two tools, reload before Undo, same run; NOT LLM',()=>invoiceJourney(false));
+test('565 to 548: reselect after reference-only login before separate checks and one task; controlled HTTP, NOT LLM',()=>invoiceJourney(true));
+async function invoiceJourney(referenceFirst){
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,ownerBoundPriced:referenceFirst,referenceFirst});
+ try{
+  const a=f.page,readView=()=>a.waitForResponse(r=>r.url().endsWith('/workspace/module-view')&&r.request().method()==='GET'&&r.status()===200);
+  const size=v=>v.view.instances.find(i=>i.instanceId==='invoice-value').size;
+  const [first,erv]=await Promise.all([readView(),a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  const original=await first.json();assert.equal((await erv.json()).invoiceId,f.native.invoiceId);
+  assert.deepEqual([original.revision,size(original)],[0,'regular']);
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  await selectConnectedView(f);
+  if(referenceFirst){
+   assert.equal(f.observations.length,0);
+   const area=a.locator('[id="shell.model-connection"]');
+   await area.getByRole('button',{name:'Verbindungsdialog schließen',exact:true}).click();
+  }
+  await connect(f);
+  await a.locator('#pan548-agent-intent').fill('Karte kleiner');
+  const plan=await boundPlan(f,referenceFirst?'OWNER_BOUND_NOT_QUALIFIED':'SYNTHETIC_ONLY');assert.deepEqual(plan.sourceRevisions,{erv:f.native.revision});assert.equal(plan.selectedInstanceId,'invoice-value');
+  const {validateWorkspaceAgentPlanV1}=await import('../../dist/packages/contracts/src/workspace-agent-run-v1.js');
+  const context={binding:plan.binding,lease:{expiresAtMs:plan.expiresAtMs},selection:{rowId:plan.selectedInstanceId}};
+  assert.throws(()=>validateWorkspaceAgentPlanV1(plan,context),/WORKSPACE_AGENT_DTO_DENIED/);
+  assert.throws(()=>validateWorkspaceAgentPlanV1({...plan,sourceRevisions:{...plan.sourceRevisions,human:0}},context,true),/WORKSPACE_AGENT_DTO_DENIED/);
+  const consent=a.locator('#pan548-agent-inference-consent'),start=a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true});
+  assert.equal(await consent.isChecked(),false);assert.equal(await start.isDisabled(),true);assert.equal(f.posts(),0);
+  await consent.check();await start.click();await state(f,'RESULT_READY');await f.flushResponses();
+  const result=f.responses.find(r=>r.path.endsWith('/agent-run/start')).value;
+  assert.equal(result.runId,plan.runId);assert.equal(result.sourceDigest,plan.sourceDigest);assert.equal(result.realModelAcceptance,false);
+  assert.equal(result.personalViewPersistenceProduced,false);assert.equal(result.businessEffectProduced,false);
+  const posts=f.observations.filter(r=>r.method==='POST');assert.equal(posts.length,2);
+  if(referenceFirst)assert.ok(posts.every(x=>x.body.model==='model:local-controlled-01'));
+  assert.deepEqual(posts[1].body.messages.map(m=>m.role),['user','assistant','tool','tool']);
+  const calls=posts[1].body.messages[1].tool_calls;assert.deepEqual(calls.map(c=>c.function.name),[...wireNamesPeer548]);
+  assert.deepEqual(posts[1].body.messages.slice(2).map(m=>m.tool_call_id),calls.map(c=>c.id));
+  assert.ok(f.observations.every(o=>!o.credentialPresent));
+  await preview(f);assert.equal(await a.locator(view).getAttribute('data-revision'),'0');
+  await a.locator(view).screenshot({path:join(evidence(),referenceFirst?'k1-reselect-preview.png':'k1-embedded-preview.png')});
+  await confirm(f);const [read]=await Promise.all([readView(),a.reload()]);const saved=await read.json();
+  assert.deepEqual([saved.independentNativeRead,saved.revision,size(saved)],[true,1,'compact']);
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-revision="1"] [data-instance="invoice-value"][data-size="compact"]').waitFor();
+  await a.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();
+  await a.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();
+  const [readUndo]=await Promise.all([readView(),confirm(f)]),restored=await readUndo.json();
+  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored),restored.viewDigest],[true,2,'regular',original.viewDigest]);
+  await a.reload();await state(f,'RESULT_READY');assert.equal(await a.locator(root).getAttribute('data-run'),plan.runId);
+  assert.equal(count(f,'start'),1);assert.equal(f.posts(),2);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(evidence(),referenceFirst?'k1-reselect.json':'k1-embedded.json'),JSON.stringify({runId:result.runId,sourceDigest:result.sourceDigest,sourceRevisions:result.sourceRevisions,realModelAcceptance:false,toolCalls:calls.map(c=>c.function.name),view:[original,saved,restored].map(v=>({revision:v.revision,size:size(v),digest:v.viewDigest}))}));
+ }finally{await f.close();}
+}
 test('DUI09 internal connected browser native565 dynamic selection -> exact unchecked purpose/payload offer -> once-only actual HTTP/two native tools -> separate546 preview/CAS/read/Undo/reload; NOT LLM',async()=>{
- const f=await connectedFixture();try{
+ const f=await connectedFixture({compactProposal:true});try{
   const before=f.business();await open(f);await selectConnectedView(f);await connect(f);
   const p=await boundPlan(f),start=f.page.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true}),consent=f.page.locator('#pan548-agent-inference-consent');
   assert.equal(await consent.isChecked(),false);assert.equal(await start.isDisabled(),true);assert.equal(count(f,'start'),0);
   for(const value of [p.inferenceConsentOffer.routeId,p.inferenceConsentOffer.model,p.inferenceConsentOffer.payloadDigest,p.inferenceConsentOffer.offerDigest])assert.ok((await f.page.locator(root).innerText()).includes(value));
   await connectedCapture(f,'desktop-native-task-offer-unchecked-no-dispatch');
-  await consent.check();await f.page.locator('#pan548-agent-intent').fill('Nur dieses ausgewählte Element größer, erst Vorschlag.');
+  await consent.check();await f.page.locator('#pan548-agent-intent').fill('Karte kleiner');
   assert.equal(await consent.isChecked(),false);assert.equal(count(f,'start'),0);assert.equal(f.posts(),0);
   const fresh=await boundPlan(f);assert.notEqual(fresh.inferenceConsentOffer.payloadDigest,p.inferenceConsentOffer.payloadDigest);
   await f.page.setViewportSize({width:390,height:844});await connectedCapture(f,'390-native-task-bound-offer-all-caps');
@@ -296,8 +483,49 @@ test('DUI09 internal connected browser native565 dynamic selection -> exact unch
   assert.equal((f.responses.filter(r=>(r.path.endsWith('/agent-run/start')||r.path.endsWith('/agent-run/read'))&&r.status===200).at(-1).value).modelMode,'OWNER_BOUND_PROVIDER');
   await f.page.setViewportSize({width:1280,height:900});assert.ok(!(await f.page.locator(root).innerText()).includes('Fehlerdiagnose'),'RESULT_READY_MUST_NOT_SHOW_FAILURE_DIAGNOSIS');await connectedCapture(f,'desktop-native-owner-result-preview-only');
   await preview(f);assert.equal(f.readPersisted().revision,0);await connectedCapture(f,'desktop-native-owner-separate546-before-after');
+  const size=v=>v.instances.find(i=>i.instanceId==='invoice-value').size;
+  const original=f.readPersisted();assert.equal(size(original.view),'regular');
+  const editor=f.page.locator(view),card=editor.locator('[data-instance="invoice-value"]'),save=editor.getByRole('button',{name:'Genau diese persönliche View bestätigen und speichern',exact:true});
+  async function compareCards(oldSize,newSize,revision){
+   const toggle=editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true});
+   assert.equal(await toggle.count(),1,'Die beiden Stände müssen auf der tatsächlichen Rechnungskarte vergleichbar sein');
+   assert.match(await editor.locator('.module-view-before-after').innerText(),/Rechnungswert[^\n]*Kartengröße: (Kompakt|Normal)/);
+   const height=()=>card.evaluate(e=>e.getBoundingClientRect().height);
+   const previewHeight=await height();assert.ok(previewHeight>0);await toggle.scrollIntoViewIfNeeded();
+   await f.page.screenshot({path:join(evidence(),`personal-card-compare-${revision}-after.png`)});
+   assert.equal(await card.getAttribute('data-size'),newSize);await toggle.focus();await f.page.keyboard.press('Enter');
+   assert.equal(await card.getAttribute('data-size'),oldSize);assert.equal(await save.isDisabled(),true);
+   const savedHeight=await height();assert.ok(oldSize==='regular'?savedHeight>previewHeight:savedHeight<previewHeight);
+   await f.page.screenshot({path:join(evidence(),`personal-card-compare-${revision}-before.png`)});
+   assert.equal(f.readPersisted().revision,revision);await f.page.keyboard.press('Enter');
+   assert.equal(await card.getAttribute('data-size'),newSize);assert.equal(await save.isEnabled(),true);
+   assert.equal(f.readPersisted().revision,revision);
+  }
+  await compareCards('regular','compact',0);
   await confirm(f);assert.equal(f.readPersisted().revision,1);assert.equal(f.business(),before);
-  await showCurrentViewDetailsUI(f.page);await f.page.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await confirm(f);
+  const readView=()=>f.page.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/module-view'&&r.request().method()==='GET'&&r.status()===200);
+  const [savedResponse]=await Promise.all([readView(),f.page.reload()]);const saved=await savedResponse.json();
+  assert.deepEqual([saved.independentNativeRead,saved.revision,size(saved.view)],[true,1,'compact']);
+  await f.page.locator(view+'[data-revision="1"] [data-instance="invoice-value"][data-size="compact"]').waitFor({state:'attached'});
+  await showCurrentViewDetailsUI(f.page);await f.page.locator(view).getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true}).click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await f.flushResponses();
+  const undo=f.responses.filter(r=>r.path.endsWith('/module-view/undo-preview')&&r.status===200).at(-1).value;
+  assert.deepEqual([undo.kind,undo.expectedRevision,undo.beforeDigest,undo.afterDigest,undo.persistenceProduced,f.readPersisted().revision],['UNDO',1,saved.viewDigest,original.viewDigest,false,1]);
+  await f.page.setViewportSize({width:390,height:844});await f.page.locator('[id="workspace.mode-task"]').click();
+  await compareCards('compact','regular',1);await f.page.setViewportSize({width:1280,height:900});
+  assert.equal(await editor.getByRole('button',{name:'View bearbeiten',exact:true}).isDisabled(),true,'An undo preview is not an editable draft');
+  const undoButton=editor.getByRole('button',{name:'Letzten gespeicherten Viewstand zurückholen',exact:true});
+  await editor.getByRole('button',{name:'Gespeicherten Stand ansehen',exact:true}).click();
+  await f.context.setOffline(true);await undoButton.click();await f.page.locator(view+'[data-state="UNDO_PREVIEW_DENIED"]').waitFor();
+  await f.context.setOffline(false);assert.equal(await save.isVisible(),false);assert.equal(f.readPersisted().revision,1);
+  await undoButton.click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();
+  await editor.getByRole('button',{name:'Neu lesen — Entwurf behalten',exact:true}).click();await f.page.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  assert.equal(await save.isVisible(),false);assert.equal(await card.getAttribute('data-size'),'compact');
+  await undoButton.click();await f.page.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();await f.flushResponses();
+  const finalUndo=f.responses.filter(r=>r.path.endsWith('/module-view/undo-preview')&&r.status===200).at(-1).value;
+  assert.equal(finalUndo.afterDigest,original.viewDigest);
+  const [restoredResponse]=await Promise.all([readView(),confirm(f)]);const restored=await restoredResponse.json();
+  assert.deepEqual([restored.independentNativeRead,restored.revision,size(restored.view),restored.viewDigest,restored.confirmedCandidateDigest],[true,2,'regular',original.viewDigest,finalUndo.candidateDigest]);
+  writeFileSync(join(evidence(),'k1-reload-before-undo.json'),JSON.stringify({runId:fresh.runId,saved:{revision:saved.revision,size:size(saved.view),digest:saved.viewDigest},undo:{expectedRevision:undo.expectedRevision,wrote:undo.persistenceProduced},restored:{revision:restored.revision,size:size(restored.view),digest:restored.viewDigest},originalDigest:original.viewDigest},null,2));
   await f.page.locator(view+'[data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"]').waitFor();assert.equal(f.readPersisted().revision,2);
   await f.page.reload();await showCurrentContextDetailsUI(f.page);await f.page.locator('[id="shell.context-selection"][data-module="pan.erv"][data-state="CURRENT_CONTEXT"]').waitFor();await state(f,'RESULT_READY');
   await runReadJourneyV162(f,'desktop-native-owner-result-ready-reload-readback','RESULT_READY',agentFactsV162.terminal);
@@ -2868,7 +3096,8 @@ test('PUI07 RUN109 actual connected synthetic secret rotation deactivates depend
   await f.page.locator(view+'[data-state=\"CURRENT_NATIVE_VIEW\"]').waitFor();await f.flushResponses();
   assert.equal(await f.page.locator(view).getAttribute('data-revision'),'1','PAN548_RUN114 the explicit re-read did not surface the winner revision');
   assert.equal(await f.page.locator(view).getAttribute('data-editing'),'true','PAN548_RUN114 the explicit re-read silently dropped the local draft');
-  await f.page.locator(view).getByRole('button',{name:'Vorschau abbrechen — nichts speichern',exact:true}).click();
+  assert.equal(await conflictConfirmV114.isVisible(),false,'The refreshed draft must no longer expose the obsolete preview');
+  await f.page.locator(view).getByRole('button',{name:'Entwurf verwerfen',exact:true}).click();
   await f.page.locator(view+'[data-state=\"LOCAL_DRAFT_DISCARDED\"]').waitFor();
   assert.equal(await f.page.locator(view+' [data-instance=\"invoice-value\"]').getAttribute('data-size'),'compact','PAN548_RUN114 after draft discard the first tab does not render the persisted winner');
   // The late proposal is honestly inactionable forever: the panel re-fences it against the CURRENT frame (expectedRevision 0 vs frame revision 1), so the SAME unsaved proposal never gets a second preview or resave on this mount.
@@ -3301,3 +3530,166 @@ test('PUI07 RUN120 actual browser honest unavailable-reason for the freshness-fe
   assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });
+
+test('612 in-flight: two quick actions while the bound synthetic invoice response is outstanding; separate local checkpoint, NOT LLM',()=>pendingInvoiceActions(false));
+test('548: quick invoice preview survives the delayed proposal; explicit save and undo do not revive the stale proposal, NOT LLM',()=>pendingInvoiceActions(true));
+async function pendingInvoiceActions(saveAfterReply){
+ const f=await connectedFixture({invoiceTask:true,compactProposal:true,holdPeer:true,maxTimeMs:25000});
+ try{
+  const a=f.page,readView=()=>a.waitForResponse(r=>r.url().endsWith('/workspace/module-view')&&r.request().method()==='GET'&&r.status()===200);
+  const size=v=>v.view.instances.find(i=>i.instanceId==='invoice-value').size;
+  const [first,erv]=await Promise.all([readView(),a.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/workspace/erv')),a.getByRole('button',{name:'Eingangsrechnungsprüfung — nur lesen',exact:true}).click()]);
+  const original=await first.json();assert.equal((await erv.json()).invoiceId,f.native.invoiceId);
+  assert.deepEqual([original.revision,size(original)],[0,'regular']);
+  await showCurrentViewDetailsUI(a);await a.locator(view+'[data-state="CURRENT_NATIVE_VIEW"]').waitFor();
+  const ctx=a.context(),native=f.native,events=[];
+  const area=a.locator('.workspace-surfaces'),button=name=>area.getByRole('button',{name,exact:true});
+  const response=op=>a.waitForResponse(r=>new URL(r.url()).pathname==='/t/tenant-a/workspace/surfaces/'+op&&r.request().method()==='POST');
+  await ctx.route('**/*',route=>new URL(route.request().url()).origin===f.tls.origin?route.continue():route.abort());
+  ctx.on('request',req=>{const path=new URL(req.url()).pathname;if(/\/surfaces\/(accept|ack|read)$/.test(path)&&req.method()==='POST')events.push({op:path.split('/').pop(),id:req.postDataJSON().commandId});});
+  const selectDocument=async()=>{await button('Aktuellen ERV-Vorgang wählen').click();await a.locator('.workspace-surfaces[data-state="SURFACE_CURRENT_DOCUMENT_SELECTED"]').waitFor();};
+  await selectDocument();const [target]=await Promise.all([ctx.waitForEvent('page'),button('Zweite Browserfläche öffnen').click()]);target.setDefaultTimeout(9000);target.on('pageerror',e=>f.errors.push(e.message));
+  await target.locator('[id="surface.route"] option').first().waitFor({state:'attached'});
+  const id=await target.locator('.workspace-surfaces').getAttribute('data-surface-id');assert.ok(id);
+  await button('Flächen und Quellen aktualisieren').click();const targets=area.getByLabel('Zielfläche',{exact:true});
+  await targets.locator(`option[value="${id}"]`).waitFor({state:'attached'});await selectDocument();await targets.selectOption(id);
+  const intent=area.locator('[id="surface.monitor-intent"]'),feedback=area.locator('[id="surface.delivery-status"]');
+  await selectConnectedView(f);await connect(f);
+  await a.locator('#pan548-agent-intent').fill('Karte kleiner');
+  const plan=await boundPlan(f);assert.deepEqual(plan.sourceRevisions,{erv:f.native.revision});assert.equal(plan.selectedInstanceId,'invoice-value');
+  const {validateWorkspaceAgentPlanV1}=await import('../../dist/packages/contracts/src/workspace-agent-run-v1.js');
+  const context={binding:plan.binding,lease:{expiresAtMs:plan.expiresAtMs},selection:{rowId:plan.selectedInstanceId}};
+  assert.throws(()=>validateWorkspaceAgentPlanV1(plan,context),/WORKSPACE_AGENT_DTO_DENIED/);
+  assert.throws(()=>validateWorkspaceAgentPlanV1({...plan,sourceRevisions:{...plan.sourceRevisions,human:0}},context,true),/WORKSPACE_AGENT_DTO_DENIED/);
+  const consent=a.locator('#pan548-agent-inference-consent'),start=a.locator(root).getByRole('button',{name:'Genau diesen gebundenen Lauf einmalig starten',exact:true});
+  assert.equal(await consent.isChecked(),false);assert.equal(await start.isDisabled(),true);assert.equal(f.posts(),0);
+  const press=label=>a.getByRole('button',{name:label,exact:true}).click(),draft=a.getByLabel('Finaler Auftragstext',{exact:true});
+  const received=(path,method='POST')=>a.waitForResponse(r=>r.url().endsWith('/workspace/'+path)&&r.request().method()===method);
+  const phase=async(label,op,state)=>{
+   const [r]=await Promise.all([received('context-projection/'+op),press(label)]);assert.equal(r.status(),200);
+   await a.locator('.workspace-context-projection[data-state="'+state+'"]').waitFor();return r;
+  };
+  const turn=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const initialTurn=await turn.json(),initial=turn.request().postDataJSON();
+  assert.equal(initial.boundary,'TURN');assert.equal(initial.previousRequestId,null);
+  assert.equal(JSON.parse(initialTurn.snapshotBytes).constraints.noSend,true);
+  assert.equal(JSON.parse(initialTurn.promptBytes).modelDispatch,false);
+  await consent.check();await start.click();
+  await Promise.race([f.peerHeld,new Promise((_,no)=>AbortSignal.timeout(8000).addEventListener('abort',()=>no(Error('K1_PEER_NOT_CONTACTED')),{once:true}))]);
+  assert.equal(f.posts(),1);assert.equal(count(f,'start'),1);
+  await intent.fill('Zeige das ausgewählte Dokument rechts');await intent.press('Enter');
+  const text=await feedback.innerText();assert.match(text,/Noch nicht gesendet/);assert.ok(text.includes(id)&&text.includes(native.invoiceId)&&text.includes('Quellenrevision '+native.revision));assert.equal(events.filter(x=>x.op==='accept').length,0);
+  const [accepted]=await Promise.all([response('accept'),button('Auf Zielfläche anzeigen').click()]);assert.equal(accepted.status(),200);
+  const cmd=(await accepted.json()).originalCommand;assert.equal(cmd.objectId,native.invoiceId);assert.equal(cmd.expectedRevision,native.revision);assert.equal(cmd.targetSurfaceId,id);
+  const shown=async()=>{
+   await target.locator('.workspace-surfaces[data-delivery="RENDERED"][data-command-id="'+cmd.commandId+'"]').waitFor();
+   assert.deepEqual(JSON.parse(await target.locator('.surface-content').textContent()),native);
+   assert.ok(await target.locator('[data-readable-native="DOCUMENT"]').isVisible());
+  };
+  const reread=async()=>{const [r]=await Promise.all([response('read'),button('Ursprünglichen Befehl wiederlesen').click()]);assert.equal(r.status(),200);
+   const row=await r.json();assert.deepEqual(row.originalCommand,cmd);assert.equal(row.task.commandId,cmd.commandId);assert.equal(row.task.state,'COMPLETED');assert.equal(row.task.model,'NOT_RUN');assert.equal(row.render.dataRevision,native.revision);assert.equal(row.render.objectId,native.invoiceId);assert.equal(row.render.surfaceId,id);assert.deepEqual(row.task.result,row.render);return row.render;};
+  await shown();const proof=await reread();
+  const editor=a.locator(view),invoice=editor.locator('[data-instance="invoice-value"]'),invocations=a.locator('.workspace-invocations');
+  assert.equal(await invoice.getAttribute('data-size'),'regular');
+  await draft.fill('Mach die Karte kleiner');
+  // The pending START must not hold the native cell read needed for the local preview.
+  const [effect,cells]=await Promise.all([received('invocations/execute'),received('module-view/data'),press('Finalen Auftrag prüfen')]);
+  assert.equal(effect.status(),200);assert.equal(cells.status(),200);
+  await a.locator('.workspace-invocations[data-state="PREVIEW_RENDERED"]').waitFor();
+  const {invocationId,result:quick}=await effect.json();assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  assert.equal(quick.phase,'PREVIEW_VALIDATED');assert.equal(quick.personalProfileSaved,false);
+  assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
+  assert.equal(f.posts(),1);assert.equal(f.responses.some(r=>r.path.endsWith('/agent-run/start')),false);
+  const receiver=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(receiver.request().postData(),initialTurn.promptBytes);
+  assert.equal((await receiver.json()).observedRequestDigest,initialTurn.promptDigest);
+  const baseline=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(baseline.requestId,initialTurn.requestId);assert.equal(baseline.decision,'CONTINUE_LOCAL_NO_SEND');
+  assert.equal(baseline.realModelAcceptance,false);
+  const tool=await phase('Main-Vertragssnapshot fixieren','prepare','PREPARED');
+  const next=tool.request().postDataJSON();
+  assert.equal(next.boundary,'TOOL');assert.equal(next.previousRequestId,initialTurn.requestId);assert.equal(next.cursor,baseline.cursor);
+  const prepared=await tool.json(),snapshot=JSON.parse(prepared.snapshotBytes);
+  assert.notEqual(prepared.requestId,initialTurn.requestId);
+  assert.notEqual(prepared.snapshotDigest,initialTurn.snapshotDigest);
+  assert.ok(snapshot.streamHead.seq>baseline.cursor);
+  const earlier=JSON.parse(initialTurn.snapshotBytes).tasks.map(t=>t.taskId);
+  assert.ok(!earlier.includes(cmd.commandId)&&!earlier.includes(invocationId));
+  assert.equal(prepared.realModelAcceptance,false);assert.equal(prepared.checkpointRequestSent,false);assert.equal(snapshot.constraints.noSend,true);
+  assert.equal(JSON.parse(prepared.promptBytes).modelDispatch,false);assert.equal(prepared.model,'NOT_RUN');assert.equal(prepared.executionAuthorityGranted,false);
+  const tasks=[cmd.commandId,invocationId].map(id=>snapshot.tasks.find(t=>t.taskId===id));
+  assert.deepEqual(tasks.map(t=>t.resultPhase),['DOCUMENT_RENDERED','PREVIEW_VALIDATED']);
+  assert.ok(tasks.every(t=>t.state==='COMPLETED'&&t.independentTargetEffectVerified&&t.resourceRefs.objectRef.objectId===native.invoiceId&&t.constraints.noSend&&!t.proof.personalViewPersistenceProduced));
+  assert.equal(tasks[0].sourceBinding,null);assert.equal(tasks[0].resourceRefs.documentRef.dataRevision,native.revision);
+  assert.equal(tasks[0].resourceRefs.target.surfaceId,id);assert.equal(tasks[1].resourceRefs.objectRef.instanceId,'invoice-value');
+  const included=await phase('Fixierte Requestbytes lokal prüfen','request','INCLUDED_IN_PROMPT');
+  assert.equal(included.request().postData(),prepared.promptBytes);assert.equal((await included.json()).observedRequestDigest,prepared.promptDigest);
+  const checked=(await (await phase('Resultat unabhängig prüfen','result','RESULT_CHECKED')).json()).result;
+  assert.equal(checked.decision,'CONTINUE_LOCAL_NO_SEND');assert.equal(checked.requestId,prepared.requestId);
+  assert.equal(checked.contractResultAccepted,true);assert.equal(checked.realModelAcceptance,false);assert.equal(checked.constraints.noSend,true);
+  for(const task of tasks)assert.ok(checked.independentlyChecked.some(p=>p.taskId===task.taskId&&p.proofRef===task.proof.proofRef&&p.kind===task.proof.issuerKind));
+  assert.equal(f.posts(),1);assert.equal(count(f,'start'),1);await shown();assert.deepEqual(await reread(),proof);
+  // The checked checkpoint is a local receiver, not the synthetic agent's next wire request.
+  assert.equal(f.responses.some(r=>r.path.endsWith('/agent-run/start')),false);
+  f.releasePeer();await state(f,'RESULT_READY');await f.flushResponses();
+  const result=f.responses.find(r=>r.path.endsWith('/agent-run/start')).value;
+  assert.equal(result.runId,plan.runId);assert.equal(result.sourceDigest,plan.sourceDigest);assert.equal(result.realModelAcceptance,false);
+  assert.equal(result.personalViewPersistenceProduced,false);assert.equal(result.businessEffectProduced,false);
+  const posts=f.observations.filter(r=>r.method==='POST');assert.equal(posts.length,2);
+  assert.deepEqual(posts[1].body.messages.map(m=>m.role),['user','assistant','tool','tool']);
+  const calls=posts[1].body.messages[1].tool_calls;assert.deepEqual(calls.map(c=>c.function.name),[...wireNamesPeer548]);
+  assert.deepEqual(posts[1].body.messages.slice(2).map(m=>m.tool_call_id),calls.map(c=>c.id));
+  assert.ok(f.observations.every(o=>!o.credentialPresent));
+  assert.equal(await invoice.getAttribute('data-size'),'compact');assert.equal(await editor.getAttribute('data-revision'),'0');
+  await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
+  const sends=events.filter(x=>x.op==='accept').length,acks=events.filter(x=>x.op==='ack');assert.equal(sends,1);assert.equal(acks.length,1);assert.equal(acks[0].id,cmd.commandId);
+  if(saveAfterReply){
+   // A passive tool proposal must not replace the visible quick action's confirmation.
+   const save=async(candidate,revision,expectedSize)=>{
+    const fresh=readView().catch(()=>null),[write]=await Promise.all([received('module-view/confirm'),editor.getByRole('button',{name:'Genau diese persönliche View bestätigen und speichern',exact:true}).click()]);
+    assert.equal(write.request().postDataJSON().candidateHandle===candidate.candidateHandle,true);
+    assert.ok(Date.now()<candidate.expiresAtMs);
+    assert.equal(write.status(),200,'The visible preview must still be confirmable after the agent reply');
+    const read=await fresh;assert.ok(read,'Missing independent profile read after confirmation');const value=await read.json();
+    assert.equal(value.independentNativeRead,true);assert.equal(value.confirmedCandidateDigest,candidate.candidateDigest);
+    assert.deepEqual([value.revision,size(value),value.viewDigest],[revision,expectedSize,candidate.afterDigest]);
+    await editor.locator('[data-instance="invoice-value"][data-size="'+expectedSize+'"]').waitFor();
+    await a.locator(view+'[data-state="SAVED_AND_NATIVE_READBACK_CONFIRMED"][data-revision="'+revision+'"]').waitFor();
+    return value;
+   };
+   assert.equal(result.proposal.expectedRevision,0);assert.equal(result.proposal.beforeDigest,original.viewDigest);
+   const saved=await save(quick.preview,1,'compact');assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+   const [undo]=await Promise.all([received('module-view/undo-preview'),press('Letzten gespeicherten Viewstand zurückholen')]);
+   const previous=await undo.json();assert.equal(previous.kind,'UNDO');assert.equal(previous.afterDigest,original.viewDigest);
+   await a.locator(view+'[data-state="PREVIEW_ONLY"]').waitFor();const restored=await save(previous,2,'regular');
+   assert.equal(restored.viewDigest,original.viewDigest);assert.notEqual(saved.viewDigest,restored.viewDigest);
+   // The original bytes returned, not the revision: the earlier proposal cannot be reapplied.
+   await showAgentTechnicalUI(a);assert.equal(await a.locator('#pan548-agent-task-operations').getAttribute('data-proposal-freshness'),'REVISION_MOVED');
+   assert.equal(await a.locator(root).getByRole('button',{name:'Diesen Vorschlag separat im Vieweditor prüfen',exact:true}).isDisabled(),true);
+   await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.equal(f.posts(),2);
+   assert.deepEqual(events.filter(x=>x.op==='ack').map(x=>x.id),[cmd.commandId]);assert.equal(events.filter(x=>x.op==='accept').length,1);assert.deepEqual(f.errors,[]);
+   return;
+  }
+  // A deadline can invalidate the locator and the live frame without dismissing the draft.
+  const {expiresAtMs}=await effect.json();assert.ok(Number.isSafeInteger(expiresAtMs));
+  await invocations.locator('[id="invocation.read-id"]').evaluate((field,expires)=>{
+   const now=Date.now;
+   try{Date.now=()=>expires;field.dispatchEvent(new Event('input',{bubbles:true}));}
+   finally{Date.now=now;}
+  },expiresAtMs);
+  assert.equal(await invoice.getAttribute('data-size'),'compact');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_RENDERED');
+  // Closing the shared editor must also retire the quick action's on-screen preview.
+  await editor.getByRole('button',{name:'Vorschau abbrechen — nichts speichern',exact:true}).click();
+  assert.equal(await invoice.getAttribute('data-size'),'regular');
+  assert.equal(await editor.getAttribute('data-revision'),'0');
+  assert.equal(await editor.getAttribute('data-effect-phase'),'LOCAL_PREVIEW_DISCARDED');
+  assert.equal(await invocations.getAttribute('data-state'),'PREVIEW_ENDED');
+  assert.match(await invocations.innerText(),/Vorschau beendet/);
+  assert.equal(await invocations.getAttribute('data-invocation-id'),invocationId);
+  const [fresh]=await Promise.all([readView(),press('Neu lesen — Entwurf behalten')]);
+  const current=await fresh.json();assert.equal(current.viewDigest,original.viewDigest);assert.equal(current.revision,0);
+  await shown();assert.deepEqual(await reread(),proof);assert.equal(count(f,'start'),1);assert.deepEqual(f.errors,[]);
+  writeFileSync(join(evidence(),'inflight.json'),JSON.stringify({run:plan.runId,command:cmd.commandId,preview:invocationId,invoice:native.invoiceId,revision:native.revision,starts:count(f,'start'),posts:f.posts(),calls:calls.map(c=>c.function.name),turn:initialTurn.requestId,successor:checked.requestId,decision:checked.decision,checked:checked.independentlyChecked,model:false,display:sends,acks:acks.length}));
+ }finally{await f.close();}
+}

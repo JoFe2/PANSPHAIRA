@@ -23,7 +23,7 @@
       {
         "path": "tests/canonical-json-profile-inventory.test.ts",
         "role": "VALIDATOR",
-        "sha256": "9bf9dd9c88daaa293da232804066e5488dd2c848ebe344c23486d439ba060bcf"
+        "sha256": "4ca89c5533f3eb1559307bb095d65d3da476982b7c6bf90f3941d835263837d4"
       }
     ]
   },
@@ -1043,6 +1043,38 @@
       "fromSha256": "21be98b220f747613305fc1fa17d9bebb5d2d959ea4b35d84264d3befd01edea",
       "toSha256": "288a220c027e1df343ee6d153c800b148333fd49084d344326243c5233d35c35",
       "reason": "Bind the exact reviewed local offer approval, scope and readback routing bytes; ordinary operations do not resolve the optional offer contract."
+    },
+    {
+      "migrationId": "KS321-H02-WITNESS/INTEGRITY-GENERATOR/V118",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 118,
+      "fromSha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+      "toSha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be",
+      "reason": "Register the closed H02 native source successor without retargeting the V4 catalog or changing release payload membership."
+    },
+    {
+      "migrationId": "KS321-RECIPIENT-BINDING/INTEGRITY-GENERATOR/V119",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 119,
+      "fromSha256": "af2c2a4457ad94ccb7e540d45e443f7035c5df01b0ae5501c96b348dd18f65be",
+      "toSha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b",
+      "reason": "Bind receiver ownership, source confirmation and their verifier to the existing native context inventory."
+    },
+    {
+      "migrationId": "PAN548-VOICE-PTT/INTEGRITY-GENERATOR/V120",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 120,
+      "fromSha256": "859ab74c45b24997427cd5ff488e52f1a16e0f0031a25e6946f3b69c2031899b",
+      "toSha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d",
+      "reason": "Register the bounded voice successor after the published receiver binding without changing historical catalogs."
+    },
+    {
+      "migrationId": "PAN-SOURCE-FEATURES/INTEGRITY-GENERATOR/V121",
+      "path": "scripts/refresh-integrity-data.mjs",
+      "profileVersion": 121,
+      "fromSha256": "599668d9384529b5c088bca87a4f39a9a6fb84379df2e8230094d2158c2fee5d",
+      "toSha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4",
+      "reason": "Register source-only feature suites and their verification ownership without changing the public archive file set."
     }
   ],
   "scanScope": {
@@ -1085,15 +1117,15 @@
     "Historical pin state and byte obligations derive only from the immutable admitted-base fixture; candidate-ledger regeneration cannot redefine them."
   ],
   "freshCounts": {
-    "filesScanned": 1321,
-    "declarationSites": 37,
-    "declarationFiles": 37,
-    "importSites": 356,
-    "importFiles": 355,
+    "filesScanned": 1368,
+    "declarationSites": 40,
+    "declarationFiles": 40,
+    "importSites": 366,
+    "importFiles": 365,
     "reexportSites": 7,
     "similarShapeSites": 30,
-    "ledgerEntries": 2892,
-    "ledgerUniquePaths": 2892
+    "ledgerEntries": 2958,
+    "ledgerUniquePaths": 2958
   },
   "profiles": [
     {
@@ -1166,7 +1198,7 @@
       "classification": "implementation",
       "owner": "scripts",
       "pinned": true,
-      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f"
+      "sha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4"
     },
     {
       "file": "scripts/render-asf-public-readback.mjs",
@@ -1391,6 +1423,30 @@
       "owner": "video-production-reference",
       "pinned": true,
       "sha256": "a1abaca9ff5e319e082de36dd7d42c02889d223aec8c5132139599d34a7d6977"
+    },
+    {
+      "file": "src/pan530/portable-export-bundle.mjs",
+      "line": 30,
+      "classification": "implementation",
+      "owner": "pan530",
+      "pinned": false,
+      "sha256": null
+    },
+    {
+      "file": "src/pan694/once-approval-v1.mjs",
+      "line": 17,
+      "classification": "implementation",
+      "owner": "pan694",
+      "pinned": false,
+      "sha256": null
+    },
+    {
+      "file": "src/pan694/timeline-v1.mjs",
+      "line": 22,
+      "classification": "implementation",
+      "owner": "pan694",
+      "pinned": false,
+      "sha256": null
     }
   ],
   "reexports": [
@@ -1688,8 +1744,8 @@
     },
     {
       "owner": "tests",
-      "importSites": 81,
-      "importFiles": 80
+      "importSites": 85,
+      "importFiles": 84
     },
     {
       "owner": "usage-insights",
@@ -1700,6 +1756,36 @@
       "owner": "video-production-reference",
       "importSites": 2,
       "importFiles": 2
+    },
+    {
+      "owner": "pan518",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan530",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan609",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan703",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "pan715",
+      "importSites": 1,
+      "importFiles": 1
+    },
+    {
+      "owner": "rec-sim",
+      "importSites": 1,
+      "importFiles": 1
     }
   ],
   "similarShape": [
@@ -1982,7 +2068,7 @@
     },
     {
       "path": "scripts/refresh-integrity-data.mjs",
-      "sha256": "1d26b638960d7c182113f0eaaf0907373befc1aec7a5ee5b5ec33e728a29194f",
+      "sha256": "d15b6adad35ca60028e510186650b898c0f051c2a4f74d221bcbe1093e71bda4",
       "basis": "profile-version-migration"
     },
     {

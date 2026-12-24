@@ -191,7 +191,7 @@ export function createWorkspaceAppearanceEditorV1(o:Options){
  inspector.querySelector('h2')!.textContent='Eigenschaften & Konfiguration';inspector.querySelector('p')!.textContent='Bausteingröße, Reihenfolge und Sichtbarkeit verwenden denselben persönlichen Profilentwurf. Rechnungsfelder bleiben im vorhandenen nativen Vieweditor. Kein Drag-and-drop.';edit.textContent='Vorhandene Arbeitsansicht bearbeiten';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  function projectWidth(){if(closed)return;const body=document.body,width=body.clientWidth,p=WORKSPACE_PRESENTATION_WIDTHS_V1,value=width<=p.tinyMaximum?'tiny':width<=p.narrowMaximum?'narrow':width<p.railMinimum?'medium':'wide';if(body.dataset.presentationWidth!==value)body.dataset.presentationWidth=value;
-  const dark=workspaceDesignProfileV1(draft.templateId).scheme==='dark',expected=value==='tiny'||value==='narrow'||dark&&value==='medium'?'grid':'flex';
+  const dark=workspaceDesignProfileV1(draft.templateId).scheme==='dark',expected=dark&&value==='wide'&&!matchMedia('(max-width:1199px)').matches?'flex':'grid';
   // Actual multi-profile resize reproduced stale native CSS even after CSSOM writes.
   // Reattach the SAME presentation node only when its computed mode is stale.
   // Do not call registry.render, remount a controller or replace native children.

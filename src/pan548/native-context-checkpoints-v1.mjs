@@ -77,7 +77,21 @@ export function createNativeUiContextCheckpointsV1({sessions,tasks,t,j,contextSe
   },
   revoke(headers,value){const c=uiTaskClosedV2(value,['schemaVersion'],'CONTEXT_PRIVACY_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/privacy-revoke/v1')throw Error('CONTEXT_PRIVACY_INPUT_DENIED');return transaction(()=>{const a=leading(headers);for(const row of db.prepare("SELECT * FROM workspace_ui_context_checkpoints_v1 WHERE principal_digest=? AND phase IN('PREPARED','INCLUDED_IN_PROMPT')").all(a.digest))retire(headers,a,row,'PRIVACY_REVOKED');db.prepare("UPDATE workspace_ui_context_checkpoints_v1 SET plan_bytes='',plan_signature='',observed_digest=NULL,result_json=NULL WHERE principal_digest=?").run(a.digest);const epoch=j.revokeInsideOwnerTransaction(headers);return immutable({schemaVersion:'pansphaira.workspace-context-projection/privacy-readback/v1',privacyEpoch:epoch.privacy_epoch,providerEpoch:epoch.provider_epoch,revoked:true,cachedProjectionBytesRetained:0,model:'NOT_RUN',executionAuthorityGranted:false});});},
   providerSwitch(headers,value){const c=uiTaskClosedV2(value,['schemaVersion','context'],'CONTEXT_PROVIDER_SWITCH_INPUT_DENIED');if(c.schemaVersion!=='pansphaira.workspace-context-projection/contract-session-switch/v1')throw Error('CONTEXT_PROVIDER_SWITCH_INPUT_DENIED');native(headers,c.context);return transaction(()=>{const a=j.actor(headers,{audit:true});if(!a.privacy.revoked)for(const row of db.prepare("SELECT * FROM workspace_ui_context_checkpoints_v1 WHERE principal_digest=? AND phase IN('PREPARED','INCLUDED_IN_PROMPT')").all(a.digest))retire(headers,a,row,'CONTRACT_SESSION_CHANGED');db.prepare("UPDATE workspace_ui_context_checkpoints_v1 SET plan_bytes='',plan_signature='',observed_digest=NULL,result_json=NULL WHERE principal_digest=?").run(a.digest);const epoch=j.reconnectInsideOwnerTransaction(headers);return immutable({schemaVersion:'pansphaira.workspace-context-projection/contract-session-readback/v1',privacyEpoch:epoch.privacy_epoch,providerEpoch:epoch.provider_epoch,oldProjectionBytesRetained:0,model:'NOT_RUN',modelProviderCreated:false,executionAuthorityGranted:false});});},
-  read(headers,value){if(value?.schemaVersion==='pansphaira.workspace-context-projection/current-control-request/v1')return transaction(()=>{
+  read(headers,value){
+   // The explicit session switch may start with no cached CSRF and no right
+   // to see a projection. Verify the same native binding without reconnecting.
+   if(value?.schemaVersion==='pansphaira.workspace-context-projection/contract-session-readiness-request/v1'){
+    const c=uiTaskClosedV2(value,['schemaVersion','context'],'CONTEXT_CHECKPOINT_SESSION_INPUT_DENIED');
+    if(t.principal(headers).p.role!=='reviewer')throw Error('CONTEXT_CHECKPOINT_SESSION_SCOPE_DENIED');
+    native(headers,c.context);
+    // Both projection owners check their lifetime in leading(). Only a revoked
+    // projection may still request a fresh session; no other refusal is recoverable.
+    try{leading(headers);}catch(error){if(error?.message!=='CONTEXT_PRIVACY_REVOKED')throw error;}
+    const mutationCsrf=sessions.workspaceMutationCsrf?.(headers);
+    if(!mutationCsrf)throw Error('CONTEXT_CHECKPOINT_SESSION_SCOPE_DENIED');
+    return immutable({schemaVersion:'pansphaira.workspace-context-projection/contract-session-readiness/v1',mutationCsrf});
+   }
+   if(value?.schemaVersion==='pansphaira.workspace-context-projection/current-control-request/v1')return transaction(()=>{
    recordedEvent(headers,value);return {schemaVersion:'pansphaira.workspace-context-projection/current-control/v1',eventDigest:value.eventDigest,control:j.controlRead(headers)};
   });if(value?.schemaVersion==='pansphaira.workspace-context-projection/step-proof-request/v1')return transaction(()=>{
    const e=recordedEvent(headers,value),ref=e.payload.proofRef;let p=null;

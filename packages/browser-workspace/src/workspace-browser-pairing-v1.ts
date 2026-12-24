@@ -68,7 +68,9 @@ export function createWorkspaceBrowserPairingV1(o:{container:HTMLElement;signal:
   if(row.code!==undefined)output.value=row.code;
   if(row.state!=='OFFERED'||Date.now()>=row.claimExpiresAtMs)output.value='';
   root.dataset.pairId=row.pairId;root.dataset.state='PAIR_'+row.state;
-  details.textContent='Referenz '+row.scope.objectId+' · Workspace '+row.scope.workspaceId+' · Quelle '+row.sourceSurfaceId+' · Empfänger '+(row.targetSurfaceId??'noch nicht bestätigt')+' · Scope '+row.scopeDigest+'. Keine Feld- oder Datenklassenfreigabe.';
+  // Terminal readbacks retain their historical scope; do not keep displaying it.
+  const active=row.state==='OFFERED'||row.state==='CLAIMED'||row.state==='PAIRED';
+  details.textContent=!active?'Keine aktuelle Freigabe. Die frühere Dokumentreferenz wird nicht mehr angezeigt.':'Referenz '+row.scope.objectId+' · Workspace '+row.scope.workspaceId+' · Quelle '+row.sourceSurfaceId+' · Empfänger '+(row.targetSurfaceId??'noch nicht bestätigt')+' · Scope '+row.scopeDigest+'. Keine Feld- oder Datenklassenfreigabe.';
   const messages:Record<WorkspaceBrowserPairV1['state'],string>={OFFERED:'Code im separat angemeldeten Browserprofil prüfen. Die Quelle bestätigt anschließend den konkreten Empfänger.',CLAIMED:'Empfänger hat bestätigt. Noch keine beidseitige Kopplung: Die Quelle muss Empfänger und Referenz ausdrücklich bestätigen.',PAIRED:'Beidseitige Browserkopplung nativ bestätigt. Noch keine Präsentationssession und keine Fachdatenauslieferung.',REVOKED:'Browserkopplung nativ widerrufen. Der alte Code bleibt verbraucht.',EXPIRED:'Kopplung abgelaufen. Neuer Code und beide Bestätigungen sind erforderlich.',UNAVAILABLE:'Session, Rechte, Quelle oder Verbindung nicht mehr aktuell. Keine alte Kopplung wiederverwenden.'};status.textContent=messages[row.state];sync();void refreshPresentation();
  }
  async function raw(operation:string,fields:Record<string,unknown>={}){if(!live()||!o.ready())throw Error('BROWSER_PAIR_BROWSER_RETIRED');const v=await o.request({schemaVersion:'pansphaira.workspace-surface/browser-pair-command/v1',operation,...fields});if(!live()||!o.ready())throw Error('BROWSER_PAIR_BROWSER_RETIRED');return v;}
